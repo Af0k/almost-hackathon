@@ -72,12 +72,33 @@ function drawHunter(ctx, s, reduced, T) {
   const walk = !reduced && moving(h), sway = walk ? Math.sin(h.stride * 4) * 0.06 : 0;
   const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.3 : 0;
   body(ctx, h, T, hop, () => {
+    ctx.save();
     if (lunge) ctx.scale(1.45, 0.8); // stretched along h.dir
     ctx.lineWidth = 0.05; ctx.strokeStyle = blind ? '#555' : PALETTE.hunterEdge;
     ctx.fillStyle = blind ? '#4a4545' : PALETTE.hunter;
     ctx.beginPath(); ctx.moveTo(0.3, sway); ctx.lineTo(0.12, sway - 0.5); ctx.lineTo(-0.25, sway - 0.42); ctx.lineTo(-0.42, sway); ctx.lineTo(-0.25, sway + 0.42); ctx.lineTo(0.12, sway + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); // angular torso
     ctx.beginPath(); ctx.moveTo(0.05, sway - 0.5); ctx.lineTo(0.0, sway - 0.7); ctx.lineTo(-0.15, sway - 0.45); ctx.moveTo(0.05, sway + 0.5); ctx.lineTo(0.0, sway + 0.7); ctx.lineTo(-0.15, sway + 0.45); ctx.stroke(); // shoulder spikes
     if (reduced || blind || Math.floor(s.now * 2) % 2 === 0) { ctx.fillStyle = blind ? '#8a7f7f' : PALETTE.cursor; ctx.fillRect(0.12, -0.17, 0.26, 0.34); } // head = text cursor block
+    ctx.restore();
+    // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
+    const t = s.now - h.recoverStart, SW = CONFIG.SWING_TIME, UP = -1.22, DOWN = 1.22, R = 0.8; // 70 deg
+    const swinging = !lunge && t >= 0 && t < SW && s.now < h.recoverUntil, k = swinging ? t / SW : 0;
+    const wiping = !lunge && t >= SW && s.now < h.recoverUntil;
+    const clean = !h.bloody || (wiping && !reduced ? Math.min(1, (t - SW) / Math.max(0.01, h.recoverUntil - h.recoverStart - SW)) : s.now >= h.recoverUntil ? 1 : 0);
+    let ang = lunge ? UP : DOWN;
+    if (!reduced) { if (swinging) ang = UP + (DOWN - UP) * k; else if (wiping) ang = DOWN + Math.sin(s.now * 12) * 0.4; }
+    if (swinging && !reduced) { ctx.strokeStyle = `rgba(255,235,220,${0.8 * (1 - k)})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(0.3, 0.35, R, UP, ang); ctx.stroke(); }
+    ctx.save(); ctx.translate(0.3, 0.35); ctx.rotate(ang);
+    ctx.fillStyle = '#5a3a1e'; ctx.fillRect(0, -0.04, 0.22, 0.08); // handle
+    ctx.beginPath(); ctx.moveTo(0.22, -0.1); ctx.lineTo(0.7, -0.14); ctx.lineTo(0.76, 0.1); ctx.lineTo(0.22, 0.1); ctx.closePath();
+    ctx.fillStyle = '#b8c0cc'; ctx.fill(); // blade, steel
+    if (clean < 1) { ctx.fillStyle = `rgba(155,28,28,${1 - clean})`; ctx.fill(); } // blood fades out while wiping
+    ctx.restore();
+  });
+  const f = s.hitFx, fk = f && f.viaWindow ? (s.now - f.t) / 0.4 : 1;
+  if (fk >= 0 && fk < 1) SPLAT.forEach((a, i) => { // window hit: glass (blue) and plank (brown) shards
+    ctx.fillStyle = i % 2 ? `rgba(140,200,255,${1 - fk})` : `rgba(130,85,40,${1 - fk})`;
+    const r = (0.2 + 0.7 * fk) * (i % 3 ? 1 : 0.6); ctx.save(); ctx.translate((f.x + Math.cos(a) * r) * T, (f.y + Math.sin(a) * r) * T); ctx.rotate(a + fk * 3); ctx.fillRect(-0.1 * T, -0.03 * T, 0.2 * T, 0.06 * T); ctx.restore();
   });
 }
 

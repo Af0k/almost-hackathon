@@ -56,6 +56,7 @@ export const CONFIG = {
   LUNGE_RANGE: 2.3, // spec: start at <= 2.5; 2.5 leaves a 1.05 gap vs a straight runner (hit needs <= 1.0)
   LUNGE_SPEED: 6.9,
   LUNGE_TIME: 0.5,
+  SWING_TIME: 0.25,
   ATTACK_HIT_RANGE: 1.0,
   WINDOW_REACH: 0.7, // extra reach over a 1-tile window: bodies pressed to both sides of a 0.4 band are 1.0 apart; kept generous
   PATH_LOOKAHEAD: 8,

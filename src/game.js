@@ -194,11 +194,13 @@ export function step(s, input, dt) {
   flashlight(s, input, dt);
   regress(s, input);
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
+  const hadLunge = !!s.hunter.lunge;
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
-    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now }; if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
+    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'palletBreak') { s.map.tiles[Math.floor(e.y)][Math.floor(e.x)] = '.'; s.events.push({ type: 'palletBreak' }); }
   }
+  if (!hadLunge && s.hunter.lunge) s.events.push({ type: 'swing' });
   s.noises = s.noises.filter((n) => n.t > s.now - NOISE_KEEP);
 
   const sv = s.survivor;

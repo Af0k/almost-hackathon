@@ -482,9 +482,17 @@ test('hit through a window pushes hitWindow and hitFx; open hit pushes hit', () 
   g.hunter.lunge = { until: 1 };
   step(g, idle, 0.05);
   assert.ok(events(g, 'hitWindow').length === 1 && !events(g, 'hit').length);
-  assert.deepEqual(g.hitFx, { x: g.survivor.x, y: g.survivor.y, t: g.now });
+  assert.deepEqual(g.hitFx, { x: g.survivor.x, y: g.survivor.y, t: g.now, viaWindow: true });
   const o = mk({ rng: () => 0.5 });
   o.survivor.x = 10.5; o.survivor.y = 20.5; o.hunter.x = 11.5; o.hunter.y = 20.5; o.hunter.dir = { x: -1, y: 0 }; o.hunter.lunge = { until: 1 };
   step(o, idle, 0.05);
   assert.equal(events(o, 'hit').length, 1);
+});
+
+test('a lunge start pushes exactly one swing', () => {
+  const g = mk({ rng: () => 0.5 });
+  g.survivor.x = 10.5; g.survivor.y = 20.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 20.5; g.hunter.dir = { x: -1, y: 0 };
+  let swings = 0, started = false;
+  for (let i = 0; i < 6; i++) { step(g, idle, 0.05); swings += events(g, 'swing').length; g.events.length = 0; started ||= !!g.hunter.lunge; }
+  assert.ok(started); assert.equal(swings, 1);
 });
