@@ -47,7 +47,7 @@ function body(ctx, e, T, hop, fn) {
 function drawSurvivor(ctx, s, reduced, T) {
   const sv = s.survivor, v = sv.vault, hurt = sv.hits > 0, age = s.now - sv.lastHitAt;
   const walk = !reduced && moving(sv), sway = walk ? Math.sin(sv.stride * 5) * 0.05 : 0;
-  const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.25 : 0;
+  const hop = !reduced && v ? Math.sin(Math.PI * Math.max(0, Math.min(1, (s.now - (v.sillAt ?? v.start)) / (v.until - (v.sillAt ?? v.start))))) * 0.25 : 0;
   body(ctx, sv, T, hop, () => {
     ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0c12';
     ctx.fillStyle = hurt ? '#a9786a' : '#3b6f8f'; ctx.beginPath(); ctx.ellipse(-0.02, sway, 0.26, 0.36, 0, 0, 7); ctx.fill(); ctx.stroke(); // jacket + shoulders
