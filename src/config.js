@@ -44,5 +44,6 @@ export const CONFIG = {
   SEARCH_COVERS: 2,
   SEARCH_LOOK: 1.5,
   SEARCH_TIME: 12,
+  TILE_PX: 40, // canvas 960x640 shows 24x16 tiles
   ENTITY_RADIUS: 0.3,
 };

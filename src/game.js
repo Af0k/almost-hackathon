@@ -10,7 +10,7 @@ export function createGame({ map, tasks, questions = [], perk, rng = Math.random
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], exitOpen: false,
     quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
-  map.gens.slice(0, 4).forEach((g) => {
+  map.gens.forEach((g) => {
     const task = pickTask(s, 1);
     s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, failedOnce: false, runLockedUntil: 0 });
   });

@@ -60,9 +60,21 @@ test('moveWithCollision stops and slides', () => {
 
 test('real map is valid and fully reachable', () => {
   const m = parseMap(MAP_ROWS);
-  assert.equal(m.gens.length, 4);
-  assert.ok(m.windows.length >= 6 && m.windows.length <= 8);
-  assert.ok(m.w >= 30 && m.h >= 18);
+  assert.equal(m.w, 48); assert.equal(m.h, 32);
+  assert.equal(m.gens.length, 5);
+  for (const a of m.gens) for (const b of m.gens) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 12, `${a.id}-${b.id}`);
+  assert.ok(m.windows.length >= 12);
+  const fl = (x, y) => !isSolid(m, x, y) && m.tiles[y][x] !== 'W';
+  for (const w of m.windows) {
+    const x = Math.floor(w.x), y = Math.floor(w.y);
+    const horiz = fl(x - 1, y) && fl(x + 1, y) && isSolid(m, x, y - 1) && isSolid(m, x, y + 1);
+    const vert = fl(x, y - 1) && fl(x, y + 1) && isSolid(m, x - 1, y) && isSolid(m, x + 1, y);
+    assert.ok(horiz || vert, w.key);
+    const [a, b] = horiz ? [{ x: x - 0.5, y: y + 0.5 }, { x: x + 1.5, y: y + 0.5 }] : [{ x: x + 0.5, y: y - 0.5 }, { x: x + 0.5, y: y + 1.5 }];
+    assert.ok(findPath(m, m.survivorSpawn, a) && findPath(m, m.survivorSpawn, b), `reach ${w.key}`);
+  }
+  assert.ok(Math.hypot(m.survivorSpawn.x - m.hunterSpawn.x, m.survivorSpawn.y - m.hunterSpawn.y) >= 20);
+  assert.ok(Math.hypot(m.survivorSpawn.x - m.exit.x, m.survivorSpawn.y - m.exit.y) >= 15);
   const from = m.survivorSpawn;
   for (const g of m.gens) {
     const gx = Math.floor(g.x), gy = Math.floor(g.y);

@@ -132,7 +132,7 @@ test('visibleResult hides firstFail without debugger', () => {
 
 test('running emits noise once per second', () => {
   const g = mk({ rng: () => 0.5 });
-  g.hunter.x = 30; g.hunter.y = 18; // far away
+  g.hunter.x = 45.5; g.hunter.y = 16.5; // far away
   for (let i = 0; i < 40; i++) step(g, { ...idle, dx: 0, dy: 1 }, 0.05);
   assert.ok(g.noises.length >= 1 && g.noises.length <= 3);
   assert.equal(g.noises[0].radius, CONFIG.RUN_NOISE_RADIUS);

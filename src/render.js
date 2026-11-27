@@ -3,13 +3,22 @@ import { CONFIG } from './config.js';
 
 const PROX = 16;
 
+// Top-left corner of the visible area in tiles: centred on the survivor, clamped to the map (centred if the map is smaller).
+export function camera(sv, map, viewW, viewH) {
+  const axis = (p, view, size) => (size <= view ? (size - view) / 2 : Math.max(0, Math.min(p - view / 2, size - view)));
+  return { x: axis(sv.x, viewW, map.w), y: axis(sv.y, viewH, map.h) };
+}
+
 export function render(ctx, s, view = {}) {
-  const { canvas } = ctx, m = s.map, T = canvas.width / m.w;
+  const { canvas } = ctx, m = s.map, T = CONFIG.TILE_PX;
+  const cam = camera(s.survivor, m, canvas.width / T, canvas.height / T);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.save(); ctx.translate(-cam.x * T, -cam.y * T);
   const fill = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x * T, y * T, w * T, h * T); };
   const dot = (c, x, y, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * T, y * T, r * T, 0, 7); ctx.fill(); };
 
   m.tiles.forEach((row, y) => row.forEach((c, x) => {
+    if (x + 1 < cam.x || y + 1 < cam.y || x > cam.x + canvas.width / T || y > cam.y + canvas.height / T) return;
     fill(c === '#' ? '#3a3f4f' : '#1d212b', x, y);
     if (c === 'W') {
       const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now);
@@ -41,10 +50,13 @@ export function render(ctx, s, view = {}) {
   dot('#c0392b', s.hunter.x, s.hunter.y, CONFIG.ENTITY_RADIUS + 0.05);
   if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
 
+  ctx.restore();
+
   const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
   if (d < PROX) {
     const a = 0.6 * (1 - d / PROX), W = canvas.width, H = canvas.height;
-    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.6);
+    const px = (sv.x - cam.x) * T, py = (sv.y - cam.y) * T;
+    const g = ctx.createRadialGradient(px, py, H * 0.35, px, py, W * 0.6);
     g.addColorStop(0, 'rgba(200,0,0,0)'); g.addColorStop(1, `rgba(200,0,0,${a})`);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
