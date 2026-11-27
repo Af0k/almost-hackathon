@@ -4,7 +4,6 @@ import { visibilityPolygon } from './vision.js';
 
 const PALETTE = { shadow: 'rgba(0,0,0,0.72)', light: 'rgba(255,40,30,' };
 
-const PROX = 16;
 const ITEM_COLOR = { medkit: '#e8e8e8', flashlight: '#ffe27a', toolbox: '#c0632b' };
 const ITEM_HUD = {
   medkit: () => 'аптечка — тримай H, щоб лікуватися',
@@ -93,8 +92,8 @@ export function render(ctx, s, view = {}) {
   ctx.restore();
 
   const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
-  if (d < PROX) {
-    const a = 0.6 * (1 - d / PROX), W = canvas.width, H = canvas.height;
+  if (d < CONFIG.TERROR_RADIUS) {
+    const a = 0.6 * (1 - d / CONFIG.TERROR_RADIUS), W = canvas.width, H = canvas.height;
     const px = (sv.x - cam.x) * T, py = (sv.y - cam.y) * T;
     const g = ctx.createRadialGradient(px, py, H * 0.35, px, py, W * 0.6);
     g.addColorStop(0, 'rgba(200,0,0,0)'); g.addColorStop(1, `rgba(200,0,0,${a})`);

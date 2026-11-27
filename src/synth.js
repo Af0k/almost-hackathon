@@ -1,0 +1,47 @@
+import { CONFIG } from './config.js';
+
+// Each sound is a list of parts: [type, freq0, freq1, start, dur, gain] (type 'noise' = filtered white noise).
+const SOUNDS = {
+  heartbeat: [['sine', 60, 40, 0, 0.12, 1], ['sine', 55, 38, 0.18, 0.14, 0.8]],
+  moan: [['sawtooth', 150, 90, 0, 0.5, 0.35]],
+  hit: [['noise', 600, 200, 0, 0.25, 0.9], ['sine', 120, 50, 0, 0.3, 0.8]],
+  vault: [['noise', 900, 400, 0, 0.2, 0.5]],
+  stage: [['square', 523, 523, 0, 0.12, 0.3], ['square', 784, 784, 0.12, 0.3, 0.3]],
+  chest: [['square', 220, 180, 0, 0.15, 0.3], ['noise', 1500, 800, 0.1, 0.2, 0.3]],
+  pickup: [['triangle', 600, 900, 0, 0.15, 0.4]],
+  heal: [['sine', 440, 440, 0, 0.15, 0.4], ['sine', 554, 554, 0.15, 0.15, 0.4], ['sine', 659, 659, 0.3, 0.25, 0.4]],
+  blind: [['sawtooth', 1200, 300, 0, 0.35, 0.3]],
+};
+
+export function createSynth() {
+  let ac = null, out = null, noise = null;
+  const part = ([type, f0, f1, t0, dur, vol], k) => {
+    const t = ac.currentTime + t0, g = ac.createGain();
+    g.gain.setValueAtTime(vol * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    let src;
+    if (type === 'noise') {
+      src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
+      const f = ac.createBiquadFilter(); f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      src.connect(f); f.connect(g);
+    } else {
+      src = ac.createOscillator(); src.type = type;
+      src.frequency.setValueAtTime(f0, t); src.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      src.connect(g);
+    }
+    g.connect(out); src.start(t); src.stop(t + dur);
+  };
+  return {
+    unlock() {
+      if (ac) return;
+      ac = new AudioContext(); out = ac.createGain(); out.gain.value = CONFIG.MASTER_VOLUME; out.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      ac.resume?.();
+    },
+    play(name) {
+      if (!ac) return;
+      const quiet = name === 'moanQuiet';
+      for (const p of SOUNDS[quiet ? 'moan' : name] ?? []) part(p, quiet ? CONFIG.MOAN_QUIET_GAIN : 1);
+    },
+  };
+}

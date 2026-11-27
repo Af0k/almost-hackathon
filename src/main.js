@@ -7,6 +7,8 @@ import { createRunner } from './runner.js';
 import { showLoading, choosePerk, createEditor, showQuiz, showEnd } from './ui.js';
 import { CONFIG } from './config.js';
 import { render } from './render.js';
+import { createSynth } from './synth.js';
+import { createSound } from './sound.js';
 
 const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
@@ -14,6 +16,16 @@ const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js
 
 let state, perk, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
 const keys = new Set();
+const synth = createSynth(), sound = createSound(synth);
+addEventListener('pointerdown', () => synth.unlock(), { once: true });
+addEventListener('keydown', () => synth.unlock(), { once: true });
+const muteBtn = document.getElementById('mute');
+const setMute = (m) => {
+  sound.setMuted(m); muteBtn.setAttribute('aria-pressed', String(m)); muteBtn.textContent = m ? 'Звук: вимк.' : 'Звук: увімк.';
+  try { localStorage.setItem('muted', m ? '1' : '0'); } catch {}
+};
+try { setMute(localStorage.getItem('muted') === '1'); } catch { setMute(false); }
+muteBtn.addEventListener('click', () => { setMute(!sound.muted()); muteBtn.blur(); });
 
 const editor = createEditor({
   onRun: async (code) => {
@@ -45,6 +57,7 @@ const editor = createEditor({
 addEventListener('blur', () => keys.clear());
 addEventListener('keydown', (e) => {
   if (editor.hasFocus()) return;
+  if (e.code === 'KeyM') { setMute(!sound.muted()); return; }
   if (e.code === 'Space') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); if (!e.repeat) vaultPressed = true; return; }
   if (e.code === 'KeyE') {
     if (e.repeat || openGen || state?.status !== 'playing') return;
@@ -92,6 +105,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   if (state.status === 'playing') {
     step(state, readInput(), dt);
+    sound.tick(state);
     const g = openGen;
     if (g) {
       editor.setTool(state.survivor.item?.kind === 'toolbox' ? state.survivor.item.charges : 0);
@@ -99,7 +113,7 @@ function frame(t) {
       if (g.task !== shownTask) { shownTask = g.task; editor.open(g); } // regressed: new task
     }
   } else if (!ended) {
-    ended = true; editor.close();
+    ended = true; editor.close(); sound.tick(state); // the killing hit still sounds
     showEnd(state.status, start);
   }
   syncQuiz();

@@ -51,7 +51,7 @@ const failNoise = (s, quiet) => emitNoise(s, s.survivor, quiet ? CONFIG.NOISE_ER
 export function applyRunResult(s, genId, r) {
   const g = s.gens.find((g) => g.id === genId);
   if (r.passed === r.total && !r.error && !r.timeout) {
-    g.stage++; g.regressing = false;
+    g.stage++; g.regressing = false; s.events.push({ type: 'stage' });
     if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
     else {
       g.fixed = true;
@@ -154,6 +154,7 @@ export function step(s, input, dt) {
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
   const v = s.survivor.vault;
+  if (v && v.start === s.now) s.events.push({ type: 'vault' });
   if (v && v.start === s.now && v.kind !== 'slow') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
 
   if (input.editorGenId != null && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {

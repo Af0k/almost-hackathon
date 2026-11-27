@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseMap } from '../src/map.js';
+import { MAP_ROWS } from '../src/map-data.js';
+import { createGame, step, applyRunResult } from '../src/game.js';
+import { createSound, beatInterval } from '../src/sound.js';
+
+const mk = (d, events = []) => ({ now: 0, events, survivor: { x: 0, y: 0 }, hunter: { x: d, y: 0 } });
+const rig = () => { const played = []; return { played, sound: createSound({ play: (n) => played.push(n) }) }; };
+
+test('beatInterval: none beyond the terror radius, faster when closer', () => {
+  assert.equal(beatInterval(16.1), null);
+  assert.equal(beatInterval(16), 1.2); assert.equal(beatInterval(2), 0.4); assert.equal(beatInterval(0), 0.4);
+  assert.ok(beatInterval(5) < beatInterval(12));
+});
+
+test('events map to sounds and are drained', () => {
+  const { played, sound } = rig();
+  const s = mk(30, ['hit', 'vault', 'stage', 'chest', 'heal', 'pickup', 'blind'].map((type) => ({ type })));
+  s.events.splice(1, 0, { type: 'moan', quiet: false }, { type: 'moan', quiet: true });
+  sound.tick(s);
+  assert.deepEqual(played, ['hit', 'moan', 'moanQuiet', 'vault', 'stage', 'chest', 'heal', 'pickup', 'blind']);
+  assert.equal(s.events.length, 0);
+});
+
+test('heartbeat count follows distance', () => {
+  for (const [d, want] of [[2, 10], [20, 0]]) {
+    const { played, sound } = rig(); const s = mk(d);
+    for (let t = 0; t < 4; t += 0.05) { s.now = t; sound.tick(s); }
+    const n = played.filter((p) => p === 'heartbeat').length;
+    assert.ok(Math.abs(n - want) <= 1, `d=${d}: ${n}`);
+  }
+});
+
+test('muted plays nothing but still drains events', () => {
+  const { played, sound } = rig(); const s = mk(2, [{ type: 'hit' }]);
+  sound.setMuted(true); sound.tick(s);
+  assert.equal(sound.muted(), true);
+  assert.deepEqual(played, []); assert.equal(s.events.length, 0);
+});
+
+test('a new state object resets the heartbeat timer', () => {
+  const { played, sound } = rig();
+  const a = mk(2); a.now = 100; sound.tick(a);
+  const b = mk(2); sound.tick(b);
+  assert.equal(played.length, 2);
+});
+
+test('a stage fixed between frames still sounds', () => {
+  const { played, sound } = rig();
+  const map = parseMap(MAP_ROWS);
+  const tasks = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`, level: Math.floor(i / 3) + 1 }));
+  const g = createGame({ map, tasks, questions: [], perk: 'debugger', rng: () => 0.5 });
+  applyRunResult(g, 'g0', { passed: 2, total: 2, firstFail: null, error: null, timeout: false });
+  step(g, { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null }, 0.05);
+  sound.tick(g);
+  assert.ok(played.includes('stage'));
+});

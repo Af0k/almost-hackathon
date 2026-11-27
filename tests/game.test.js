@@ -339,3 +339,14 @@ test('every real task has a buggy line', async () => {
   const { TASKS } = await import('../data/tasks.js');
   for (const t of TASKS) assert.ok(buggyLine(t) >= 1, t.id);
 });
+
+test('vault and stage push events', () => {
+  const slow = vaultGame();
+  step(slow, { ...idle, dx: 0, dy: 1, walk: true, vault: true }, 0.05);
+  assert.deepEqual(slow.events.map((e) => e.type), ['vault']);
+  const g = mk();
+  applyRunResult(g, 'g0', ok);
+  assert.deepEqual(g.events.map((e) => e.type), ['stage']);
+  for (let k = 0; k < 2; k++) applyRunResult(g, 'g0', ok); // the last stage sounds too
+  assert.equal(g.events.length, 3);
+});
