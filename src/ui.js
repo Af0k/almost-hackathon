@@ -44,7 +44,7 @@ export function choosePerks() {
     const n = CONFIG.PERKS_PER_MATCH, picked = new Set();
     const el = overlay(
       `<h2>Обери ${n} перки</h2><div class="perks">${PERKS.map(
-        ([id, name, d]) => `<button data-id="${id}" aria-pressed="false"><strong>${name}</strong><br>${d}</button>`
+        ([id, name, d]) => `<button data-id="${id}" aria-pressed="false"><strong>${name}</strong>${d}</button>`
       ).join("")}</div><p><button id="perk-go" type="button" disabled>Почати</button></p>`
     );
     const go = el.querySelector("#perk-go");

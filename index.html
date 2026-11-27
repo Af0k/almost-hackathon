@@ -36,9 +36,10 @@
   .box p { margin:0; }
   .box .msg:not(.err) { color:var(--muted); }
   .box .msg:not(.err):empty::after { content:"█"; color:var(--accent); animation:blink 1s steps(1) infinite; }
-  .perks { display:flex; gap:12px; flex-wrap:wrap; }
-  .perks button { flex:1 1 170px; text-align:left; padding:12px; line-height:1.35; }
-  .perks button strong { display:block; color:var(--accent); margin-bottom:4px; }
+  .box:has(.perks) { max-width:900px; max-height:92vh; overflow:auto; }
+  .perks { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
+  .perks button { text-align:left; padding:8px 10px; line-height:1.3; font-size:14px; }
+  .perks button strong { display:block; color:var(--accent); margin-bottom:2px; }
   .t { font-family:var(--mono); color:var(--accent); }
   .err { color:var(--bad); }
   .box:has(.msg.err) { border-left-color:var(--blood); }
