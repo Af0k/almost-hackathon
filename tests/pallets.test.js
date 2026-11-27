@@ -10,7 +10,7 @@ const mk = () => {
   const g = createGame({ map: parseMap(['#########', '#S..P..H#', '#########']), tasks: [], rng: () => 0.5 });
   g.survivor.x = 3.5; g.survivor.y = 1.5;
   g.hunter.x = 7.5; g.hunter.y = 1.5; g.hunter.dir = { x: -1, y: 0 };
-  g.hunter.recoverUntil = Infinity; // parked unless a test wakes him
+  g.hunter.stunUntil = Infinity; // parked unless a test wakes him
   return g;
 };
 const run = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
@@ -42,7 +42,7 @@ test('hunter in the zone is stunned 2 s and loses a lunge; one farther away is n
 
 test('stunned hunter neither moves nor attacks, then resumes', () => {
   const g = mk();
-  g.hunter.x = 5.2; g.hunter.recoverUntil = 0; g.survivor.x = 3.7;
+  g.hunter.x = 5.2; g.hunter.stunUntil = 0; g.survivor.x = 3.7;
   step(g, SPACE, 0.05);
   const x = g.hunter.x;
   run(g, idle, 1.9);
@@ -54,7 +54,7 @@ test('stunned hunter neither moves nor attacks, then resumes', () => {
 test('hunter breaks a dropped pallet in his way in 2.5 s, then the tile is free', () => {
   const g = mk();
   step(g, SPACE, 0.05);
-  g.survivor.x = 2.5; g.hunter.recoverUntil = 0; g.events.length = 0;
+  g.survivor.x = 2.5; g.hunter.stunUntil = 0; g.events.length = 0;
   run(g, idle, 2.3);
   assert.equal(g.map.tiles[1][4], 'D', 'still standing after 2.3 s');
   assert.ok(g.hunter.x > 4.8, 'never walked through it');

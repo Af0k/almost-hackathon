@@ -324,3 +324,40 @@ test('search follows a visible scratch mark; an expired mark (not in the list) i
   assert.ok(a.near && a.h.bloodT >= 7);
   assert.ok(!go([]).near);
 });
+
+test('recovery: walks at 25% speed, no lunge, lunges again afterwards', () => {
+  const rows = ['#'.repeat(20), ...Array(3).fill('#' + '.'.repeat(18) + '#'), '#'.repeat(20)];
+  const a = mk(rows, 1.5, 2.5, 9.5, 2.5); a.h.recoverUntil = 5; a.h.dir = { x: 1, y: 0 };
+  run(a.h, a.world, 0, 0.5); const x0 = a.h.x; // inertia warm-up
+  run(a.h, a.world, 0.5, 1);
+  const dx = a.h.x - x0;
+  assert.ok(dx > 0.9 && dx < 1.2, dx);
+  const b = mk(rows, 1.5, 2.5, 3.5, 2.5); b.h.recoverUntil = 2; b.h.dir = { x: 1, y: 0 };
+  const r = run(b.h, b.world, 0, 1.9);
+  assert.equal(r.ev.length, 0); assert.equal(b.h.lunge, null);
+  assert.ok(run(b.h, b.world, 1.9, 1).ev.some((e) => e.type === 'hit'));
+});
+
+test('recovery: stops at a window or dropped pallet, acts right after', () => {
+  for (const ch of ['W', 'D']) {
+    const { h, world } = mk(['#######', '#..' + ch + '..#', '#######'], 1.5, 1.5, 5.5, 1.5);
+    h.recoverUntil = 4; h.dir = { x: 1, y: 0 };
+    run(h, world, 0, 3.9, 0.05);
+    assert.equal(h.vault, null); assert.equal(h.breaking, null); assert.ok(h.x < 3);
+    run(h, world, 3.9, 0.3, 0.05);
+    assert.ok(ch === 'W' ? h.vault : h.breaking, ch);
+  }
+});
+
+test('hit through a window is viaWindow; in the open it is not; recovery fields set', () => {
+  const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 2.5);
+  w.h.dir = { x: 0, y: 1 };
+  const hw = run(w.h, w.world, 0, 0.6).ev.find((e) => e.type === 'hit');
+  assert.equal(hw.viaWindow, true); assert.equal(w.h.bloody, true); assert.ok(Math.abs(w.h.recoverStart - hw.at) < 1e-9);
+  const o = mk(hall, 1.5, 1.5, 3.7, 1.5);
+  assert.equal(run(o.h, o.world, 0, 0.6).ev.find((e) => e.type === 'hit').viaWindow, false);
+  const m = mk(hall, 1.5, 1.5, 1.5 + CONFIG.LUNGE_RANGE, 1.5);
+  const v = CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT;
+  run(m.h, m.world, 0, 0.6, 0.05, () => { m.world.survivor.x += v * 0.05; });
+  assert.equal(m.h.bloody, false); assert.ok(m.h.recoverStart > 0);
+});

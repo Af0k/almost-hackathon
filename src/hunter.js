@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null,
+  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false,
 });
 
 export function canSee(h, s, map) {
@@ -30,18 +30,21 @@ function seesGen(h, g, map) {
 }
 
 // Walks toward goal along a fresh BFS path each tick. Returns 'arrived' | 'moving' | 'nopath'.
-function advance(h, map, goal, now, dt) {
+function advance(h, map, goal, now, dt, speed) {
+  const slow = speed < CONFIG.HUNTER_SPEED; // cleaning the weapon: walk only, wait at a window or pallet
   const path = findPath(map, h, goal);
   if (!path) return 'nopath';
   h.path = path;
   if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W') {
     if (path.length === 1 && dist(goal, path[0]) < 0.51) return 'arrived'; // goal is the window tile: stand beside it
+    if (slow) return 'moving';
     // land on the far side of the window, mirrored from our tile: path[1] may be missing or be the window itself
     const c = centre(h.x, h.y), w = path[0];
     h.vault = { from: { x: h.x, y: h.y }, to: { x: 2 * w.x - c.x, y: 2 * w.y - c.y }, start: now, until: now + CONFIG.VAULT_TIME_HUNTER };
     return 'moving';
   }
-  if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'D') { // dropped pallet in the way: stand and break it
+  if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'D') {
+    if (slow) return 'moving'; // dropped pallet in the way: stand and break it
     h.breaking = { x: path[0].x, y: path[0].y, until: now + CONFIG.PALLET_BREAK_TIME };
     return 'moving';
   }
@@ -52,7 +55,7 @@ function advance(h, map, goal, now, dt) {
   }
   const d = dist(h, t);
   if (!path.length && d < 0.1) return 'arrived';
-  stepToward(h, map, t, CONFIG.HUNTER_SPEED, dt);
+  stepToward(h, map, t, speed, dt);
   return 'moving';
 }
 
@@ -158,13 +161,14 @@ function update(h, world, now, dt, rng) {
     const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') ? CONFIG.WINDOW_REACH : 0);
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
-      events.push({ type: close ? 'hit' : 'miss' });
+      events.push({ type: close ? 'hit' : 'miss', viaWindow: over(map, h, s, 'W') });
+      h.recoverStart = now; h.bloody = close;
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
       h.lunge = null;
     }
     return events;
   }
-  if (now < h.recoverUntil) return events;
+  const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);
 
   for (const g of world.gens) if (g.stage >= 1 && !h.knownGens.has(g.id) && seesGen(h, g, map)) h.knownGens.add(g.id);
 
@@ -189,11 +193,11 @@ function update(h, world, now, dt, rng) {
 
   if (h.state === 'chase') {
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (sees && dist(h, s) <= CONFIG.LUNGE_RANGE && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
+    else if (!slow && sees && dist(h, s) <= CONFIG.LUNGE_RANGE && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
       h.lunge = { until: now + CONFIG.LUNGE_TIME };
       return update(h, world, now, dt, rng);
-    } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, CONFIG.HUNTER_SPEED, dt);
-    else if (advance(h, map, sees ? s : h.lastSeen, now, dt) === 'nopath') toPatrol(h, world, rng);
+    } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, speed, dt);
+    else if (advance(h, map, sees ? s : h.lastSeen, now, dt, speed) === 'nopath') toPatrol(h, world, rng);
     return events;
   }
 
@@ -207,7 +211,7 @@ function update(h, world, now, dt, rng) {
       if (now >= q.lookUntil) { q.points.shift(); q.lookUntil = null; }
       return events;
     }
-    const r = advance(h, map, q.points[0], now, dt);
+    const r = advance(h, map, q.points[0], now, dt, speed);
     if (r === 'nopath') q.points.shift();
     else if (r === 'arrived') q.lookUntil = now + CONFIG.SEARCH_LOOK;
     return events;
@@ -215,7 +219,7 @@ function update(h, world, now, dt, rng) {
 
   if (h.state === 'investigate') {
     if (h.stateUntil === null) {
-      const r = advance(h, map, h.target, now, dt);
+      const r = advance(h, map, h.target, now, dt, speed);
       if (r === 'nopath') toPatrol(h, world, rng);
       else if (r === 'arrived') h.stateUntil = now + LOOK_INVESTIGATE;
       return events;
@@ -236,7 +240,7 @@ function update(h, world, now, dt, rng) {
     }
     return events;
   }
-  const r = advance(h, map, h.target, now, dt);
+  const r = advance(h, map, h.target, now, dt, speed);
   if (r === 'nopath') pickPatrol(h, world, rng);
   else if (r === 'arrived') {
     if (canBreak(h, g, world)) h.breakUntil = now + BREAK_TIME;

@@ -56,7 +56,7 @@ test('Технік: failed run makes no noise and locks 4.5 s; without it 3 s an
   assert.equal(p.noises.length, 1); assert.equal(p.gens[0].runLockedUntil, CONFIG.RUN_LOCK);
 });
 
-const noHunter = (g) => { g.hunter.recoverUntil = Infinity; };
+const noHunter = (g) => { g.hunter.stunUntil = Infinity; };
 test('three successes: stage 1 → 2 → 3, levels 2 and 3, fixed only at 3', () => {
   const g = mk(); const gen = g.gens[0];
   applyRunResult(g, 'g0', ok); assert.equal(gen.stage, 1); assert.equal(gen.task.level, 2); assert.equal(gen.fixed, false);
@@ -171,7 +171,7 @@ test('pickTask never repeats the excluded task when another exists', () => {
 test('breakGenerator gives a different task', () => {
   for (let seed = 0; seed < 50; seed++) {
     const g = mk({ rng: mulberry32(seed) });
-    applyRunResult(g, 'g0', ok); g.hunter.recoverUntil = Infinity;
+    applyRunResult(g, 'g0', ok); g.hunter.stunUntil = Infinity;
     breakGenerator(g, 'g0');
     const old = g.gens[0].task.id;
     for (let i = 0; i < 405; i++) step(g, idle, 0.05);
@@ -241,7 +241,7 @@ test('fast vault pulls a far hunter to the exact spot', () => {
 test('hunter lunging at a mid-vault survivor hits', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
   g.survivor.x = 3.5; g.survivor.y = 1.7;
-  g.hunter.x = 3.5; g.hunter.y = 3.5; g.hunter.dir = { x: 0, y: -1 }; g.hunter.recoverUntil = 0.8; // idle (recovering) until the survivor is mid-window
+  g.hunter.x = 3.5; g.hunter.y = 3.5; g.hunter.dir = { x: 0, y: -1 }; g.hunter.stunUntil = 0.8; // idle (recovering) until the survivor is mid-window
   step(g, { ...idle, vault: true }, 0.05); // slow vault, 1.5 s
   while (g.now < 0.75) step(g, idle, 0.05);
   assert.equal(g.survivor.hits, 0);
@@ -252,7 +252,7 @@ test('hunter lunging at a mid-vault survivor hits', () => {
 });
 
 const events = (g, type) => g.events.filter((e) => e.type === type);
-const park = (g) => { g.hunter.recoverUntil = Infinity; return g; };
+const park = (g) => { g.hunter.stunUntil = Infinity; return g; };
 
 test('injured survivor drops blood every second, drops fade after 20 s', () => {
   const g = park(mk()); g.survivor.hits = 1;
@@ -291,7 +291,7 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
 // ---- round 3, task 3: items in the game loop ----
 import { useToolbox, buggyLine } from '../src/game.js';
 const F = { ...idle, flash: true };
-const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 20.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.recoverUntil = Infinity; };
+const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 20.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.stunUntil = Infinity; };
 const lamp = (g) => { g.survivor.item = { kind: 'flashlight', charges: CONFIG.ITEM_CHARGES.flashlight }; return g; };
 const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
 
@@ -323,13 +323,13 @@ test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter f
   run2(g, F, 0.2); assert.equal(events(g, 'blind').length, 1);
   assert.ok(Math.abs(g.hunter.blindUntil - 3.5) < 0.1);
   assert.equal(g.hunter.state, 'search'); assert.equal(g.hunter.lunge, null);
-  const p = { x: g.hunter.x, y: g.hunter.y }; g.hunter.recoverUntil = 0;
+  const p = { x: g.hunter.x, y: g.hunter.y }; g.hunter.stunUntil = 0;
   run2(g, idle, 2.3); assert.deepEqual({ x: g.hunter.x, y: g.hunter.y }, p);
 });
 
 test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {
   for (const [x, y] of [[15.5, 20.5], [7.5, 20.5], [13.5, 23.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
-  const w = lamp(mk()); w.survivor.x = 19.5; w.survivor.y = 17.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 22.5; w.hunter.y = 17.5; w.hunter.recoverUntil = Infinity;
+  const w = lamp(mk()); w.survivor.x = 19.5; w.survivor.y = 17.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 22.5; w.hunter.y = 17.5; w.hunter.stunUntil = Infinity;
   run2(w, F, 2); assert.equal(events(w, 'blind').length, 0, 'wall between');
   const n = mk(); place(n, 13.5, 20.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
   const r = lamp(mk()); place(r, 13.5, 20.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
@@ -385,7 +385,7 @@ test('Спринт: run start gives haste, then exhaustion blocks it for 40 s', 
 });
 
 test('Легкий крок: haste after a fast vault only; shares exhaustion with Спринт', () => {
-  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.recoverUntil = Infinity; g.survivor.vy = 4;
+  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.stunUntil = Infinity; g.survivor.vy = 4;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g.survivor.vault.kind, 'fast');
   assert.equal(g.survivor.hasteUntil, 0);
   run2(g, idle, 0.6); assert.ok(g.survivor.hasteUntil > g.now); assert.ok(g.exhaustLeft > 0);
@@ -474,4 +474,17 @@ test('pathfinder: walk speed x1.2, a vault at walking speed stays slow', () => {
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.ok(g.survivor.vault);
   assert.equal(g.survivor.vault.kind, 'slow');
+});
+
+test('hit through a window pushes hitWindow and hitFx; open hit pushes hit', () => {
+  const g = mk({ map: vaultMap, rng: () => 0.5 });
+  g.survivor.x = 3.5; g.survivor.y = 1.5; g.hunter.x = 3.5; g.hunter.y = 3.5; g.hunter.dir = { x: 0, y: -1 };
+  g.hunter.lunge = { until: 1 };
+  step(g, idle, 0.05);
+  assert.ok(events(g, 'hitWindow').length === 1 && !events(g, 'hit').length);
+  assert.deepEqual(g.hitFx, { x: g.survivor.x, y: g.survivor.y, t: g.now });
+  const o = mk({ rng: () => 0.5 });
+  o.survivor.x = 10.5; o.survivor.y = 20.5; o.hunter.x = 11.5; o.hunter.y = 20.5; o.hunter.dir = { x: -1, y: 0 }; o.hunter.lunge = { until: 1 };
+  step(o, idle, 0.05);
+  assert.equal(events(o, 'hit').length, 1);
 });
