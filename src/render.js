@@ -1,6 +1,7 @@
 import { isLockedForSurvivor } from './windows.js';
 import { isHoriz, solidRects } from './map.js';
 import { CONFIG } from './config.js';
+import { hints } from './hints.js';
 import { visibilityPolygon } from './vision.js';
 
 const PALETTE = {
@@ -251,9 +252,13 @@ export function render(ctx, s, view = {}) {
   ctx.fillStyle = PALETTE.bone; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
   const it = sv.item;
   ctx.fillText(`Предмет: ${it ? ITEM_HUD[it.kind](it) : '—'}`, 12, 48);
-  const nearChest = s.chests.some((c) => !c.opened && Math.hypot(c.x - sv.x, c.y - sv.y) <= CONFIG.CHEST_REACH);
-  if (s.ground.some((g) => Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.CHEST_REACH)) ctx.fillText('E: підняти предмет', 12, 72);
-  else if (nearChest) ctx.fillText('Тримай E: відкрити', 12, 72);
+  ctx.textAlign = 'center';
+  hints(s).reverse().forEach((line, i) => { // stacked bottom-centre, clear of the top-centre badges
+    const w = ctx.measureText(line).width + 20, y = canvas.height - 24 - i * 30;
+    ctx.fillStyle = 'rgba(10,12,18,0.72)'; ctx.fillRect(canvas.width / 2 - w / 2, y - 20, w, 26);
+    ctx.fillStyle = PALETTE.bone; ctx.fillText(line, canvas.width / 2, y);
+  });
+  ctx.textAlign = 'left';
   ctx.font = `bold 18px ${FONT}`;
   if (s.spineChill) { ctx.fillStyle = '#ff6b6b'; ctx.fillText('Мороз по шкірі: він дивиться на тебе', 220, 24); ctx.fillStyle = PALETTE.bone; }
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);

@@ -1,0 +1,20 @@
+import { CONFIG } from './config.js';
+import { tileNear } from './map.js';
+import { vaultPlan } from './survivor.js';
+
+const VAULT = { fast: 'швидкий', medium: 'середній', slow: 'повільний' };
+
+// Context action hints for the HUD, in display order.
+export function hints(s) {
+  const sv = s.survivor, out = [];
+  if (!sv.vault) {
+    if (tileNear(s.map, sv, 'P', CONFIG.PALLET_REACH)) out.push('Пробіл — скинути палету');
+    else { const v = vaultPlan(sv, s.map, s.windows, s.now); if (v) out.push(`Пробіл — ${VAULT[v.kind]} перелаз`); }
+  }
+  const reach = (o) => Math.hypot(o.x - sv.x, o.y - sv.y) <= CONFIG.CHEST_REACH;
+  if (s.ground.some(reach)) out.push('E — підняти');
+  else if (s.chests.some((c) => !c.opened && reach(c))) out.push('E — відкрити сундук');
+  if (sv.hits === 1 && (sv.item?.kind === 'medkit' || s.perks.has('selfHeal'))) out.push('H — лікуватися');
+  if (sv.item?.kind === 'flashlight') out.push('F — ліхтар');
+  return out;
+}
