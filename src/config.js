@@ -22,6 +22,7 @@ export const CONFIG = {
   VAULT_TIME_HUNTER: 1.7,
   PALLET_REACH: 1.0, // survivor within this of the tile centre can drop / vault it
   PALLET_STUN_RADIUS: 0.8, // hunter body overlap: tile half (0.5) + body radius (0.3), Chebyshev
+  PALLET_DROP_TIME: 0.5, // the drop is an action; the tile falls and the stun lands at half of it
   PALLET_STUN_TIME: 2,
   PALLET_BREAK_TIME: 2.5,
   WINDOW_VAULT_LIMIT: 3,

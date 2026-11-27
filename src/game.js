@@ -3,7 +3,7 @@ import { createSurvivor, updateSurvivor, updateAction, hitSurvivor } from './sur
 import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
-import { dropPallet } from './pallets.js';
+import { dropPallet, updateDrop } from './pallets.js';
 import { updateScratches } from './scratches.js';
 
 const NOISE_KEEP = 10;
@@ -163,10 +163,11 @@ export function useToolbox(s, task) {
 export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
+  updateDrop(s);
   const done = updateAction(s.survivor, input, s, s.now);
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running;
   if (done) s.events.push({ type: done });
-  if (input.vault && !s.survivor.vault && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
+  if (input.vault && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   updateScratches(s, dt);
   if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running

@@ -14,13 +14,13 @@ const mk = () => {
   return g;
 };
 const run = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
+const drop = (g) => { step(g, SPACE, 0.05); run(g, idle, CONFIG.PALLET_DROP_TIME); }; // press, then let the whole drop pass
 const types = (g) => g.events.map((e) => e.type);
 
 test('drop: tile becomes dropped, blocks bodies, still lets sight and BFS through', () => {
   const g = mk();
-  step(g, SPACE, 0.05);
+  drop(g);
   assert.equal(g.map.tiles[1][4], 'D');
-  assert.ok(types(g).includes('palletDrop'));
   assert.ok(!types(g).includes('palletStun'));
   assert.equal(g.survivor.vault, null, 'drop does not also vault');
   assert.equal(canWalk(g.map, { x: 3.5, y: 1.5 }, { x: 5.5, y: 1.5 }, CONFIG.ENTITY_RADIUS), false);
@@ -30,20 +30,20 @@ test('drop: tile becomes dropped, blocks bodies, still lets sight and BFS throug
 test('hunter in the zone is stunned 2 s and loses a lunge; one farther away is not', () => {
   const g = mk();
   g.hunter.x = 4.9; g.hunter.lunge = { until: 99 };
-  step(g, SPACE, 0.05);
+  drop(g);
   assert.ok(types(g).includes('palletStun'));
   assert.equal(g.hunter.lunge, null);
-  assert.ok(Math.abs(g.hunter.stunUntil - (g.now + CONFIG.PALLET_STUN_TIME)) < 1e-9);
+  assert.ok(Math.abs(g.hunter.stunUntil - (0.05 + CONFIG.PALLET_DROP_TIME / 2 + CONFIG.PALLET_STUN_TIME)) < 1e-9);
   assert.ok(g.hunter.x > 4.5 + CONFIG.ENTITY_RADIUS, 'pushed off the tile');
   const far = mk(); far.hunter.x = 5.5; // 1.0 from the centre: outside the zone
-  step(far, SPACE, 0.05);
+  drop(far);
   assert.ok(!types(far).includes('palletStun'));
 });
 
 test('stunned hunter neither moves nor attacks, then resumes', () => {
   const g = mk();
-  g.hunter.x = 5.2; g.hunter.stunUntil = 0; g.survivor.x = 3.7;
-  step(g, SPACE, 0.05);
+  g.hunter.x = 5.2; g.survivor.x = 3.7;
+  step(g, SPACE, 0.05); run(g, idle, CONFIG.PALLET_DROP_TIME / 2);
   const x = g.hunter.x;
   run(g, idle, 1.9);
   assert.equal(g.hunter.x, x); assert.equal(g.survivor.hits, 0);
@@ -53,7 +53,7 @@ test('stunned hunter neither moves nor attacks, then resumes', () => {
 
 test('hunter breaks a dropped pallet in his way in 2.5 s, then the tile is free', () => {
   const g = mk();
-  step(g, SPACE, 0.05);
+  drop(g);
   g.survivor.x = 2.5; g.hunter.stunUntil = 0; g.events.length = 0;
   run(g, idle, 2.3);
   assert.equal(g.map.tiles[1][4], 'D', 'still standing after 2.3 s');
@@ -69,7 +69,7 @@ test('hunter breaks a dropped pallet in his way in 2.5 s, then the tile is free'
 });
 
 test('survivor vaults a dropped pallet: fast 0.5 s at speed and aligned, else slow 1.5 s, never medium; fast is noisy', () => {
-  const vaultAt = (vy) => { const g = mk(); step(g, SPACE, 0.05); g.survivor.vy = 0; g.survivor.vx = vy; step(g, SPACE, 0.05); return g; };
+  const vaultAt = (vy) => { const g = mk(); drop(g); g.survivor.vy = 0; g.survivor.vx = vy; step(g, SPACE, 0.05); return g; };
   const fast = vaultAt(4);
   assert.equal(fast.survivor.vault.kind, 'fast');
   assert.ok(Math.abs(fast.survivor.vault.until - fast.survivor.vault.start - CONFIG.VAULT_TIME_FAST) < 1e-9);
@@ -84,16 +84,41 @@ test('survivor vaults a dropped pallet: fast 0.5 s at speed and aligned, else sl
 
 test('a body on the tile when it drops is pushed to its nearer side', () => {
   const g = mk(); g.survivor.x = 4.4;
-  step(g, SPACE, 0.05);
+  drop(g);
   assert.ok(g.survivor.x < 4 - CONFIG.ENTITY_RADIUS + 1e-9);
 });
 
 test('a hunter standing in the pallet tile is pushed back to his own side, away from the survivor', async () => {
-  const { dropPallet } = await import('../src/pallets.js');
+  const { landPallet } = await import('../src/pallets.js');
   const { parseMap } = await import('../src/map.js');
   const map = parseMap(['#####', '#...#', '#.P.#', '#...#', '#####'].map((r, i) => i === 2 ? '##P##' : r));
   const s = { map, now: 0, events: [], survivor: { x: 2.5, y: 3.4 }, hunter: { x: 2.5, y: 2.5 } };
-  assert.ok(dropPallet(s));
+  landPallet(s, { x: 2.5, y: 2.5 });
   assert.ok(s.hunter.y < 2, `hunter pushed up, away from the survivor: ${s.hunter.y}`);
   assert.ok(s.hunter.stunUntil > 0);
+});
+
+test('drop takes time: tile stays P before half-way, D and stun right after; the drop is an action', () => {
+  const g = mk(); g.hunter.x = 4.9;
+  step(g, SPACE, 0.05);
+  assert.ok(g.survivor.drop);
+  run(g, idle, CONFIG.PALLET_DROP_TIME / 2 - 0.1);
+  assert.equal(g.map.tiles[1][4], 'P');
+  assert.ok(!types(g).includes('palletDrop') && !types(g).includes('palletStun'));
+  run(g, idle, 0.1);
+  assert.equal(g.map.tiles[1][4], 'D');
+  assert.ok(types(g).includes('palletDrop') && types(g).includes('palletStun'));
+  run(g, idle, CONFIG.PALLET_DROP_TIME);
+  assert.equal(g.survivor.drop, null);
+});
+
+test('during the drop the survivor neither moves nor vaults; afterwards he can vault', () => {
+  const g = mk(); const x = g.survivor.x;
+  step(g, SPACE, 0.05);
+  for (let i = 0; i < 8; i++) step(g, { ...idle, dx: 1, run: true, vault: true }, 0.05);
+  assert.equal(g.survivor.x, x); assert.equal(g.survivor.vault, null);
+  assert.equal(g.map.tiles[1][4], 'D', 'half-way passed: stays down');
+  run(g, idle, 0.2);
+  step(g, SPACE, 0.05);
+  assert.ok(g.survivor.vault, 'free again');
 });

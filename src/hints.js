@@ -7,7 +7,7 @@ const VAULT = { fast: 'швидкий', medium: 'середній', slow: 'по�
 // Context action hints for the HUD, in display order.
 export function hints(s) {
   const sv = s.survivor, out = [];
-  if (!sv.vault) {
+  if (!sv.vault && !sv.drop) {
     if (tileNear(s.map, sv, 'P', CONFIG.PALLET_REACH)) out.push('Пробіл — скинути палету');
     else { const v = vaultPlan(sv, s.map, s.windows, s.now); if (v) out.push(`Пробіл — ${VAULT[v.kind]} перелаз`); }
   }

@@ -152,14 +152,16 @@ export function render(ctx, s, view = {}) {
       const hz = isHoriz(m, x, y);
       ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
       ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
-      if (c === 'P') {
-        ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.42 * T, 0.12 * T, 0.84 * T); // post
+      const d = s.survivor.drop, dk = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !view.reducedMotion ? Math.min(1, (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; reduced: switches at half-way
+      if (dk < 1) {
+        ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.42 * T, 0.12 * T, 0.84 * T); // post
         for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.5); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.05 * T, -0.4 * T, 0.1 * T, 0.8 * T); ctx.restore(); }
-      } else {
-        ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); ctx.strokeRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); } // planks across the 0.4 band
+      }
+      if (dk > 0) {
+        ctx.globalAlpha = dk; ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); ctx.strokeRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); } // planks across the 0.4 band
         ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
       }
-      ctx.restore(); ctx.lineWidth = 1;
+      ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
     }
     if (c === 'W') { // window in the 0.4 band; local frame: y runs along the wall line
       const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now), hz = isHoriz(m, x, y);

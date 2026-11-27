@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { isHoriz, moveWithCollision, tileNear } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
-export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, vx: 0, vy: 0, walkSpeed: CONFIG.SURVIVOR_WALK_SPEED, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity,
+export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, vx: 0, vy: 0, walkSpeed: CONFIG.SURVIVOR_WALK_SPEED, hits: 0, hasteUntil: 0, vault: null, drop: null, running: false, lastHitAt: -Infinity,
   item: null, action: null, dir: { x: 1, y: 0 }, stride: 0, eHeld: false, eLatch: false });
 
 export function hitSurvivor(s, now) {
@@ -35,6 +35,7 @@ export function vaultPlan(s, map, ws, now) {
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
   s.running = false;
+  if (s.drop) { s.vx = 0; s.vy = 0; return; } // dropping a pallet: input ignored
   if (s.vault) {
     if (now >= s.vault.until) {
       s.x = s.vault.to.x; s.y = s.vault.to.y;
@@ -76,7 +77,7 @@ export function updateAction(sv, input, world, now) {
   if (!input.interact) sv.eLatch = false;
   const reach = (o) => Math.hypot(o.x - sv.x, o.y - sv.y) <= CONFIG.CHEST_REACH;
   const nearest = (list, f) => list.filter((o) => f(o) && reach(o)).sort((a, b) => Math.hypot(a.x - sv.x, a.y - sv.y) - Math.hypot(b.x - sv.x, b.y - sv.y))[0];
-  const idle = !(input.dx || input.dy || input.vault || sv.vault);
+  const idle = !(input.dx || input.dy || input.vault || sv.vault || sv.drop);
   const a = sv.action;
   if (a) {
     const chest = a.kind === 'chest' && chests.find((c) => c.id === a.chestId);

@@ -40,3 +40,9 @@ test('chest, ground item, heal, flashlight, nothing', () => {
   s.survivor.item = { kind: 'flashlight', charges: 2 };
   assert.ok(has(s, /F — ліхтар/) && !has(s, /H —/));
 });
+
+test('no pallet or vault hint while the pallet is falling', () => {
+  const s = mk(['#####', '#S.H#', '##W##', '#.P.#', '#####']);
+  Object.assign(s.survivor, { x: 2.5, y: 2.9, drop: { x: 2.5, y: 3.5, start: 0, until: 0.5, fell: false } });
+  assert.deepEqual(hints(s), []);
+});

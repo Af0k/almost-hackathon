@@ -1,12 +1,26 @@
 import { CONFIG } from './config.js';
 import { isHoriz, tileNear } from './map.js';
 
-// Space next to a standing pallet drops it: tile 'P' -> 'D'. A hunter in the zone is stunned (lunge and break cancelled);
-// bodies sitting on the tile are then pushed away from the other body, so the hunter stays on his side. Returns true if a pallet fell.
+// Space next to a standing pallet starts the drop (PALLET_DROP_TIME, the survivor is busy). Returns true if it started.
 export function dropPallet(s) {
-  const sv = s.survivor, h = s.hunter, r = CONFIG.ENTITY_RADIUS;
-  const p = tileNear(s.map, sv, 'P', CONFIG.PALLET_REACH);
+  const p = tileNear(s.map, s.survivor, 'P', CONFIG.PALLET_REACH);
   if (!p) return false;
+  s.survivor.drop = { x: p.x, y: p.y, start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
+  return true;
+}
+
+// Each tick: at half of the drop the pallet lands, then the survivor is free at the end.
+export function updateDrop(s) {
+  const d = s.survivor.drop;
+  if (!d) return;
+  if (!d.fell && s.now >= d.start + CONFIG.PALLET_DROP_TIME / 2 - 1e-9) { d.fell = true; landPallet(s, d); }
+  if (s.now >= d.until - 1e-9) s.survivor.drop = null;
+}
+
+// Tile 'P' -> 'D'. A hunter in the zone is stunned (lunge and break cancelled);
+// bodies sitting on the tile are then pushed away from the other body, so the hunter stays on his side.
+export function landPallet(s, p) {
+  const sv = s.survivor, h = s.hunter, r = CONFIG.ENTITY_RADIUS;
   const tx = Math.floor(p.x), ty = Math.floor(p.y);
   s.map.tiles[ty][tx] = 'D';
   if (Math.max(Math.abs(h.x - p.x), Math.abs(h.y - p.y)) <= CONFIG.PALLET_STUN_RADIUS) {
@@ -20,5 +34,4 @@ export function dropPallet(s) {
     b[k] = p[k] + side * (0.5 + r + 0.01);
   }
   s.events.push({ type: 'palletDrop' });
-  return true;
 }
