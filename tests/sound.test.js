@@ -62,3 +62,9 @@ test('a stage fixed between frames still sounds', () => {
   sound.tick(g);
   assert.ok(played.includes('stage'));
 });
+
+test('teamStage plays stage', () => {
+  const { played, sound } = rig();
+  sound.tick(mk(30, [{ type: 'teamStage', genId: 'g0' }]));
+  assert.deepEqual(played, ['stage']);
+});

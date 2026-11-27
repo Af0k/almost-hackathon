@@ -12,7 +12,7 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
-    exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false };
+    exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
   if (s.perks.has('pathfinder')) s.survivor.walkSpeed *= CONFIG.PATHFINDER_WALK_MULT;
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
@@ -194,6 +194,7 @@ export function step(s, input, dt) {
     (hd < 1e-9 || ((s.survivor.x - s.hunter.x) * s.hunter.dir.x + (s.survivor.y - s.hunter.y) * s.hunter.dir.y) / hd >= Math.cos(CONFIG.SPINE_HALF_ANGLE_DEG * Math.PI / 180));
   flashlight(s, input, dt);
   regress(s, input);
+  teammates(s, input, dt);
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
@@ -209,3 +210,16 @@ export function step(s, input, dt) {
 }
 
 // A finished run only counts while its generator is still the open one in a running match.
+
+// invisible teammates: every TEAM_STAGE_TIME s of chase fixes one stage somewhere (never the final one, never the open editor)
+function teammates(s, input, dt) {
+  if (s.hunter.state !== 'chase') return;
+  s.teamChase += dt;
+  if (s.teamChase < CONFIG.TEAM_STAGE_TIME) return;
+  s.teamChase -= CONFIG.TEAM_STAGE_TIME;
+  const c = s.exitOpen ? [] : s.gens.filter((g) => g.stage < CONFIG.GEN_STAGES - 1 && g.id !== input.editorGenId);
+  if (!c.length) return;
+  const g = c[Math.floor(s.rng() * c.length)];
+  g.stage++; g.regressing = false; setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
+  s.teamAt = s.now; s.events.push({ type: 'teamStage', genId: g.id });
+}

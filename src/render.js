@@ -290,4 +290,5 @@ export function render(ctx, s, view = {}) {
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
   drawExhaustion(ctx, s, canvas.width);
   drawReveal(ctx, s, cam, T, reduced, canvas.width);
+  if (s.now - s.teamAt < CONFIG.TEAM_SHOW_TIME) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 18px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("Хтось полагодив етап генератора", canvas.width / 2, 120); }
 }
