@@ -58,6 +58,10 @@ const editor = createEditor({
 addEventListener('blur', () => keys.clear());
 addEventListener('keydown', (e) => {
   if (editor.hasFocus()) return;
+  if (openGen && !shownQuiz) { // panel open, focus elsewhere: Esc or a movement key leaves it (quiz keeps its keys)
+    if (e.code === 'Escape') { editor.close(); return; }
+    if (/^(Key[WASD]|Arrow)/.test(e.code)) editor.close(); // then falls through: the key counts as held now
+  }
   if (e.code === 'KeyM') { setMute(!sound.muted()); return; }
   if (e.code === 'Space') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); if (!e.repeat) vaultPressed = true; return; }
   if (e.code === 'KeyE') {
@@ -72,6 +76,7 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
+document.getElementById('game').addEventListener('pointerdown', () => { if (openGen && !shownQuiz) editor.close(); });
 
 const held = (...c) => c.some((k) => keys.has(k));
 

@@ -72,7 +72,7 @@ export function createEditor({ onRun, onClose, onTool }) {
     <div class="row">
       <button id="ed-run" type="button">Запустити тести</button>
       <button id="ed-tool" type="button" disabled>Інструменти (0)</button>
-      <button id="ed-close" type="button">Закрити (Esc)</button>
+      <button id="ed-close" type="button">Закрити (Esc / клік по карті)</button>
     </div>
     <div id="ed-hint" aria-live="polite"></div>
     <div id="result" aria-live="polite"></div>`;
