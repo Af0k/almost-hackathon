@@ -288,8 +288,8 @@ test('inertia: a 90 degree turn costs speed', () => {
 });
 
 test('inertia: lunge is instant, standing states keep zero velocity', () => {
-  const a = mk(hall, 1.5, 1.5, 3.5, 1.5);
-  a.h.state = 'chase'; a.h.lastSeen = { x: 3.5, y: 1.5 }; a.h.lastSeenAt = 0;
+  const a = mk(hall, 1.5, 1.5, 3.2, 1.5);
+  a.h.state = 'chase'; a.h.lastSeen = { x: 3.2, y: 1.5 }; a.h.lastSeenAt = 0;
   updateHunter(a.h, a.world, 0, 0.05, rng);
   assert.ok(a.h.lunge && Math.abs(a.h.vx - CONFIG.LUNGE_SPEED) < 1e-6);
   const b = mk(hall, 1.5, 1.5, 6.5, 1.5);

@@ -60,7 +60,7 @@ export const CONFIG = {
   RUN_NOISE_ERROR: 2,
   QUIZ_CHANCE_PER_SEC: 1 / 30,
   QUIZ_TIME: 8,
-  LUNGE_RANGE: 2.3, // spec: start at <= 2.5; 2.5 leaves a 1.05 gap vs a straight runner (hit needs <= 1.0)
+  LUNGE_RANGE: 2.3 * PACE, // the lunge closes (LUNGE_SPEED - SURVIVOR_SPEED) * LUNGE_TIME, so its start scales with PACE or a straight runner can never be hit (hit needs <= 1.0)
   LUNGE_SPEED: 6.9 * PACE,
   LUNGE_TIME: 0.5,
   SWING_TIME: 0.25,
