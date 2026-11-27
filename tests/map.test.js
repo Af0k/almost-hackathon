@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseMap, isSolid, hasLineOfSight, findPath, moveWithCollision } from '../src/map.js';
+import { MAP_ROWS } from '../src/map-data.js';
+import { CONFIG } from '../src/config.js';
+
+const small = parseMap([
+  '#######',
+  '#S..W.#',
+  '#.#.#G#',
+  '#H#.#E#',
+  '#######',
+]);
+
+test('parseMap finds objects', () => {
+  assert.equal(small.w, 7);
+  assert.equal(small.h, 5);
+  assert.deepEqual(small.exit, { x: 5.5, y: 3.5 });
+  assert.deepEqual(small.survivorSpawn, { x: 1.5, y: 1.5 });
+  assert.deepEqual(small.hunterSpawn, { x: 1.5, y: 3.5 });
+  assert.deepEqual(small.gens, [{ id: 'g0', x: 5.5, y: 2.5 }]);
+  assert.deepEqual(small.windows, [{ key: '4,1', x: 4.5, y: 1.5 }]);
+});
+
+test('gen ids in reading order', () => {
+  const m = parseMap(['#####', '#GSG#', '#####']);
+  assert.deepEqual(m.gens.map((g) => g.id), ['g0', 'g1']);
+});
+
+test('isSolid', () => {
+  assert.ok(isSolid(small, 0, 0));
+  assert.ok(isSolid(small, 5, 2));
+  assert.ok(isSolid(small, -1, 1));
+  assert.ok(!isSolid(small, 4, 1));
+});
+
+test('line of sight', () => {
+  assert.ok(hasLineOfSight(small, { x: 1.5, y: 1.5 }, { x: 5.5, y: 1.5 }));
+  assert.ok(hasLineOfSight(small, { x: 1.5, y: 1.5 }, { x: 1.5, y: 3.5 }));
+  assert.ok(!hasLineOfSight(small, { x: 1.5, y: 2.5 }, { x: 3.5, y: 2.5 }));
+});
+
+test('findPath around wall, null when sealed, isBlocked', () => {
+  const p = findPath(small, { x: 1.5, y: 1.5 }, { x: 3.5, y: 3.5 });
+  assert.deepEqual(p.at(-1), { x: 3.5, y: 3.5 });
+  assert.ok(!p.some((c) => c.x === 1.5 && c.y === 1.5));
+  assert.equal(findPath(small, { x: 1.5, y: 1.5 }, { x: 5.5, y: 3.5 }), null);
+  const open = parseMap(['#####', '#S..#', '#####']);
+  assert.equal(findPath(open, { x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }, (x) => x === 2), null);
+});
+
+test('moveWithCollision stops and slides', () => {
+  const m = parseMap(['#####', '#S..#', '#...#', '#####']);
+  const r = 0.3;
+  const a = moveWithCollision(m, { x: 1.5, y: 1.5 }, -1, 0, r);
+  assert.ok(a.x >= 1 + r - 1e-9 && a.y === 1.5);
+  const b = moveWithCollision(m, { x: 1.5, y: 1.5 }, -1, 0.4, r);
+  assert.ok(b.x >= 1 + r - 1e-9 && Math.abs(b.y - 1.9) < 1e-9);
+});
+
+test('real map is valid and fully reachable', () => {
+  const m = parseMap(MAP_ROWS);
+  assert.equal(m.gens.length, 4);
+  assert.ok(m.windows.length >= 6 && m.windows.length <= 8);
+  assert.ok(m.w >= 30 && m.h >= 18);
+  const from = m.survivorSpawn;
+  for (const g of m.gens) {
+    const gx = Math.floor(g.x), gy = Math.floor(g.y);
+    const ok = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) =>
+      !isSolid(m, gx + dx, gy + dy) && findPath(m, from, { x: gx + dx + 0.5, y: gy + dy + 0.5 }));
+    assert.ok(ok, g.id);
+  }
+  assert.ok(findPath(m, from, m.exit));
+  assert.ok(findPath(m, from, m.hunterSpawn));
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++)
+    if (!isSolid(m, x, y)) assert.ok(x === 1 && y === 1 || findPath(m, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
+  assert.equal(CONFIG.ENTITY_RADIUS, 0.3);
+});
