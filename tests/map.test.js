@@ -49,6 +49,15 @@ test('findPath around wall, null when sealed, isBlocked', () => {
   assert.equal(findPath(open, { x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }, (x) => x === 2), null);
 });
 
+test('findPath from or to a body in a thin wall tile corner never crosses the wall', () => {
+  const m = parseMap(['.....', '..#..', '..#..', '.....']); // wall end at (2,2), body below-left of it
+  const body = { x: 2.03, y: 2.82 };
+  const p = findPath(m, body, { x: 3.5, y: 1.5 });
+  assert.deepEqual(p[0], { x: 1.5, y: 2.5 }); // its own side of the wall first
+  assert.ok(p.every((c) => !isSolid(m, Math.floor(c.x), Math.floor(c.y))));
+  assert.ok(findPath(m, { x: 0.5, y: 0.5 }, body)); // the body as a goal stays reachable
+});
+
 test('moveWithCollision stops and slides', () => {
   const m = parseMap(['#####', '#S..#', '#...#', '#####']);
   const r = 0.3;

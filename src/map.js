@@ -51,10 +51,22 @@ export function hasLineOfSight(map, a, b) {
   return true;
 }
 
+// A body can overlap a thin wall's tile: use the nearest open neighbour in clear sight, never one across the wall.
+function openTile(map, p) {
+  const x = Math.floor(p.x), y = Math.floor(p.y);
+  let best = [x, y], bd = Infinity;
+  if (!isSolid(map, x, y)) return best;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const c = { x: x + dx + 0.5, y: y + dy + 0.5 }, d = Math.hypot(c.x - p.x, c.y - p.y);
+    if (d < bd && !isSolid(map, x + dx, y + dy) && hasLineOfSight(map, p, c)) { best = [x + dx, y + dy]; bd = d; }
+  }
+  return best;
+}
+
 export function findPath(map, from, to, isBlocked = () => false) {
   const key = (x, y) => y * map.w + x;
-  const sx = Math.floor(from.x), sy = Math.floor(from.y);
-  const tx = Math.floor(to.x), ty = Math.floor(to.y);
+  const [sx, sy] = openTile(map, from), [tx, ty] = openTile(map, to);
+  const snapped = sx !== Math.floor(from.x) || sy !== Math.floor(from.y);
   const prev = new Map([[key(sx, sy), null]]);
   const queue = [[sx, sy]];
   for (let i = 0; i < queue.length; i++) {
@@ -62,6 +74,7 @@ export function findPath(map, from, to, isBlocked = () => false) {
     if (x === tx && y === ty) {
       const path = [];
       for (let k = key(x, y); prev.get(k) !== null; k = prev.get(k)) path.unshift({ x: (k % map.w) + 0.5, y: Math.floor(k / map.w) + 0.5 });
+      if (snapped) path.unshift({ x: sx + 0.5, y: sy + 0.5 });
       return path;
     }
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
