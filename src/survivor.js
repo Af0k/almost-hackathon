@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { isHoriz, moveWithCollision, tileAt } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
-export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, vx: 0, vy: 0, walkSpeed: CONFIG.SURVIVOR_WALK_SPEED, hits: 0, hasteUntil: 0, vault: null, drop: null, running: false, lastHitAt: -Infinity,
+export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, vx: 0, vy: 0, spd: 0, walkSpeed: CONFIG.SURVIVOR_WALK_SPEED, hits: 0, hasteUntil: 0, vault: null, drop: null, running: false, lastHitAt: -Infinity,
   item: null, action: null, dir: { x: 1, y: 0 }, stride: 0, eHeld: false, eLatch: false });
 
 export function hitSurvivor(s, now) {
@@ -42,7 +42,7 @@ export function vaultPlan(s, map, ws, now) {
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
   s.running = false;
-  if (s.drop) { s.vx = 0; s.vy = 0; return; } // dropping a pallet: input ignored
+  if (s.drop) { s.vx = 0; s.vy = 0; s.spd = 0; return; } // dropping a pallet: input ignored
   if (s.vault) {
     if (now >= s.vault.until) {
       s.x = s.vault.to.x; s.y = s.vault.to.y;
@@ -58,15 +58,16 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
   if (input.vault) { s.vault = vaultPlan(s, map, ws, now); if (s.vault) return; }
   const len = Math.hypot(input.dx, input.dy);
   const sp = len ? (input.run ? CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1) : s.walkSpeed) : 0;
-  // inertia on speed only: direction follows the keys at once, a sharp turn cuts speed by (1 + cos) / 2
-  const v0 = Math.hypot(s.vx, s.vy), ux = len ? input.dx / len : (v0 ? s.vx / v0 : 0), uy = len ? input.dy / len : (v0 ? s.vy / v0 : 0);
-  const base = len && v0 ? v0 * (1 + (s.vx * ux + s.vy * uy) / v0) / 2 : v0;
+  // inertia on the intended speed `spd` only: direction follows the keys at once, a sharp turn cuts it by (1 + cos) / 2;
+  // walls don't cut it (the body slides along them), they only change the real velocity vx/vy below
+  const ux = len ? input.dx / len : s.dir.x, uy = len ? input.dy / len : s.dir.y;
+  const base = s.spd * (1 + s.dir.x * ux + s.dir.y * uy) / 2;
   const v = base < sp ? Math.min(sp, base + CONFIG.SURVIVOR_SPEED / CONFIG.SURVIVOR_ACCEL_TIME * dt)
     : Math.max(sp, base - CONFIG.SURVIVOR_SPEED / CONFIG.SURVIVOR_STOP_TIME * dt);
-  s.vx = ux * v; s.vy = uy * v;
+  s.spd = v;
   s.running = !!input.run && len > 0;
-  if (len) s.dir = { x: input.dx / len, y: input.dy / len };
-  const p = moveWithCollision(map, s, s.vx * dt, s.vy * dt, CONFIG.ENTITY_RADIUS);
+  if (len) s.dir = { x: ux, y: uy };
+  const p = moveWithCollision(map, s, ux * v * dt, uy * v * dt, CONFIG.ENTITY_RADIUS);
   const mx = p.x - s.x, my = p.y - s.y;
   s.stride += Math.hypot(mx, my); s.x = p.x; s.y = p.y;
   s.vx = mx / dt; s.vy = my / dt;

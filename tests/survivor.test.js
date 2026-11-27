@@ -34,7 +34,7 @@ test('speed: run, walk, haste', () => {
 
 test('inertia on speed only: quick stop, instant turn that cuts speed', () => {
   const ws = createWindowState(), open = parseMap(['#########', ...Array(7).fill('#.......#'), '#########']);
-  const at = (inp, secs, map = corridor) => { const s = createSurvivor({ x: map === corridor ? 10.5 : 4.5, y: map === corridor ? 1.5 : 4.5 }); s.vx = CONFIG.SURVIVOR_SPEED; run(s, inp, map, ws, 0, secs); return s; };
+  const at = (inp, secs, map = corridor) => { const s = createSurvivor({ x: map === corridor ? 10.5 : 4.5, y: map === corridor ? 1.5 : 4.5 }); s.vx = s.spd = CONFIG.SURVIVOR_SPEED; run(s, inp, map, ws, 0, secs); return s; };
   near(at({ dx: 0, dy: 0 }, 0.05).vx, CONFIG.SURVIVOR_SPEED / 2, 0.1); // stop in 0.1 s, no ice
   near(at({ dx: 0, dy: 0 }, 0.1).vx, 0, 0.01);
   near(at({ dx: -1, dy: 0, run: true }, 0.05).vx, -CONFIG.SURVIVOR_SPEED / 8, 0.01); // 180°: speed to 0, then accelerate the other way
@@ -266,4 +266,11 @@ test('vault zone: slides to the sill, then crosses; never inside a wall', () => 
 test('vault zone: run from 1.4 away is fast, a 45 degree approach is medium', () => {
   assert.equal(tryVault(2.5, 1.1, 0, 4).vault.kind, 'fast');
   assert.equal(tryVault(2.5, 1.1, 2.83, 2.83).vault?.kind, 'medium');
+});
+
+test('running diagonally into a wall slides along it (DBD), does not stick', () => {
+  const m = parseMap(['####################', '#..................#', '#..................#', '####################']);
+  const s = createSurvivor({ x: 2.5, y: 1.5 });
+  run(s, { dx: 1, dy: -1, run: true }, m, createWindowState(), 0, 1); // pressed into the top wall
+  assert.ok(s.x - 2.5 > 0.6 * CONFIG.SURVIVOR_SPEED * Math.SQRT1_2, `slid only ${(s.x - 2.5).toFixed(2)}`);
 });
