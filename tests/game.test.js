@@ -189,11 +189,11 @@ const vaultGame = () => {
 const vaultNoises = (g) => g.noises.filter((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS);
 
 test('medium vault makes a radius-12 noise, slow is silent, running noise does not mute it', () => {
-  const fast = vaultGame(); fast.survivor.vy = 4;
+  const fast = vaultGame(); fast.survivor.vy = CONFIG.SURVIVOR_SPEED;
   step(fast, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(fast.survivor.vault.kind, 'fast');
   assert.equal(vaultNoises(fast).length, 0, 'fast is not the radius-12 noise');
-  const med = vaultGame(); med.survivor.vy = 3.5;
+  const med = vaultGame(); med.survivor.vy = 0.875 * CONFIG.SURVIVOR_SPEED;
   step(med, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(med.survivor.vault.kind, 'medium');
   assert.equal(vaultNoises(med).length, 1);
@@ -205,14 +205,14 @@ test('medium vault makes a radius-12 noise, slow is silent, running noise does n
   run.survivor.x = 1.5; run.survivor.y = 1.5;
   for (let i = 0; i < 6; i++) step(run, { ...idle, dx: 1, dy: 0, run: true }, 0.05);
   assert.ok(run.noises.some((n) => n.radius === CONFIG.RUN_NOISE_RADIUS));
-  run.survivor.x = 3.5; run.survivor.y = 1.7; run.survivor.vx = 0; run.survivor.vy = 4;
+  run.survivor.x = 3.5; run.survivor.y = 1.7; run.survivor.vx = 0; run.survivor.vy = CONFIG.SURVIVOR_SPEED;
   step(run, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(run.survivor.vault.kind, 'fast');
   assert.ok(run.noises.some((n) => n.radius === Infinity), 'running noise does not mute the loud vault');
 });
 
 test('fast vault: one exact infinite-radius noise, reveal, event; medium/slow do not reveal', () => {
-  const g = vaultGame(); g.survivor.vy = 4;
+  const g = vaultGame(); g.survivor.vy = CONFIG.SURVIVOR_SPEED;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   const loud = g.noises.filter((n) => n.radius === Infinity);
   assert.equal(loud.length, 1);
@@ -220,7 +220,7 @@ test('fast vault: one exact infinite-radius noise, reveal, event; medium/slow do
   assert.equal(g.revealAt, g.now);
   assert.equal(g.events.filter((e) => e.type === 'reveal').length, 1);
   assert.deepEqual(g.events.find((e) => e.type === 'vault'), { type: 'vault', kind: 'fast' });
-  for (const [vy, kind] of [[3.5, 'medium'], [0, 'slow']]) {
+  for (const [vy, kind] of [[0.875 * CONFIG.SURVIVOR_SPEED, 'medium'], [0, 'slow']]) {
     const o = vaultGame(); o.survivor.vy = vy;
     step(o, { ...idle, dx: 0, dy: vy ? 1 : 0, vault: true }, 0.05);
     assert.equal(o.survivor.vault.kind, kind);
@@ -241,7 +241,7 @@ test('fast vault pulls a far hunter to the exact spot', () => {
 test('hunter lunging at a mid-vault survivor hits', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
   g.survivor.x = 3.5; g.survivor.y = 1.7;
-  g.hunter.x = 3.5; g.hunter.y = 3.5; g.hunter.dir = { x: 0, y: -1 }; g.hunter.stunUntil = 0.8; // idle (recovering) until the survivor is mid-window
+  g.hunter.x = 3.5; g.hunter.y = 3.4; g.hunter.dir = { x: 0, y: -1 }; g.hunter.stunUntil = 0.8; // idle (recovering) until the survivor is mid-window
   step(g, { ...idle, vault: true }, 0.05); // slow vault, 1.5 s
   while (g.now < 0.75) step(g, idle, 0.05);
   assert.equal(g.survivor.hits, 0);
@@ -385,7 +385,7 @@ test('Спринт: run start gives haste, then exhaustion blocks it for 40 s', 
 });
 
 test('Легкий крок: haste after a fast vault only; shares exhaustion with Спринт', () => {
-  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.stunUntil = Infinity; g.survivor.vy = 4;
+  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.stunUntil = Infinity; g.survivor.vy = CONFIG.SURVIVOR_SPEED;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g.survivor.vault.kind, 'fast');
   assert.equal(g.survivor.hasteUntil, 0);
   run2(g, idle, 0.6); assert.ok(g.survivor.hasteUntil > g.now); assert.ok(g.exhaustLeft > 0);
@@ -407,11 +407,11 @@ test('haste on hit does not cause exhaustion', () => {
 });
 
 test('Тихо й швидко: fast vault silent once per 30 s', () => {
-  const g = vaultGame(); g.perks = new Set(['quietVault']); g.survivor.vy = 4;
+  const g = vaultGame(); g.perks = new Set(['quietVault']); g.survivor.vy = CONFIG.SURVIVOR_SPEED;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g.noises.length, 0); assert.ok(!g.events.some((e) => e.type === 'reveal'));
-  const g2 = vaultGame(); g2.survivor.vy = 4; g2.perks = new Set(['quietVault']); g2.quietVaultAt = 0; g2.now = 10;
+  const g2 = vaultGame(); g2.survivor.vy = CONFIG.SURVIVOR_SPEED; g2.perks = new Set(['quietVault']); g2.quietVaultAt = 0; g2.now = 10;
   step(g2, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g2.noises.length, 1); assert.ok(g2.events.some((e) => e.type === 'reveal'));
-  const g3 = vaultGame(); g3.survivor.vy = 4; g3.perks = new Set(['quietVault']); g3.quietVaultAt = 0; g3.now = 31;
+  const g3 = vaultGame(); g3.survivor.vy = CONFIG.SURVIVOR_SPEED; g3.perks = new Set(['quietVault']); g3.quietVaultAt = 0; g3.now = 31;
   step(g3, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g3.noises.length, 0);
 });
 
@@ -466,9 +466,9 @@ test('Адреналін fires once, when the exit opens, not again for extra ge
 });
 
 test('pathfinder: walk speed x1.2, a vault at walking speed stays slow', () => {
-  assert.equal(mk().survivor.walkSpeed, 2);
+  assert.equal(mk().survivor.walkSpeed, CONFIG.SURVIVOR_WALK_SPEED);
   const g = mk({ map: vaultMap, rng: () => 0.5, perks: ['pathfinder'] });
-  assert.ok(Math.abs(g.survivor.walkSpeed - 2.4) < 1e-9);
+  assert.ok(Math.abs(g.survivor.walkSpeed - 1.2 * CONFIG.SURVIVOR_WALK_SPEED) < 1e-9);
   g.survivor.x = 3.5; g.survivor.y = 1.7; g.hunter.x = 5.5; g.hunter.y = 3.5;
   g.survivor.vy = g.survivor.walkSpeed;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
@@ -478,7 +478,7 @@ test('pathfinder: walk speed x1.2, a vault at walking speed stays slow', () => {
 
 test('hit through a window pushes hitWindow and hitFx; open hit pushes hit', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
-  g.survivor.x = 3.5; g.survivor.y = 1.5; g.hunter.x = 3.5; g.hunter.y = 3.5; g.hunter.dir = { x: 0, y: -1 };
+  g.survivor.x = 3.5; g.survivor.y = 1.5; g.hunter.x = 3.5; g.hunter.y = 3.4; g.hunter.dir = { x: 0, y: -1 };
   g.hunter.lunge = { until: 1 };
   step(g, idle, 0.05);
   assert.ok(events(g, 'hitWindow').length === 1 && !events(g, 'hit').length);

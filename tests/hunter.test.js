@@ -57,10 +57,10 @@ test('noise -> investigate to the noise point, then patrol after 4 s; radius res
   world.noises = [{ x: 15.5, y: 1.5, t: 3, radius: Infinity }];
   updateHunter(h, world, 3, 0.05, rng);
   assert.equal(h.state, 'investigate');
-  const { now } = run(h, world, 3.05, 4);
+  const { now } = run(h, world, 3.05, 14 / CONFIG.HUNTER_SPEED + 0.5); // travel time + margin
   assert.ok(Math.abs(h.x - 15.5) < 0.2);
-  assert.equal(h.state, 'investigate'); // arrived after ~3 s, still looking around
-  run(h, world, now, 3.5);
+  assert.equal(h.state, 'investigate'); // arrived, still looking around
+  run(h, world, now, 4); // the 4 s look ends
   assert.equal(h.state, 'patrol');
 });
 

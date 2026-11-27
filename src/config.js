@@ -1,11 +1,13 @@
+const PACE = 0.8; // one knob for the game tempo: every movement speed is scaled by it
+
 export const CONFIG = {
-  SURVIVOR_SPEED: 4.0,
-  SURVIVOR_WALK_SPEED: 2.0,
+  SURVIVOR_SPEED: 4.0 * PACE,
+  SURVIVOR_WALK_SPEED: 2.0 * PACE,
   SURVIVOR_ACCEL_TIME: 0.4,
   SURVIVOR_STOP_TIME: 0.1,
   VAULT_FAST_SPEED_FRAC: 0.9,
   VAULT_MOMENTUM_TIME: 0.2, // s after a run stops (e.g. at the sill) that a fast vault still counts
-  HUNTER_SPEED: 4.6,
+  HUNTER_SPEED: 4.6 * PACE,
   HUNTER_ACCEL_TIME: 0.25,
   HASTE_MULT: 1.65,
   HASTE_TIME: 1.8,
@@ -59,7 +61,7 @@ export const CONFIG = {
   QUIZ_CHANCE_PER_SEC: 1 / 30,
   QUIZ_TIME: 8,
   LUNGE_RANGE: 2.3, // spec: start at <= 2.5; 2.5 leaves a 1.05 gap vs a straight runner (hit needs <= 1.0)
-  LUNGE_SPEED: 6.9,
+  LUNGE_SPEED: 6.9 * PACE,
   LUNGE_TIME: 0.5,
   SWING_TIME: 0.25,
   ATTACK_HIT_RANGE: 1.0,

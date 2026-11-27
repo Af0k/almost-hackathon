@@ -70,13 +70,13 @@ test('hunter breaks a dropped pallet in his way in 2.5 s, then the tile is free'
 
 test('survivor vaults a dropped pallet: fast 0.5 s at speed and aligned, else slow 1.5 s, never medium; fast is noisy', () => {
   const vaultAt = (vy) => { const g = mk(); drop(g); g.survivor.vy = 0; g.survivor.vx = vy; step(g, SPACE, 0.05); return g; };
-  const fast = vaultAt(4);
+  const fast = vaultAt(CONFIG.SURVIVOR_SPEED);
   assert.equal(fast.survivor.vault.kind, 'fast');
   assert.ok(Math.abs(fast.survivor.vault.until - fast.survivor.vault.start - CONFIG.VAULT_TIME_FAST) < 1e-9);
   assert.ok(fast.noises.some((n) => n.radius === Infinity));
   run(fast, idle, 1);
   assert.ok(fast.survivor.x >= 5.5, 'landed past the pallet (then coasts on the kept velocity)');
-  const slow = vaultAt(3.5);
+  const slow = vaultAt(0.875 * CONFIG.SURVIVOR_SPEED);
   assert.equal(slow.survivor.vault.kind, 'slow');
   assert.ok(Math.abs(slow.survivor.vault.until - slow.survivor.vault.start - CONFIG.VAULT_TIME_SLOW) < 1e-9);
   assert.equal(slow.noises.filter((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS).length, 0);

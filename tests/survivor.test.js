@@ -19,28 +19,28 @@ test('speed: run, walk, haste', () => {
   const ws = createWindowState();
   let s = createSurvivor({ x: 1.5, y: 1.5 });
   run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
-  near(s.x - 1.5, 3.3, 0.02); // 3.2 continuous (v*t - v*T/2); +0.1 from 0.05 s Euler steps
-  near(s.vx, 4, 0.01);
+  near(s.x - 1.5, CONFIG.SURVIVOR_SPEED * 0.825, 0.02); // 0.8 v continuous (v*t - v*T/2); +0.025 v from 0.05 s Euler steps
+  near(s.vx, CONFIG.SURVIVOR_SPEED, 0.01);
   assert.equal(s.running, true);
   s = createSurvivor({ x: 1.5, y: 1.5 });
   run(s, { dx: 1, dy: 0 }, corridor, ws, 0, 1);
-  near(s.x - 1.5, 1.85, 0.02); // 1.8 continuous + 0.05 Euler
+  near(s.x - 1.5, CONFIG.SURVIVOR_WALK_SPEED * 0.925, 0.02); // 0.9 w continuous + 0.025 w Euler
   assert.equal(s.running, false);
   s = createSurvivor({ x: 1.5, y: 1.5 });
   hitSurvivor(s, 0);
   run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
-  near(s.vx, 4 * CONFIG.HASTE_MULT, 0.01);
+  near(s.vx, CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT, 0.01);
 });
 
 test('inertia on speed only: quick stop, instant turn that cuts speed', () => {
   const ws = createWindowState(), open = parseMap(['#########', ...Array(7).fill('#.......#'), '#########']);
-  const at = (inp, secs, map = corridor) => { const s = createSurvivor({ x: map === corridor ? 10.5 : 4.5, y: map === corridor ? 1.5 : 4.5 }); s.vx = 4; run(s, inp, map, ws, 0, secs); return s; };
-  near(at({ dx: 0, dy: 0 }, 0.05).vx, 2.0, 0.1); // stop in 0.1 s, no ice
+  const at = (inp, secs, map = corridor) => { const s = createSurvivor({ x: map === corridor ? 10.5 : 4.5, y: map === corridor ? 1.5 : 4.5 }); s.vx = CONFIG.SURVIVOR_SPEED; run(s, inp, map, ws, 0, secs); return s; };
+  near(at({ dx: 0, dy: 0 }, 0.05).vx, CONFIG.SURVIVOR_SPEED / 2, 0.1); // stop in 0.1 s, no ice
   near(at({ dx: 0, dy: 0 }, 0.1).vx, 0, 0.01);
-  near(at({ dx: -1, dy: 0, run: true }, 0.05).vx, -0.5, 0.01); // 180°: speed to 0, then accelerate the other way
-  near(at({ dx: -1, dy: 0, run: true }, 0.4).vx, -4, 0.01);
+  near(at({ dx: -1, dy: 0, run: true }, 0.05).vx, -CONFIG.SURVIVOR_SPEED / 8, 0.01); // 180°: speed to 0, then accelerate the other way
+  near(at({ dx: -1, dy: 0, run: true }, 0.4).vx, -CONFIG.SURVIVOR_SPEED, 0.01);
   const t = at({ dx: 0, dy: 1, run: true }, 0.05, open); // 90°: half speed, no sideways drift
-  near(t.vx, 0, 0.01); near(t.vy, 2.5, 0.01);
+  near(t.vx, 0, 0.01); near(t.vy, CONFIG.SURVIVOR_SPEED * 0.625, 0.01);
 });
 
 test('blocked: running into a wall leaves speed 0', () => {
@@ -53,7 +53,7 @@ test('diagonal is normalised', () => {
   const m = parseMap(['#########', '#.......#', '#.......#', '#.......#', '#.......#', '#########']);
   const s = createSurvivor({ x: 1.5, y: 1.5 });
   updateSurvivor(s, { dx: 1, dy: 1, run: true }, m, createWindowState(), 0, 0.5);
-  near(Math.hypot(s.x - 1.5, s.y - 1.5), 2.0);
+  near(Math.hypot(s.x - 1.5, s.y - 1.5), CONFIG.SURVIVOR_SPEED * 0.5);
 });
 
 test('hits: injured then down', () => {
@@ -65,7 +65,7 @@ test('hits: injured then down', () => {
 
 test('vault takes 0.5s and moves to other side', () => {
   const ws = createWindowState();
-  const s = createSurvivor({ x: 2.5, y: 1.7 }); s.vy = 4;
+  const s = createSurvivor({ x: 2.5, y: 1.7 }); s.vy = CONFIG.SURVIVOR_SPEED;
   updateSurvivor(s, { dx: 0, dy: 1, vault: true }, vmap, ws, 0, 0.05);
   assert.ok(s.vault);
   updateSurvivor(s, { dx: 1, dy: 0 }, vmap, ws, 0.25, 0.05);
@@ -124,11 +124,12 @@ test('lock resets the count', () => {
 });
 
 test('vault kinds: fast / medium / slow from real speed and angle', () => {
+  const V = CONFIG.SURVIVOR_SPEED;
   const cases = [
-    [0, 4, 'fast', 0.5],
-    [0, 3.5, 'medium', 0.9],
-    [2.9, 2.9, 'medium', 0.9],
-    [0, 2, 'slow', 1.5],
+    [0, V, 'fast', 0.5],
+    [0, 0.875 * V, 'medium', 0.9],
+    [0.725 * V, 0.725 * V, 'medium', 0.9],
+    [0, 0.5 * V, 'slow', 1.5],
     [0, 0, 'slow', 1.5],
   ];
   for (const [vx, vy, kind, secs] of cases) {
@@ -214,11 +215,11 @@ test('stride sums the distance walked and stays put while standing', () => {
   const ws = createWindowState(), s = createSurvivor({ x: 1.5, y: 1.5 });
   assert.equal(s.stride, 0);
   run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
-  near(s.stride, 3.3, 0.02);
+  near(s.stride, CONFIG.SURVIVOR_SPEED * 0.825, 0.02);
   run(s, { dx: 0, dy: 0 }, corridor, ws, 1, 1); // coasts 0.1 more while braking (stop 0.1 s)
-  near(s.stride, 3.4, 0.02);
+  near(s.stride, CONFIG.SURVIVOR_SPEED * 0.85, 0.02);
   run(s, { dx: 0, dy: 0 }, corridor, ws, 2, 1);
-  near(s.stride, 3.4, 0.02);
+  near(s.stride, CONFIG.SURVIVOR_SPEED * 0.85, 0.02);
 });
 
 test('fast vault keeps momentum for a moment after the body hits the window', () => {
