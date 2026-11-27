@@ -74,7 +74,7 @@ async function askQuiz(q) {
 
 // the overlay follows state.quiz: closes on match end / restart / timeout, timer from game time
 function syncQuiz() {
-  if (shownQuiz && shownQuiz.q !== state.quiz) { shownQuiz.h.cancel(); shownQuiz = null; }
+  if (shownQuiz && (shownQuiz.q !== state.quiz || state.status !== 'playing')) { shownQuiz.h.cancel(); shownQuiz = null; }
   if (shownQuiz) shownQuiz.h.setLeft(Math.ceil(state.quiz.until - state.now));
   else if (state.quiz && state.status === 'playing') askQuiz(state.quiz);
 }
