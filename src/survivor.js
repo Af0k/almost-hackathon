@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { isHoriz, moveWithCollision, tileNear } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
-export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity,
+export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, vx: 0, vy: 0, walkSpeed: CONFIG.SURVIVOR_WALK_SPEED, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity,
   item: null, action: null, dir: { x: 1, y: 0 }, stride: 0, eHeld: false, eLatch: false });
 
 export function hitSurvivor(s, now) {
@@ -11,24 +11,25 @@ export function hitSurvivor(s, now) {
   return s.hits >= CONFIG.MAX_HITS ? 'down' : 'injured';
 }
 
-function startVault(s, map, ws, now, input) {
+export function vaultPlan(s, map, ws, now) {
   const w = map.windows.find((w) => Math.hypot(w.x - s.x, w.y - s.y) <= 1.0);
-  const pal = !w && tileNear(map, s, 'D', CONFIG.PALLET_REACH); // dropped pallet: vaulted like a window, never locks, never fast
+  const pal = !w && tileNear(map, s, 'D', CONFIG.PALLET_REACH); // dropped pallet: vaulted like a window, never locks, never medium
   if (pal) pal.key = `${Math.floor(pal.x)},${Math.floor(pal.y)}`;
   const t = w ?? pal;
-  if (!t || (w && isLockedForSurvivor(ws, w.key, now))) return;
+  if (!t || (w && isLockedForSurvivor(ws, w.key, now))) return null;
   const tx = Math.floor(t.x), ty = Math.floor(t.y);
   const horiz = isHoriz(map, tx, ty);
   const sign = (horiz ? s.x < t.x : s.y < t.y) ? 1 : -1;
   const to = horiz ? { x: t.x + sign, y: t.y } : { x: t.x, y: t.y + sign };
   const from = { x: s.x, y: s.y };
   const nl = Math.hypot(to.x - from.x, to.y - from.y);
-  const len = Math.hypot(input.dx, input.dy);
-  const aligned = len > 0 && nl > 0 &&
-    (input.dx * (to.x - from.x) + input.dy * (to.y - from.y)) / (len * nl) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
-  const kind = !len || input.walk ? 'slow' : aligned && !pal ? 'fast' : 'medium';
+  const speed = Math.hypot(s.vx, s.vy);
+  const aligned = speed > 0 && nl > 0 &&
+    (s.vx * (to.x - from.x) + s.vy * (to.y - from.y)) / (speed * nl) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
+  const fast = speed >= CONFIG.VAULT_FAST_SPEED_FRAC * CONFIG.SURVIVOR_SPEED && aligned;
+  const kind = pal ? (fast ? 'fast' : 'slow') : speed <= s.walkSpeed + 1e-6 ? 'slow' : fast ? 'fast' : 'medium';
   const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
-  s.vault = { from, to, start: now, until: now + time, key: t.key, kind, pallet: !!pal };
+  return { from, to, start: now, until: now + time, key: t.key, kind, pallet: !!pal };
 }
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
@@ -45,14 +46,19 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
     }
     return;
   }
-  if (input.vault) { startVault(s, map, ws, now, input); if (s.vault) return; }
+  if (input.vault) { s.vault = vaultPlan(s, map, ws, now); if (s.vault) return; }
   const len = Math.hypot(input.dx, input.dy);
-  if (!len) return;
-  const speed = input.walk ? CONFIG.SURVIVOR_WALK_SPEED
-    : CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1);
-  s.running = !input.walk; s.dir = { x: input.dx / len, y: input.dy / len };
-  const p = moveWithCollision(map, s, (input.dx / len) * speed * dt, (input.dy / len) * speed * dt, CONFIG.ENTITY_RADIUS);
-  s.stride += Math.hypot(p.x - s.x, p.y - s.y); s.x = p.x; s.y = p.y;
+  const sp = len ? (input.run ? CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1) : s.walkSpeed) : 0;
+  const tx = len ? input.dx / len * sp : 0, ty = len ? input.dy / len * sp : 0;
+  const ex = tx - s.vx, ey = ty - s.vy, el = Math.hypot(ex, ey);
+  const k = el ? Math.min(1, CONFIG.SURVIVOR_SPEED / CONFIG.SURVIVOR_ACCEL_TIME * dt / el) : 0;
+  s.vx += ex * k; s.vy += ey * k;
+  s.running = !!input.run && len > 0;
+  if (len) s.dir = { x: input.dx / len, y: input.dy / len };
+  const p = moveWithCollision(map, s, s.vx * dt, s.vy * dt, CONFIG.ENTITY_RADIUS);
+  const mx = p.x - s.x, my = p.y - s.y;
+  s.stride += Math.hypot(mx, my); s.x = p.x; s.y = p.y;
+  s.vx = mx / dt; s.vy = my / dt;
 }
 
 // Hold E on a closed chest (CHEST_TIME) or hold H when hurt with a medkit (HEAL_TIME); a fresh E press picks up a ground item.

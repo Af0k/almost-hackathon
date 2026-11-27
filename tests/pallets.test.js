@@ -4,7 +4,7 @@ import { parseMap, findPath, canWalk } from '../src/map.js';
 import { CONFIG } from '../src/config.js';
 import { createGame, step } from '../src/game.js';
 
-const idle = { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null };
+const idle = { dx: 0, dy: 0, run: false, vault: false, editorGenId: null };
 const SPACE = { ...idle, vault: true };
 const mk = () => {
   const g = createGame({ map: parseMap(['#########', '#S..P..H#', '#########']), tasks: [], rng: () => 0.5 });
@@ -68,16 +68,15 @@ test('hunter breaks a dropped pallet in his way in 2.5 s, then the tile is free'
   assert.ok(!types(again).includes('palletDrop'), 'single use');
 });
 
-test('survivor vaults a dropped pallet: medium 0.9 s running, slow 1.5 s walking, never fast; medium is noisy', () => {
-  const run1 = mk(); step(run1, SPACE, 0.05);
-  step(run1, { ...SPACE, dx: 1 }, 0.05);
-  assert.equal(run1.survivor.vault.kind, 'medium');
-  assert.ok(Math.abs(run1.survivor.vault.until - run1.survivor.vault.start - CONFIG.VAULT_TIME_MEDIUM) < 1e-9);
-  assert.ok(run1.noises.some((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS));
-  run(run1, idle, 1);
-  assert.equal(run1.survivor.x, 5.5);
-  const slow = mk(); step(slow, SPACE, 0.05);
-  step(slow, { ...SPACE, dx: 1, walk: true }, 0.05);
+test('survivor vaults a dropped pallet: fast 0.5 s at speed and aligned, else slow 1.5 s, never medium; fast is noisy', () => {
+  const vaultAt = (vy) => { const g = mk(); step(g, SPACE, 0.05); g.survivor.vy = 0; g.survivor.vx = vy; step(g, SPACE, 0.05); return g; };
+  const fast = vaultAt(4);
+  assert.equal(fast.survivor.vault.kind, 'fast');
+  assert.ok(Math.abs(fast.survivor.vault.until - fast.survivor.vault.start - CONFIG.VAULT_TIME_FAST) < 1e-9);
+  assert.ok(fast.noises.some((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS));
+  run(fast, idle, 1);
+  assert.ok(fast.survivor.x >= 5.5, 'landed past the pallet (then coasts on the kept velocity)');
+  const slow = vaultAt(3.5);
   assert.equal(slow.survivor.vault.kind, 'slow');
   assert.ok(Math.abs(slow.survivor.vault.until - slow.survivor.vault.start - CONFIG.VAULT_TIME_SLOW) < 1e-9);
   assert.equal(slow.noises.filter((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS).length, 0);

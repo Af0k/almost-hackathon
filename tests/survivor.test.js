@@ -15,29 +15,43 @@ function run(s, input, map, ws, t0, secs, dt = 0.05) {
   return now;
 }
 
-test('speed: run, walk, haste after hit', () => {
+test('speed: run, walk, haste', () => {
   const ws = createWindowState();
   let s = createSurvivor({ x: 1.5, y: 1.5 });
-  run(s, { dx: 1, dy: 0 }, corridor, ws, 0, 1);
-  near(s.x - 1.5, 4.0);
+  run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
+  near(s.x - 1.5, 3.3, 0.02); // 3.2 continuous (v*t - v*T/2); +0.1 from 0.05 s Euler steps
+  near(s.vx, 4, 0.01);
   assert.equal(s.running, true);
   s = createSurvivor({ x: 1.5, y: 1.5 });
-  run(s, { dx: 1, dy: 0, walk: true }, corridor, ws, 0, 1);
-  near(s.x - 1.5, 2.0);
+  run(s, { dx: 1, dy: 0 }, corridor, ws, 0, 1);
+  near(s.x - 1.5, 1.85, 0.02); // 1.8 continuous + 0.05 Euler
   assert.equal(s.running, false);
   s = createSurvivor({ x: 1.5, y: 1.5 });
   hitSurvivor(s, 0);
-  const t = run(s, { dx: 1, dy: 0 }, corridor, ws, 0, 1);
-  near(s.x - 1.5, 6.6, 0.05);
-  const x0 = s.x;
-  run(s, { dx: 1, dy: 0 }, corridor, ws, t, 1);
-  near(s.x - x0, 0.8 * 6.6 + 0.2 * 4, 0.15);
+  run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
+  near(s.vx, 4 * CONFIG.HASTE_MULT, 0.01);
+});
+
+test('inertia: stopping and reversing take time', () => {
+  const ws = createWindowState();
+  const at = (inp, secs) => { const s = createSurvivor({ x: 10.5, y: 1.5 }); s.vx = 4; run(s, inp, corridor, ws, 0, secs); return s.vx; };
+  near(at({ dx: 0, dy: 0 }, 0.2), 2.0, 0.1);
+  near(at({ dx: 0, dy: 0 }, 0.4), 0, 0.1);
+  assert.ok(at({ dx: -1, dy: 0, run: true }, 0.2) > 0);
+  assert.ok(Math.abs(at({ dx: -1, dy: 0, run: true }, 0.4)) < 0.1);
+  near(at({ dx: -1, dy: 0, run: true }, 0.8), -4, 0.1);
+});
+
+test('blocked: running into a wall leaves speed 0', () => {
+  const s = createSurvivor({ x: 1.5, y: 1.5 });
+  run(s, { dx: -1, dy: 0, run: true }, corridor, createWindowState(), 0, 0.5);
+  assert.ok(Math.hypot(s.vx, s.vy) < 0.1);
 });
 
 test('diagonal is normalised', () => {
   const m = parseMap(['#########', '#.......#', '#.......#', '#.......#', '#.......#', '#########']);
   const s = createSurvivor({ x: 1.5, y: 1.5 });
-  updateSurvivor(s, { dx: 1, dy: 1 }, m, createWindowState(), 0, 0.5);
+  updateSurvivor(s, { dx: 1, dy: 1, run: true }, m, createWindowState(), 0, 0.5);
   near(Math.hypot(s.x - 1.5, s.y - 1.5), 2.0);
 });
 
@@ -50,7 +64,7 @@ test('hits: injured then down', () => {
 
 test('vault takes 0.5s and moves to other side', () => {
   const ws = createWindowState();
-  const s = createSurvivor({ x: 2.5, y: 1.7 });
+  const s = createSurvivor({ x: 2.5, y: 1.7 }); s.vy = 4;
   updateSurvivor(s, { dx: 0, dy: 1, vault: true }, vmap, ws, 0, 0.05);
   assert.ok(s.vault);
   updateSurvivor(s, { dx: 1, dy: 0 }, vmap, ws, 0.25, 0.05);
@@ -108,16 +122,18 @@ test('lock resets the count', () => {
   assert.equal(isLockedForSurvivor(ws, 'k', 35), true);
 });
 
-test('vault kinds: fast / medium / slow durations', () => {
+test('vault kinds: fast / medium / slow from real speed and angle', () => {
   const cases = [
-    [{ dx: 0, dy: 1 }, 'fast', 0.5],
-    [{ dx: 1, dy: 1 }, 'medium', 0.9],
-    [{ dx: 0, dy: 1, walk: true }, 'slow', 1.5],
-    [{ dx: 0, dy: 0 }, 'slow', 1.5],
+    [0, 4, 'fast', 0.5],
+    [0, 3.5, 'medium', 0.9],
+    [2.9, 2.9, 'medium', 0.9],
+    [0, 2, 'slow', 1.5],
+    [0, 0, 'slow', 1.5],
   ];
-  for (const [inp, kind, secs] of cases) {
+  for (const [vx, vy, kind, secs] of cases) {
     const s = createSurvivor({ x: 2.5, y: 1.7 });
-    updateSurvivor(s, { ...inp, vault: true }, vmap, createWindowState(), 0, 0.05);
+    s.vx = vx; s.vy = vy;
+    updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
     assert.equal(s.vault.kind, kind);
     near(s.vault.until - s.vault.start, secs, 1e-9);
   }
@@ -196,8 +212,10 @@ test('survivor remembers facing', () => {
 test('stride sums the distance walked and stays put while standing', () => {
   const ws = createWindowState(), s = createSurvivor({ x: 1.5, y: 1.5 });
   assert.equal(s.stride, 0);
-  run(s, { dx: 1, dy: 0 }, corridor, ws, 0, 1);
-  near(s.stride, 4.0);
-  run(s, { dx: 0, dy: 0 }, corridor, ws, 1, 1);
-  near(s.stride, 4.0);
+  run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
+  near(s.stride, 3.3, 0.02);
+  run(s, { dx: 0, dy: 0 }, corridor, ws, 1, 1); // coasts 0.7 more while braking
+  near(s.stride, 4.0, 0.02);
+  run(s, { dx: 0, dy: 0 }, corridor, ws, 2, 1);
+  near(s.stride, 4.0, 0.02);
 });

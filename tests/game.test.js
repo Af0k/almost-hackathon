@@ -12,7 +12,7 @@ const tasks = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`
 const mk = (o = {}) => createGame({ map, tasks, questions: [], perks: ['debugger'], rng: mulberry32(1), ...o });
 const ok = { passed: 2, total: 2, firstFail: null, error: null, timeout: false };
 const bad = { passed: 1, total: 2, firstFail: { input: 1 }, error: null, timeout: false };
-const idle = { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null };
+const idle = { dx: 0, dy: 0, run: false, vault: false, editorGenId: null };
 
 test('start: every gen at stage 0 with a level-1 task', () => {
   const g = mk();
@@ -127,7 +127,7 @@ test('visibleResult hides firstFail without debugger', () => {
 test('running emits noise once per second', () => {
   const g = mk({ rng: () => 0.5 });
   g.hunter.x = 45.5; g.hunter.y = 16.5; // far away
-  for (let i = 0; i < 40; i++) step(g, { ...idle, dx: 0, dy: 1 }, 0.05);
+  for (let i = 0; i < 40; i++) step(g, { ...idle, dx: 0, dy: 1, run: true }, 0.05);
   assert.ok(g.noises.length >= 1 && g.noises.length <= 3);
   assert.equal(g.noises[0].radius, CONFIG.RUN_NOISE_RADIUS);
 });
@@ -189,25 +189,25 @@ const vaultGame = () => {
 const vaultNoises = (g) => g.noises.filter((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS);
 
 test('fast and medium vaults make a radius-12 noise, slow is silent, running noise does not mute it', () => {
-  const fast = vaultGame();
+  const fast = vaultGame(); fast.survivor.vy = 4;
   step(fast, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(fast.survivor.vault.kind, 'fast');
   assert.equal(vaultNoises(fast).length, 1);
   step(fast, idle, 0.05);
   assert.equal(vaultNoises(fast).length, 1);
-  const med = vaultGame();
-  step(med, { ...idle, dx: 1, dy: 1, vault: true }, 0.05);
+  const med = vaultGame(); med.survivor.vy = 3.5;
+  step(med, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(med.survivor.vault.kind, 'medium');
   assert.equal(vaultNoises(med).length, 1);
   const slow = vaultGame();
-  step(slow, { ...idle, dx: 0, dy: 1, walk: true, vault: true }, 0.05);
+  step(slow, { ...idle, vault: true }, 0.05);
   assert.equal(slow.survivor.vault.kind, 'slow');
   assert.equal(vaultNoises(slow).length, 0);
   const run = vaultGame();
   run.survivor.x = 1.5; run.survivor.y = 1.5;
-  for (let i = 0; i < 6; i++) step(run, { ...idle, dx: 1, dy: 0 }, 0.05);
+  for (let i = 0; i < 6; i++) step(run, { ...idle, dx: 1, dy: 0, run: true }, 0.05);
   assert.ok(run.noises.some((n) => n.radius === CONFIG.RUN_NOISE_RADIUS));
-  run.survivor.x = 3.5; run.survivor.y = 1.7;
+  run.survivor.x = 3.5; run.survivor.y = 1.7; run.survivor.vx = 0; run.survivor.vy = 4;
   step(run, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(vaultNoises(run).length, 1);
 });
@@ -336,7 +336,7 @@ test('every real task has a buggy line', async () => {
 
 test('vault and stage push events', () => {
   const slow = vaultGame();
-  step(slow, { ...idle, dx: 0, dy: 1, walk: true, vault: true }, 0.05);
+  step(slow, { ...idle, vault: true }, 0.05);
   assert.deepEqual(slow.events.map((e) => e.type), ['vault']);
   const g = mk();
   applyRunResult(g, 'g0', ok);
@@ -346,7 +346,7 @@ test('vault and stage push events', () => {
 });
 
 // --- round 3 perks ---
-const runIn = { ...idle, dx: 1 };
+const runIn = { ...idle, dx: 1, run: true };
 const fixAll = (g) => { for (const x of g.gens) for (let k = 0; k < 3; k++) applyRunResult(g, x.id, ok); };
 
 test('Спринт: run start gives haste, then exhaustion blocks it for 40 s', () => {
@@ -359,12 +359,12 @@ test('Спринт: run start gives haste, then exhaustion blocks it for 40 s', 
 });
 
 test('Легкий крок: haste after a fast vault only; shares exhaustion with Спринт', () => {
-  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.recoverUntil = Infinity;
+  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.recoverUntil = Infinity; g.survivor.vy = 4;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g.survivor.vault.kind, 'fast');
   assert.equal(g.survivor.hasteUntil, 0);
   run2(g, idle, 0.6); assert.ok(g.survivor.hasteUntil > g.now); assert.ok(g.exhaustedUntil > g.now);
   const slow = vaultGame(); slow.perks = new Set(['lightStep']);
-  step(slow, { ...idle, dx: 0, dy: 1, walk: true, vault: true }, 0.05); run2(slow, idle, 1.6);
+  step(slow, { ...idle, vault: true }, 0.05); run2(slow, idle, 1.6);
   assert.equal(slow.survivor.hasteUntil, 0);
 });
 
@@ -374,11 +374,11 @@ test('haste on hit does not cause exhaustion', () => {
 });
 
 test('Тихо й швидко: fast vault silent once per 30 s', () => {
-  const g = vaultGame(); g.perks = new Set(['quietVault']);
+  const g = vaultGame(); g.perks = new Set(['quietVault']); g.survivor.vy = 4;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(vaultNoises(g).length, 0);
-  const g2 = vaultGame(); g2.perks = new Set(['quietVault']); g2.quietVaultAt = 0; g2.now = 10;
+  const g2 = vaultGame(); g2.survivor.vy = 4; g2.perks = new Set(['quietVault']); g2.quietVaultAt = 0; g2.now = 10;
   step(g2, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(vaultNoises(g2).length, 1);
-  const g3 = vaultGame(); g3.perks = new Set(['quietVault']); g3.quietVaultAt = 0; g3.now = 31;
+  const g3 = vaultGame(); g3.survivor.vy = 4; g3.perks = new Set(['quietVault']); g3.quietVaultAt = 0; g3.now = 31;
   step(g3, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(vaultNoises(g3).length, 0);
 });
 

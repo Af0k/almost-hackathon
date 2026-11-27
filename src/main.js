@@ -77,11 +77,11 @@ const held = (...c) => c.some((k) => keys.has(k));
 
 function readInput() {
   const vault = vaultPressed; vaultPressed = false;
-  if (openGen) return { dx: 0, dy: 0, walk: false, vault: false, interact: false, heal: false, flash: false, editorGenId: openGen.id };
+  if (openGen) return { dx: 0, dy: 0, run: false, vault: false, interact: false, heal: false, flash: false, editorGenId: openGen.id };
   return {
     dx: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
     dy: held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
-    walk: held('ShiftLeft', 'ShiftRight'), vault, interact: held('KeyE'), heal: held('KeyH'), flash: held('KeyF'),
+    run: held('ShiftLeft', 'ShiftRight'), vault, interact: held('KeyE'), heal: held('KeyH'), flash: held('KeyF'),
   };
 }
 
