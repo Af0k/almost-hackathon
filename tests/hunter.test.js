@@ -251,3 +251,5 @@ test('search follows fresh blood, ignores blood older than the lost sight', () =
   assert.ok(Math.hypot(h.x - 9.5, h.y - 5.5) < 1, `${h.x},${h.y} ${h.state}`);
   assert.ok(h.bloodT >= 6);
 });
+
+test('hunter starts with stride 0', () => { assert.equal(createHunter({ x: 1, y: 1 }).stride, 0); });

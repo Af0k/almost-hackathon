@@ -192,3 +192,12 @@ test('survivor remembers facing', () => {
   const s = createSurvivor({ x: 1.5, y: 1.5 }); assert.deepEqual(s.dir, { x: 1, y: 0 });
   updateSurvivor(s, { dx: 0, dy: 1 }, corridor, createWindowState(), 0, 0.05); assert.deepEqual(s.dir, { x: 0, y: 1 });
 });
+
+test('stride sums the distance walked and stays put while standing', () => {
+  const ws = createWindowState(), s = createSurvivor({ x: 1.5, y: 1.5 });
+  assert.equal(s.stride, 0);
+  run(s, { dx: 1, dy: 0 }, corridor, ws, 0, 1);
+  near(s.stride, 4.0);
+  run(s, { dx: 0, dy: 0 }, corridor, ws, 1, 1);
+  near(s.stride, 4.0);
+});

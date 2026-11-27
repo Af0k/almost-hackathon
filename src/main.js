@@ -10,6 +10,7 @@ import { render } from './render.js';
 import { createSynth } from './synth.js';
 import { createSound } from './sound.js';
 
+const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
 const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
@@ -117,7 +118,7 @@ function frame(t) {
     showEnd(state.status, start);
   }
   syncQuiz();
-  render(ctx, state, { debug });
+  render(ctx, state, { debug, reducedMotion: reduceMq.matches });
   requestAnimationFrame(frame);
 }
 

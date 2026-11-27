@@ -2,9 +2,15 @@ import { isLockedForSurvivor } from './windows.js';
 import { CONFIG } from './config.js';
 import { visibilityPolygon } from './vision.js';
 
-const PALETTE = { shadow: 'rgba(0,0,0,0.72)', light: 'rgba(255,40,30,' };
+const PALETTE = {
+  shadow: 'rgba(3,4,10,0.76)', light: 'rgba(255,50,40,', floor: '#1a1f29', grid: '#222836', wall: '#2f3646', wallTop: '#4a5368',
+  amber: '#e0a030', bone: '#d9d2c0', teal: '#5fc3b4', good: '#6bd68a', blood: '#9b1c1c', hunter: '#2a1418', hunterEdge: '#7a1f1f', cursor: '#ff3b30',
+};
+const FONT = '"Bahnschrift", "Segoe UI", system-ui, sans-serif';
+const HIT_FLASH = 0.3, SPLAT_TIME = 0.6;
+const SPLAT = [0.3, 1.1, 1.9, 2.6, 3.5, 4.2, 5.0, 5.8]; // fixed angles: no Math.random in render
+const lastStride = new WeakMap(); // entity -> stride seen on the previous frame, to tell walking from standing
 
-const ITEM_COLOR = { medkit: '#e8e8e8', flashlight: '#ffe27a', toolbox: '#c0632b' };
 const ITEM_HUD = {
   medkit: () => 'аптечка — тримай H, щоб лікуватися',
   flashlight: (i) => `ліхтар — тримай F, світи на мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
@@ -17,6 +23,61 @@ export function camera(sv, map, viewW, viewH) {
   return { x: axis(sv.x, viewW, map.w), y: axis(sv.y, viewH, map.h) };
 }
 
+
+const moving = (e) => { const was = lastStride.get(e); lastStride.set(e, e.stride); return was !== undefined && Math.abs(e.stride - was) > 1e-6; };
+
+function drawItem(ctx, kind, x, y, T) {
+  ctx.save(); ctx.translate(x * T, y * T); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff';
+  if (kind === 'medkit') { ctx.fillStyle = '#e8e8e8'; ctx.fillRect(-7, -6, 14, 12); ctx.strokeRect(-7, -6, 14, 12); ctx.fillStyle = '#c0392b'; ctx.fillRect(-1.5, -4, 3, 8); ctx.fillRect(-4, -1.5, 8, 3); }
+  else if (kind === 'flashlight') { ctx.fillStyle = '#ffe27a'; ctx.fillRect(-8, -3, 12, 6); ctx.strokeRect(-8, -3, 12, 6); ctx.fillStyle = '#8a6a1a'; ctx.fillRect(4, -5, 4, 10); }
+  else { ctx.fillStyle = '#c0632b'; ctx.fillRect(-8, -5, 16, 10); ctx.strokeRect(-8, -5, 16, 10); ctx.fillStyle = '#4a2a10'; ctx.fillRect(-2, -7, 4, 3); }
+  ctx.restore();
+}
+
+// Local frame: origin at the entity, +x = facing, unit = tile. hop lifts the body (vault); sway is the walk bob.
+function body(ctx, e, T, hop, fn) {
+  const a = Math.atan2(e.dir.y, e.dir.x), z = 1 + hop * 0.6;
+  ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(e.x * T, e.y * T + 3, 0.34 * T, 0.2 * T, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.translate(e.x * T, (e.y - hop) * T); ctx.rotate(a); ctx.scale(T * z, T * z); fn(); ctx.restore();
+}
+
+function drawSurvivor(ctx, s, reduced, T) {
+  const sv = s.survivor, v = sv.vault, hurt = sv.hits > 0, age = s.now - sv.lastHitAt;
+  const walk = !reduced && moving(sv), sway = walk ? Math.sin(sv.stride * 5) * 0.05 : 0;
+  const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.25 : 0;
+  body(ctx, sv, T, hop, () => {
+    ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0c12';
+    ctx.fillStyle = hurt ? '#a9786a' : '#3b6f8f'; ctx.beginPath(); ctx.ellipse(-0.02, sway, 0.26, 0.36, 0, 0, 7); ctx.fill(); ctx.stroke(); // jacket + shoulders
+    ctx.fillStyle = PALETTE.teal; ctx.fillRect(-0.2, sway - 0.08, 0.1, 0.16); // scarf tail behind
+    ctx.fillStyle = PALETTE.bone; ctx.beginPath(); ctx.arc(0.1, 0, 0.17, 0, 7); ctx.fill(); ctx.stroke(); // head
+    ctx.beginPath(); ctx.moveTo(0.26, -0.06); ctx.lineTo(0.38, 0); ctx.lineTo(0.26, 0.06); ctx.closePath(); ctx.fill(); // nose: facing marker
+    if (hurt) {
+      ctx.fillStyle = PALETTE.bone; ctx.fillRect(-0.12, sway - 0.4, 0.1, 0.3); // bandage across the shoulder
+      ctx.fillStyle = PALETTE.blood; ctx.beginPath(); ctx.arc(-0.07, sway - 0.28, 0.05, 0, 7); ctx.fill();
+    }
+    if (age >= 0 && age < HIT_FLASH) { ctx.fillStyle = `rgba(255,255,255,${0.8 * (1 - age / HIT_FLASH)})`; ctx.beginPath(); ctx.ellipse(0, 0, 0.34, 0.38, 0, 0, 7); ctx.fill(); }
+  });
+  if (age >= 0 && age < SPLAT_TIME) { // blood spray around the survivor
+    const k = age / SPLAT_TIME;
+    ctx.fillStyle = `rgba(155,28,28,${1 - k})`;
+    SPLAT.forEach((a, i) => { const r = (0.3 + 0.5 * k) * (i % 2 ? 1 : 0.7); ctx.beginPath(); ctx.arc((sv.x + Math.cos(a) * r) * T, (sv.y + Math.sin(a) * r) * T, (0.07 - 0.03 * k) * T, 0, 7); ctx.fill(); });
+  }
+}
+
+function drawHunter(ctx, s, reduced, T) {
+  const h = s.hunter, blind = s.now < h.blindUntil, lunge = !!h.lunge, v = h.vault;
+  const walk = !reduced && moving(h), sway = walk ? Math.sin(h.stride * 4) * 0.06 : 0;
+  const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.3 : 0;
+  body(ctx, h, T, hop, () => {
+    if (lunge) ctx.scale(1.45, 0.8); // stretched along h.dir
+    ctx.lineWidth = 0.05; ctx.strokeStyle = blind ? '#555' : PALETTE.hunterEdge;
+    ctx.fillStyle = blind ? '#4a4545' : PALETTE.hunter;
+    ctx.beginPath(); ctx.moveTo(0.3, sway); ctx.lineTo(0.12, sway - 0.5); ctx.lineTo(-0.25, sway - 0.42); ctx.lineTo(-0.42, sway); ctx.lineTo(-0.25, sway + 0.42); ctx.lineTo(0.12, sway + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); // angular torso
+    ctx.beginPath(); ctx.moveTo(0.05, sway - 0.5); ctx.lineTo(0.0, sway - 0.7); ctx.lineTo(-0.15, sway - 0.45); ctx.moveTo(0.05, sway + 0.5); ctx.lineTo(0.0, sway + 0.7); ctx.lineTo(-0.15, sway + 0.45); ctx.stroke(); // shoulder spikes
+    if (reduced || blind || Math.floor(s.now * 2) % 2 === 0) { ctx.fillStyle = blind ? '#8a7f7f' : PALETTE.cursor; ctx.fillRect(0.12, -0.17, 0.26, 0.34); } // head = text cursor block
+  });
+}
+
 export function render(ctx, s, view = {}) {
   const { canvas } = ctx, m = s.map, T = CONFIG.TILE_PX;
   const cam = camera(s.survivor, m, canvas.width / T, canvas.height / T);
@@ -27,26 +88,41 @@ export function render(ctx, s, view = {}) {
 
   m.tiles.forEach((row, y) => row.forEach((c, x) => {
     if (x + 1 < cam.x || y + 1 < cam.y || x > cam.x + canvas.width / T || y > cam.y + canvas.height / T) return;
-    fill(c === '#' ? '#3a3f4f' : '#1d212b', x, y);
+    if (c === '#') { fill(PALETTE.wall, x, y); fill(PALETTE.wallTop, x, y, 1, 0.12); fill('rgba(0,0,0,0.25)', x, y + 0.88, 1, 0.12); }
+    else { fill(PALETTE.floor, x, y); fill(PALETTE.grid, x, y, 1, 0.025); fill(PALETTE.grid, x, y, 0.025, 1); }
     if (c === 'C') {
       const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
-      fill(o ? '#4a3a22' : '#b9873a', x + 0.2, y + 0.3, 0.6, 0.4);
+      if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
+      else { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); }
     }
     if (c === 'W') {
       const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now);
-      fill(locked ? '#b03030' : '#4aa3c9', x + 0.15, y + 0.15, 0.7, 0.7);
+      fill('#0e1a22', x + 0.12, y + 0.12, 0.76, 0.76);
+      ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 3; ctx.strokeRect((x + 0.12) * T, (y + 0.12) * T, 0.76 * T, 0.76 * T);
+      if (locked) { // boarded up: two planks and a red X
+        ctx.fillStyle = '#6b4a2a'; ctx.fillRect((x + 0.05) * T, (y + 0.28) * T, 0.9 * T, 0.14 * T); ctx.fillRect((x + 0.05) * T, (y + 0.58) * T, 0.9 * T, 0.14 * T);
+        ctx.strokeStyle = '#d03030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo((x + 0.3) * T, (y + 0.3) * T); ctx.lineTo((x + 0.7) * T, (y + 0.7) * T); ctx.moveTo((x + 0.7) * T, (y + 0.3) * T); ctx.lineTo((x + 0.3) * T, (y + 0.7) * T); ctx.stroke();
+      } else { fill('rgba(74,163,201,0.35)', x + 0.18, y + 0.18, 0.64, 0.64); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo((x + 0.5) * T, (y + 0.12) * T); ctx.lineTo((x + 0.5) * T, (y + 0.88) * T); ctx.stroke(); }
+      ctx.lineWidth = 1;
     }
   }));
 
   const e = m.exit;
-  fill(s.exitOpen ? '#6bd68a' : '#6b3030', e.x - 0.5, e.y - 0.5);
+  if (s.exitOpen) { fill('#14301c', e.x - 0.5, e.y - 0.5); fill('rgba(107,214,138,0.45)', e.x - 0.4, e.y - 0.4, 0.8, 0.8); ctx.strokeStyle = PALETTE.good; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo((e.x - 0.15) * T, (e.y - 0.25) * T); ctx.lineTo((e.x + 0.15) * T, e.y * T); ctx.lineTo((e.x - 0.15) * T, (e.y + 0.25) * T); ctx.stroke(); ctx.lineWidth = 1; }
+  else { fill('#2a1214', e.x - 0.5, e.y - 0.5); ctx.strokeStyle = '#a03030'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((e.x - 0.35 + i * 0.23) * T, (e.y - 0.45) * T); ctx.lineTo((e.x - 0.35 + i * 0.23) * T, (e.y + 0.45) * T); ctx.stroke(); } ctx.lineWidth = 1; }
 
+  const reduced = !!view.reducedMotion;
   for (const g of s.gens) {
-    fill(g.fixed ? '#6bd68a' : '#e0a030', g.x - 0.4, g.y - 0.4, 0.8, 0.8);
-    ctx.fillStyle = '#000'; ctx.font = `${T * 0.4}px sans-serif`; ctx.textAlign = 'center';
-    ctx.fillText(g.fixed ? 'OK' : '!', g.x * T, (g.y + 0.15) * T);
-    for (let i = 0; i < g.breaks; i++) dot('#ff6b6b', g.x - 0.3 + i * 0.3, g.y - 0.55, 0.1);
-    for (let i = 0; i < CONFIG.GEN_STAGES; i++) dot(i < g.stage ? (g.regressing ? '#ff3030' : '#6bd68a') : (g.regressing ? '#661818' : '#555'), g.x - 0.3 + i * 0.3, g.y + 0.65, 0.1);
+    const cx = g.x * T, cy = g.y * T;
+    if (g.fixed) { ctx.fillStyle = 'rgba(107,214,138,0.18)'; ctx.beginPath(); ctx.arc(cx, cy, 0.75 * T, 0, 7); ctx.fill(); }
+    else if (g.regressing) { ctx.fillStyle = `rgba(255,40,30,${reduced ? 0.2 : 0.15 + 0.15 * Math.sin(s.now * 8)})`; ctx.beginPath(); ctx.arc(cx, cy, 0.8 * T, 0, 7); ctx.fill(); }
+    fill('#262b39', g.x - 0.4, g.y - 0.45, 0.8, 0.9); // server rack
+    ctx.strokeStyle = g.fixed ? PALETTE.good : PALETTE.wallTop; ctx.lineWidth = 2; ctx.strokeRect((g.x - 0.4) * T, (g.y - 0.45) * T, 0.8 * T, 0.9 * T); ctx.lineWidth = 1;
+    for (let i = 0; i < 3; i++) fill('#14171f', g.x - 0.3, g.y - 0.05 + i * 0.15, 0.6, 0.08); // vents
+    for (let i = 0; i < CONFIG.GEN_STAGES; i++) dot(i < g.stage ? (g.regressing ? '#ff3030' : PALETTE.good) : (g.regressing ? '#661818' : '#4a5060'), g.x - 0.25 + i * 0.25, g.y - 0.3, 0.07); // stage lamps
+    if (g.fixed) { ctx.fillStyle = PALETTE.good; ctx.font = `bold ${T * 0.3}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('OK', cx, cy + T * 0.42); }
+    else dot(PALETTE.amber, g.x, g.y + 0.35, 0.06);
+    for (let i = 0; i < g.breaks; i++) dot('#ff6b6b', g.x - 0.3 + i * 0.3, g.y - 0.6, 0.08); // bug marks
   }
 
   const sv = s.survivor, h = s.hunter, V = CONFIG.VISION_RADIUS;
@@ -64,7 +140,7 @@ export function render(ctx, s, view = {}) {
     ctx.fillStyle = `rgba(${Math.round(60 + 80 * k)},0,0,${k})`;
     ctx.beginPath(); ctx.arc(b.x * T, b.y * T, 0.12 * T, 0, 7); ctx.fill();
   }
-  for (const g of s.ground) { fill(ITEM_COLOR[g.item.kind], g.x - 0.15, g.y - 0.15, 0.3, 0.3); }
+  for (const g of s.ground) drawItem(ctx, g.item.kind, g.x, g.y, T);
   if (sv.flashOn) {
     const half = (CONFIG.FLASH_HALF_ANGLE_DEG * Math.PI) / 180, R = CONFIG.FLASH_RANGE, a = Math.atan2(sv.dir.y, sv.dir.x);
     const fg = ctx.createRadialGradient(sv.x * T, sv.y * T, 0, sv.x * T, sv.y * T, R * T);
@@ -83,14 +159,19 @@ export function render(ctx, s, view = {}) {
   const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
   lg.addColorStop(0, PALETTE.light + '0.55)'); lg.addColorStop(1, PALETTE.light + '0)');
   ctx.fillStyle = lg; ctx.beginPath(); trace(cone); ctx.fill();
-  dot(s.now < h.blindUntil ? '#8a7f7f' : '#c0392b', s.hunter.x, s.hunter.y, CONFIG.ENTITY_RADIUS + 0.05);
-  if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
+  drawHunter(ctx, s, reduced, T);
+  if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
 
   ctx.restore();
   if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
-  dot(sv.hits ? '#ff9a5a' : '#6bd68a', sv.x, sv.y, CONFIG.ENTITY_RADIUS);
+  drawSurvivor(ctx, s, reduced, T);
   ctx.restore();
 
+  const hitAge = s.now - sv.lastHitAt;
+  if (hitAge >= 0 && hitAge < HIT_FLASH) {
+    if (reduced) { ctx.strokeStyle = '#d03030'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10); ctx.lineWidth = 1; }
+    else { ctx.fillStyle = `rgba(200,0,0,${0.45 * (1 - hitAge / HIT_FLASH)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+  }
   const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
   if (d < CONFIG.TERROR_RADIUS) {
     const a = 0.6 * (1 - d / CONFIG.TERROR_RADIUS), W = canvas.width, H = canvas.height;
@@ -106,11 +187,14 @@ export function render(ctx, s, view = {}) {
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#6bd68a'; ctx.beginPath(); ctx.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, k)); ctx.stroke(); ctx.lineWidth = 1;
   }
-  ctx.fillStyle = '#fff'; ctx.font = '18px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(10,12,18,0.72)'; ctx.fillRect(0, 0, 440, 84);
+  ctx.fillStyle = PALETTE.amber; ctx.fillRect(0, 0, 3, 84);
+  ctx.fillStyle = PALETTE.bone; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
   const it = sv.item;
-  ctx.fillText(`Предмет: ${it ? ITEM_HUD[it.kind](it) : '—'}`, 10, 48);
+  ctx.fillText(`Предмет: ${it ? ITEM_HUD[it.kind](it) : '—'}`, 12, 48);
   const nearChest = s.chests.some((c) => !c.opened && Math.hypot(c.x - sv.x, c.y - sv.y) <= CONFIG.CHEST_REACH);
-  if (s.ground.some((g) => Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.CHEST_REACH)) ctx.fillText('E: підняти предмет', 10, 72);
-  else if (nearChest) ctx.fillText('Тримай E: відкрити', 10, 72);
-  ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 10, 24);
+  if (s.ground.some((g) => Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.CHEST_REACH)) ctx.fillText('E: підняти предмет', 12, 72);
+  else if (nearChest) ctx.fillText('Тримай E: відкрити', 12, 72);
+  ctx.font = `bold 18px ${FONT}`;
+  ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
 }

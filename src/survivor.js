@@ -3,7 +3,7 @@ import { isSolid, moveWithCollision } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
 export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity,
-  item: null, action: null, dir: { x: 1, y: 0 }, eHeld: false, eLatch: false });
+  item: null, action: null, dir: { x: 1, y: 0 }, stride: 0, eHeld: false, eLatch: false });
 
 export function hitSurvivor(s, now) {
   s.hits++; s.lastHitAt = now; s.action = null;
@@ -51,7 +51,7 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
     : CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1);
   s.running = !input.walk; s.dir = { x: input.dx / len, y: input.dy / len };
   const p = moveWithCollision(map, s, (input.dx / len) * speed * dt, (input.dy / len) * speed * dt, CONFIG.ENTITY_RADIUS);
-  s.x = p.x; s.y = p.y;
+  s.stride += Math.hypot(p.x - s.x, p.y - s.y); s.x = p.x; s.y = p.y;
 }
 
 // Hold E on a closed chest (CHEST_TIME) or hold H when hurt with a medkit (HEAL_TIME); a fresh E press picks up a ground item.

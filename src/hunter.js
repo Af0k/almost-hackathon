@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity,
+  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity,
 });
 
 export function canSee(h, s, map) {
@@ -59,7 +59,7 @@ function stepToward(h, map, t, speed, dt) {
   const d = dist(h, t), step = speed * dt, from = { x: h.x, y: h.y };
   if (d <= step) { h.x = t.x; h.y = t.y; }
   else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS));
-  const m = dist(from, h);
+  const m = dist(from, h); h.stride += m;
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
 }
 
