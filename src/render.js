@@ -6,6 +6,7 @@ import { visibilityPolygon } from './vision.js';
 const PALETTE = {
   shadow: 'rgba(3,4,10,0.76)', light: 'rgba(255,50,40,', floor: '#1a1f29', grid: '#222836', wall: '#2f3646', wallTop: '#4a5368',
   amber: '#e0a030', bone: '#d9d2c0', teal: '#5fc3b4', good: '#6bd68a', blood: '#9b1c1c', hunter: '#2a1418', hunterEdge: '#7a1f1f', cursor: '#ff3b30',
+  scratch: ['#050505', '#c01818', '#ff9a1a'], // black, red, glowing orange
 };
 const FONT = '"Bahnschrift", "Segoe UI", system-ui, sans-serif';
 const HIT_FLASH = 0.3, SPLAT_TIME = 0.6;
@@ -183,6 +184,19 @@ export function render(ctx, s, view = {}) {
     const k = 1 - (s.now - b.t) / CONFIG.BLOOD_FADE;
     ctx.fillStyle = `rgba(${Math.round(60 + 80 * k)},0,0,${k})`;
     ctx.beginPath(); ctx.arc(b.x * T, b.y * T, 0.12 * T, 0, 7); ctx.fill();
+  }
+  if (s.perks.has('pathfinder') || view.debug) {
+    ctx.lineWidth = 0.03 * T;
+    for (const m of s.scratches ?? []) {
+      ctx.globalAlpha = 1 - (1 - CONFIG.SCRATCH_FADE_MIN) * Math.min(1, (s.now - m.t) / m.life);
+      for (let c = 0; c < 3; c++) {
+        ctx.strokeStyle = PALETTE.scratch[c]; ctx.shadowColor = PALETTE.scratch[2]; ctx.shadowBlur = c === 2 ? 6 : 0;
+        ctx.beginPath();
+        for (const l of m.lines) if (l.c === c) { ctx.moveTo(l.x0 * T, l.y0 * T); ctx.lineTo(l.x1 * T, l.y1 * T); }
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.lineWidth = 1;
   }
   for (const g of s.ground) drawItem(ctx, g.item.kind, g.x, g.y, T);
   if (sv.flashOn) {
