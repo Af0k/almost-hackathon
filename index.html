@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Код-жах</title>
+<style>
+  :root { --bg:#12141a; --panel:#1b1e27; --fg:#e6e8ee; --muted:#9aa1b2; --accent:#e0a030; --bad:#ff6b6b; --good:#6bd68a; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:16px/1.4 system-ui, sans-serif; }
+  #app { display:flex; height:100%; }
+  #game { flex:1 1 60%; min-width:0; height:100%; background:#000; display:block; }
+  #editor { flex:0 0 40%; display:flex; flex-direction:column; gap:8px; padding:12px; background:var(--panel); overflow:auto; border-left:1px solid #333; }
+  #editor[hidden] { display:none; }
+  #editor h2 { margin:0; font-size:18px; }
+  #editor p { margin:0; color:var(--muted); }
+  #code { flex:1; min-height:200px; resize:none; background:#0d0f14; color:var(--fg); border:1px solid #444; padding:8px; font:15px/1.4 Consolas, "Courier New", monospace; tab-size:4; }
+  .row { display:flex; gap:8px; }
+  button { font:inherit; padding:8px 14px; background:#2a2f3d; color:var(--fg); border:1px solid #555; border-radius:4px; cursor:pointer; }
+  button:hover:not(:disabled) { border-color:var(--accent); }
+  button:focus-visible, textarea:focus-visible { outline:2px solid var(--accent); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  #result { white-space:pre-wrap; font-family:Consolas, monospace; min-height:1.4em; }
+  #overlays { position:fixed; inset:0; pointer-events:none; }
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.8); pointer-events:auto; }
+  .overlay.right { left:60%; }
+  .box { background:var(--panel); border:1px solid #555; border-radius:8px; padding:20px; max-width:560px; width:90%; display:flex; flex-direction:column; gap:12px; }
+  .box pre { margin:0; padding:8px; background:#0d0f14; overflow:auto; font:15px Consolas, monospace; }
+  .box h2 { margin:0; }
+  .perks { display:flex; gap:12px; flex-wrap:wrap; }
+  .perks button { flex:1 1 200px; text-align:left; }
+  .err { color:var(--bad); }
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" width="960" height="640"></canvas>
+  <aside id="editor" hidden aria-label="Редактор коду"></aside>
+</div>
+<div id="overlays"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
