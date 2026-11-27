@@ -85,15 +85,15 @@ test('lunge: hasted survivor fleeing from lunge range is missed', () => {
   assert.ok(Math.abs(h.recoverUntil - miss.at - CONFIG.MISS_RECOVERY) < 0.06);
 });
 
-test('lunge: hits through a window, not past a wall corner', () => {
+test('lunge: hits through a window, not through a wall', () => {
   // survivor on the far side of a window tile, 1.0 away through it: sight ignores W, so hit
   const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 2.5);
   w.world.map.tiles[1][1] = '#'; w.world.map.tiles[1][3] = '#'; w.world.map.tiles[3][1] = '#'; w.world.map.tiles[3][3] = '#';
   w.h.dir = { x: 0, y: 1 };
   assert.ok(run(w.h, w.world, 0, 0.6).ev.some((e) => e.type === 'hit'));
-  // survivor round a wall corner at distance <= 1.0: the wall blocks the blow
-  const c = mk(['#####', '##..#', '#.#.#', '#...#', '#####'], 1.9, 2.3, 2.3, 1.9);
-  c.h.dir = { x: 1, y: -1 };
+  // survivor behind a wall at distance <= 1.0: the wall blocks the blow
+  const c = mk(['#####', '#.#.#', '#.#.#', '#.#.#', '#####'], 1.9, 2.5, 2.9, 2.5); // survivor 1.0 away behind a thin wall
+  c.h.dir = { x: 1, y: 0 };
   c.h.lunge = { until: 0.5 };
   const { ev } = run(c.h, c.world, 0, 0.6);
   assert.ok(ev.some((e) => e.type === 'miss') && !ev.some((e) => e.type === 'hit'), JSON.stringify(ev));

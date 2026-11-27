@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMap, isSolid, hasLineOfSight, findPath, moveWithCollision, canWalk } from '../src/map.js';
+import { parseMap, solidRects, isSolid, hasLineOfSight, findPath, moveWithCollision, canWalk } from '../src/map.js';
 import { MAP_ROWS } from '../src/map-data.js';
 import { CONFIG } from '../src/config.js';
 
@@ -53,9 +53,9 @@ test('moveWithCollision stops and slides', () => {
   const m = parseMap(['#####', '#S..#', '#...#', '#####']);
   const r = 0.3;
   const a = moveWithCollision(m, { x: 1.5, y: 1.5 }, -1, 0, r);
-  assert.ok(a.x >= 1 + r - 1e-9 && a.y === 1.5);
+  assert.ok(Math.abs(a.x - (0.7 + r)) < 1e-6 && a.y === 1.5); // wall face at 0.5 + T/2
   const b = moveWithCollision(m, { x: 1.5, y: 1.5 }, -1, 0.4, r);
-  assert.ok(b.x >= 1 + r - 1e-9 && Math.abs(b.y - 1.9) < 1e-9);
+  assert.ok(Math.abs(b.x - (0.7 + r)) < 1e-6 && Math.abs(b.y - 1.9) < 1e-9);
 });
 
 test('real map is valid and fully reachable', () => {
@@ -117,4 +117,31 @@ test('real map chests: reachable, far from generators', () => {
     assert.ok(findPath(m, m.survivorSpawn, c), c.id);
     for (const g of m.gens) assert.ok(Math.hypot(c.x - g.x, c.y - g.y) >= 6, `${c.id}-${g.id}`);
   }
+});
+
+test('thin walls: closer approach, sealed L corner, 1-tile pallet gap, sight through the empty corner', () => {
+  const r = CONFIG.ENTITY_RADIUS, h = CONFIG.WALL_THICKNESS / 2;
+  // a body presses to 0.5 + h + r from the wall-tile centre line (was 1.0 + r from it)
+  const m = parseMap(['#####', '#S..#', '#...#', '#####']);
+  let a = { x: 1.5, y: 1.5 };
+  for (let i = 0; i < 200; i++) a = moveWithCollision(m, a, 0, 0.01, r);
+  assert.ok(Math.abs(a.y - (3.5 - h - r)) < 0.011, String(a.y));
+  assert.equal(solidRects(m, 1, 1).length, 0);
+  // L corner (joint at tile (1,2)): a body pushed diagonally at the joint from either side cannot reach its centre
+  const L = parseMap(['.....', '.#...', '.###.', '.....', '.....']);
+  const push = (p, dx, dy) => { for (let i = 0; i < 100; i++) p = moveWithCollision(L, p, dx * 0.05, dy * 0.05, r); return p; };
+  const out = push({ x: 0.4, y: 3.6 }, 1, -1), inn = push({ x: 2.6, y: 1.4 }, -1, 1);
+  assert.ok(out.x < 1.5 && out.y > 2.5 && Math.hypot(out.x - 1.5, out.y - 2.5) >= r + h * 0.9);
+  assert.ok(inn.x > 1.5 && inn.y < 2.5);
+  const through = push({ x: 1.5, y: 0.4 }, 0, 1); // straight at the wall tile (1,1)
+  assert.ok(through.y <= 1.5 - h - r + 1e-6);
+  // pallet gap one tile wide: passable, closed by D
+  const gap = parseMap(['.....', '.....', '##P##', '.....', '.....']);
+  assert.ok(canWalk(gap, { x: 2.5, y: 1.5 }, { x: 2.5, y: 3.5 }, r));
+  gap.tiles[2][2] = 'D';
+  assert.ok(!canWalk(gap, { x: 2.5, y: 1.5 }, { x: 2.5, y: 3.5 }, r));
+  // sight: the empty corner of a lone wall tile is open, the band is not
+  const lone = parseMap(['...', '.#.', '...']);
+  assert.ok(hasLineOfSight(lone, { x: 0.5, y: 1.1 }, { x: 2.5, y: 1.1 }));
+  assert.ok(!hasLineOfSight(lone, { x: 0.5, y: 1.5 }, { x: 2.5, y: 1.5 }));
 });

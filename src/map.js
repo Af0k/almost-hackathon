@@ -1,3 +1,5 @@
+import { CONFIG } from './config.js';
+
 const solidCh = (c) => c === '#' || c === 'G';
 
 export function parseMap(rows) {
@@ -23,12 +25,28 @@ export const isSolid = (map, tx, ty) => {
   return c === undefined || solidCh(c);
 };
 
+// Solid rects [x0, y0, x1, y1] (world coords) of one tile. '#': centre square + arms to '#','W','P','D' neighbours;
+// 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G', out of map: whole tile.
+export function solidRects(map, tx, ty, sight = false) {
+  const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
+  if (c === undefined || c === 'G') return [[tx, ty, tx + 1, ty + 1]];
+  if (c === '#') {
+    const r = [[cx - h, cy - h, cx + h, cy + h]];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
+      if ('#WPD'.includes(tileAt(map, tx + dx, ty + dy) ?? '.'))
+        r.push(dx ? [dx > 0 ? cx : tx, cy - h, dx > 0 ? tx + 1 : cx, cy + h] : [cx - h, dy > 0 ? cy : ty, cx + h, dy > 0 ? ty + 1 : cy]);
+    return r;
+  }
+  if (sight || !'WD'.includes(c)) return [];
+  return isHoriz(map, tx, ty) ? [[cx - h, ty, cx + h, ty + 1]] : [[tx, cy - h, tx + 1, cy + h]];
+}
+
 // shortcut: samples every 0.05 tile, can clip a corner exactly; upgrade to DDA if it matters.
 export function hasLineOfSight(map, a, b) {
   const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.05);
   for (let i = 0; i <= n; i++) {
-    const t = n ? i / n : 0;
-    if (isSolid(map, Math.floor(a.x + (b.x - a.x) * t), Math.floor(a.y + (b.y - a.y) * t))) return false;
+    const t = n ? i / n : 0, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t;
+    if (solidRects(map, Math.floor(x), Math.floor(y), true).some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) return false;
   }
   return true;
 }
@@ -57,7 +75,6 @@ export function findPath(map, from, to, isBlocked = () => false) {
 }
 
 // 'P' = standing pallet (floor), 'D' = dropped pallet (blocks bodies, not sight; BFS still passes so the hunter plans to break it)
-const solidForMove = (map, tx, ty) => isSolid(map, tx, ty) || 'WD'.includes(tileAt(map, tx, ty));
 
 // nearest tile of kind `ch` whose centre is within `reach` of p (3x3 scan), or null
 export function tileNear(map, p, ch, reach) {
@@ -76,9 +93,10 @@ export const isHoriz = (map, tx, ty) => [-1, 1].every((d) => !isSolid(map, tx + 
 function hits(map, x, y, r) {
   for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++)
     for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
-      if (!solidForMove(map, tx, ty)) continue;
-      const cx = Math.max(tx, Math.min(x, tx + 1)), cy = Math.max(ty, Math.min(y, ty + 1));
-      if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) return true;
+      for (const [x0, y0, x1, y1] of solidRects(map, tx, ty)) {
+        const cx = Math.max(x0, Math.min(x, x1)), cy = Math.max(y0, Math.min(y, y1));
+        if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) return true;
+      }
     }
   return false;
 }

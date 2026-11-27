@@ -20,7 +20,7 @@ test('open room: every ray reaches the radius', () => {
 });
 test('a wall stops the ray at its face; a window does not', () => {
   const p = visibilityPolygon(wallMap, { x: 10.5, y: 16.5 }, 10, 4);
-  near(p[0].x, 13); near(p[0].y, 16.5);
+  near(p[0].x, 13.3); near(p[0].y, 16.5); // thin wall: face at centre - T/2
   near(visibilityPolygon(wallMap, { x: 10.5, y: 10.5 }, 10, 4)[0].x, 20.5);
 });
 test('a cone spans a0..a0+span', () => {
@@ -30,6 +30,6 @@ test('a cone spans a0..a0+span', () => {
 });
 test('the map edge is solid', () => {
   const p = visibilityPolygon(room, { x: 1.5, y: 1.5 }, 10, 4);
-  near(p[2].x, 1); near(p[2].y, 1.5);   // left
-  near(p[3].y, 1); near(p[3].x, 1.5);   // up
+  near(p[2].x, 0.7); near(p[2].y, 1.5);   // left
+  near(p[3].y, 0.7); near(p[3].x, 1.5);   // up
 });

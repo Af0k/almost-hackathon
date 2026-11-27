@@ -51,7 +51,7 @@ export const CONFIG = {
   LUNGE_SPEED: 6.9,
   LUNGE_TIME: 0.5,
   ATTACK_HIT_RANGE: 1.0,
-  WINDOW_REACH: 0.7, // extra reach over a 1-tile window: bodies pressed to both sides are 1.6 apart
+  WINDOW_REACH: 0.7, // extra reach over a 1-tile window: bodies pressed to both sides of a 0.4 band are 1.0 apart; kept generous
   PATH_LOOKAHEAD: 8,
   SEARCH_AHEAD: 4,
   SEARCH_COVER_RADIUS: 6,
@@ -60,6 +60,7 @@ export const CONFIG = {
   SEARCH_TIME: 12,
   TILE_PX: 40, // canvas 960x640 shows 24x16 tiles
   ENTITY_RADIUS: 0.3,
+  WALL_THICKNESS: 0.4, // walls, window and dropped-pallet bands are this thick (tile = 1)
   BLOOD_INTERVAL: 1,
   BLOOD_FADE: 20,
   MOAN_MIN: 3,

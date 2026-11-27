@@ -1,5 +1,5 @@
 import { isLockedForSurvivor } from './windows.js';
-import { isHoriz } from './map.js';
+import { isHoriz, solidRects } from './map.js';
 import { CONFIG } from './config.js';
 import { visibilityPolygon } from './vision.js';
 
@@ -89,8 +89,13 @@ export function render(ctx, s, view = {}) {
 
   m.tiles.forEach((row, y) => row.forEach((c, x) => {
     if (x + 1 < cam.x || y + 1 < cam.y || x > cam.x + canvas.width / T || y > cam.y + canvas.height / T) return;
-    if (c === '#') { fill(PALETTE.wall, x, y); fill(PALETTE.wallTop, x, y, 1, 0.12); fill('rgba(0,0,0,0.25)', x, y + 0.88, 1, 0.12); }
-    else { fill(PALETTE.floor, x, y); fill(PALETTE.grid, x, y, 1, 0.025); fill(PALETTE.grid, x, y, 0.025, 1); }
+    fill(PALETTE.floor, x, y); fill(PALETTE.grid, x, y, 1, 0.025); fill(PALETTE.grid, x, y, 0.025, 1);
+    if (c === '#') { // same rects as collision; highlight/shadow strips only on the centre square's free sides
+      const [r0, ...arms] = solidRects(m, x, y), [x0, y0, x1, y1] = r0;
+      for (const [a, b, c2, d] of [r0, ...arms]) fill(PALETTE.wall, a, b, c2 - a, d - b);
+      if (!arms.some((r) => r[1] < y0)) fill(PALETTE.wallTop, x0, y0, x1 - x0, 0.06);
+      if (!arms.some((r) => r[3] > y1)) fill('rgba(0,0,0,0.25)', x0, y1 - 0.06, x1 - x0, 0.06);
+    } else if (c === 'G') fill(PALETTE.wall, x, y);
     if (c === 'C') {
       const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
@@ -104,20 +109,21 @@ export function render(ctx, s, view = {}) {
         ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.42 * T, 0.12 * T, 0.84 * T); // post
         for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.5); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.05 * T, -0.4 * T, 0.1 * T, 0.8 * T); ctx.restore(); }
       } else {
-        ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 4; i++) { ctx.fillRect((-0.34 + i * 0.18) * T, -0.44 * T, 0.14 * T, 0.88 * T); ctx.strokeRect((-0.34 + i * 0.18) * T, -0.44 * T, 0.14 * T, 0.88 * T); }
-        ctx.fillStyle = '#d03030'; ctx.fillRect(-0.4 * T, -0.04 * T, 0.8 * T, 0.08 * T); // dropped marker: hunter must break it
+        ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); ctx.strokeRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); } // planks across the 0.4 band
+        ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
       }
       ctx.restore(); ctx.lineWidth = 1;
     }
-    if (c === 'W') {
-      const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now);
-      fill('#0e1a22', x + 0.12, y + 0.12, 0.76, 0.76);
-      ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 3; ctx.strokeRect((x + 0.12) * T, (y + 0.12) * T, 0.76 * T, 0.76 * T);
+    if (c === 'W') { // window in the 0.4 band; local frame: y runs along the wall line
+      const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now), hz = isHoriz(m, x, y);
+      ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = '#0e1a22'; ctx.fillRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
+      ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 3; ctx.strokeRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
       if (locked) { // boarded up: two planks and a red X
-        ctx.fillStyle = '#6b4a2a'; ctx.fillRect((x + 0.05) * T, (y + 0.28) * T, 0.9 * T, 0.14 * T); ctx.fillRect((x + 0.05) * T, (y + 0.58) * T, 0.9 * T, 0.14 * T);
-        ctx.strokeStyle = '#d03030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo((x + 0.3) * T, (y + 0.3) * T); ctx.lineTo((x + 0.7) * T, (y + 0.7) * T); ctx.moveTo((x + 0.7) * T, (y + 0.3) * T); ctx.lineTo((x + 0.3) * T, (y + 0.7) * T); ctx.stroke();
-      } else { fill('rgba(74,163,201,0.35)', x + 0.18, y + 0.18, 0.64, 0.64); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo((x + 0.5) * T, (y + 0.12) * T); ctx.lineTo((x + 0.5) * T, (y + 0.88) * T); ctx.stroke(); }
-      ctx.lineWidth = 1;
+        ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-0.2 * T, -0.28 * T, 0.4 * T, 0.14 * T); ctx.fillRect(-0.2 * T, 0.14 * T, 0.4 * T, 0.14 * T);
+        ctx.strokeStyle = '#d03030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-0.15 * T, -0.3 * T); ctx.lineTo(0.15 * T, 0.3 * T); ctx.moveTo(0.15 * T, -0.3 * T); ctx.lineTo(-0.15 * T, 0.3 * T); ctx.stroke();
+      } else { ctx.fillStyle = 'rgba(74,163,201,0.35)'; ctx.fillRect(-0.12 * T, -0.38 * T, 0.24 * T, 0.76 * T); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-0.2 * T, 0); ctx.lineTo(0.2 * T, 0); ctx.stroke(); }
+      ctx.restore(); ctx.lineWidth = 1;
     }
   }));
 
