@@ -371,3 +371,13 @@ test('lost chase: at the last-seen spot the hunter starts searching at once and 
   run(h, world, 2.5, 2);
   assert.ok(h.bloodT >= 2, 'follows the newest scratch');
 });
+
+test('chase: walks around a dropped pallet when the detour is shorter than breaking', () => {
+  const ring = (n) => ['#####', '#.D.#', ...Array(n).fill('#.#.#'), '#...#', '#####'];
+  const short = mk(ring(1), 1.5, 1.5, 3.5, 1.5);
+  const a = run(short.h, short.world, 0, 8);
+  assert.ok(!a.ev.some((e) => e.type === 'palletBreak'), 'no break');
+  assert.ok(short.h.x > 3, `far side ${short.h.x}`);
+  const long = mk(ring(6), 1.5, 1.5, 3.5, 1.5);
+  assert.ok(run(long.h, long.world, 0, 8).ev.some((e) => e.type === 'palletBreak'), 'long detour: break');
+});

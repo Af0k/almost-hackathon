@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseMap, solidRects, isSolid, hasLineOfSight, findPath, moveWithCollision, canWalk } from '../src/map.js';
 import { MAP_ROWS } from '../src/map-data.js';
 import { CONFIG } from '../src/config.js';
+import { hunterCost } from '../src/hunter.js';
 
 const small = parseMap([
   '#######',
@@ -165,4 +166,16 @@ test('a generator blocks bodies but not sight', () => {
   const m = parseMap(['#####', '#.G.#', '#####']);
   assert.ok(hasLineOfSight(m, { x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }));
   assert.ok(!canWalk(m, { x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }, CONFIG.ENTITY_RADIUS));
+});
+
+test('findPath with cost: takes a longer detour when the window is dearer', () => {
+  const ring = (n) => ['#####', '#.W.#', ...Array(n).fill('#.#.#'), '#...#', '#####'];
+  const [a, b] = [{ x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }];
+  const has = (p) => p.some((q) => q.x === 2.5 && q.y === 1.5);
+  for (const [n, viaW] of [[1, false], [9, true]]) {
+    const m = parseMap(ring(n));
+    assert.equal(has(findPath(m, a, b, () => false, hunterCost(m))), viaW, `detour rows ${n}`);
+    assert.deepEqual(findPath(m, a, b, () => false, null), findPath(m, a, b)); // null cost = plain BFS
+    assert.ok(has(findPath(m, a, b)), 'BFS goes through the window');
+  }
 });

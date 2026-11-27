@@ -29,10 +29,16 @@ function seesGen(h, g, map) {
   return hasLineOfSight(map, h, { x: g.x + (h.x - g.x) * k, y: g.y + (h.y - g.y) * k });
 }
 
-// Walks toward goal along a fresh BFS path each tick. Returns 'arrived' | 'moving' | 'nopath'.
+// extra path cost (in tiles) of a vault or pallet break: he walks around when that is shorter
+export const hunterCost = (map) => (x, y) => {
+  const c = map.tiles[y][x];
+  return (c === 'W' ? CONFIG.VAULT_TIME_HUNTER : c === 'D' ? CONFIG.PALLET_BREAK_TIME : 0) * CONFIG.HUNTER_SPEED;
+};
+
+// Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
 function advance(h, map, goal, now, dt, speed) {
   const slow = speed < CONFIG.HUNTER_SPEED; // cleaning the weapon: walk only, wait at a window or pallet
-  const path = findPath(map, h, goal);
+  const path = findPath(map, h, goal, undefined, hunterCost(map));
   if (!path) return 'nopath';
   h.path = path;
   if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W') {
@@ -74,7 +80,7 @@ function stepToward(h, map, t, speed, dt, accel = CONFIG.HUNTER_SPEED / CONFIG.H
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
 }
 
-const reachable = (map, h, p) => findPath(map, h, p) !== null;
+const reachable = (map, h, p) => findPath(map, h, p, undefined, hunterCost(map)) !== null;
 
 function pickPatrol(h, world, rng) {
   const { map } = world;

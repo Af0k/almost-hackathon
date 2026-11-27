@@ -64,21 +64,52 @@ function openTile(map, p) {
   return best;
 }
 
-export function findPath(map, from, to, isBlocked = () => false) {
+// cost(tx, ty) = extra tiles of effort for entering a tile (>= 0); null = plain BFS
+export function findPath(map, from, to, isBlocked = () => false, cost = null) {
   const key = (x, y) => y * map.w + x;
   const [sx, sy] = openTile(map, from), [tx, ty] = openTile(map, to);
   const snapped = sx !== Math.floor(from.x) || sy !== Math.floor(from.y);
   const prev = new Map([[key(sx, sy), null]]);
+  const done = (x, y) => {
+    const path = [];
+    for (let k = key(x, y); prev.get(k) !== null; k = prev.get(k)) path.unshift({ x: (k % map.w) + 0.5, y: Math.floor(k / map.w) + 0.5 });
+    if (snapped) path.unshift({ x: sx + 0.5, y: sy + 0.5 });
+    return path;
+  };
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (cost) { // Dijkstra on a binary min-heap of [dist, x, y]
+    const best = new Map([[key(sx, sy), 0]]), heap = [[0, sx, sy]];
+    const less = (i, j) => heap[i][0] < heap[j][0];
+    const swap = (i, j) => { [heap[i], heap[j]] = [heap[j], heap[i]]; };
+    while (heap.length) {
+      const [d, x, y] = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last;
+        for (let i = 0, c; (c = 2 * i + 1) < heap.length; i = c) {
+          if (c + 1 < heap.length && less(c + 1, c)) c++;
+          if (!less(c, i)) break;
+          swap(i, c);
+        }
+      }
+      if (d > best.get(key(x, y))) continue;
+      if (x === tx && y === ty) return done(x, y);
+      for (const [dx, dy] of DIRS) {
+        const nx = x + dx, ny = y + dy;
+        if (isSolid(map, nx, ny) || isBlocked(nx, ny)) continue;
+        const nd = d + 1 + cost(nx, ny);
+        if (nd >= (best.get(key(nx, ny)) ?? Infinity)) continue;
+        best.set(key(nx, ny), nd); prev.set(key(nx, ny), key(x, y));
+        heap.push([nd, nx, ny]);
+        for (let i = heap.length - 1, p; i > 0 && less(i, (p = (i - 1) >> 1)); i = p) swap(i, p);
+      }
+    }
+    return null;
+  }
   const queue = [[sx, sy]];
   for (let i = 0; i < queue.length; i++) {
     const [x, y] = queue[i];
-    if (x === tx && y === ty) {
-      const path = [];
-      for (let k = key(x, y); prev.get(k) !== null; k = prev.get(k)) path.unshift({ x: (k % map.w) + 0.5, y: Math.floor(k / map.w) + 0.5 });
-      if (snapped) path.unshift({ x: sx + 0.5, y: sy + 0.5 });
-      return path;
-    }
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    if (x === tx && y === ty) return done(x, y);
+    for (const [dx, dy] of DIRS) {
       const nx = x + dx, ny = y + dy;
       if (isSolid(map, nx, ny) || isBlocked(nx, ny) || prev.has(key(nx, ny))) continue;
       prev.set(key(nx, ny), key(x, y));
