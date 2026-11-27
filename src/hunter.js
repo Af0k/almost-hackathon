@@ -197,7 +197,11 @@ function update(h, world, now, dt, rng) {
       h.lunge = { until: now + CONFIG.LUNGE_TIME };
       return update(h, world, now, dt, rng);
     } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, speed, dt);
-    else if (advance(h, map, sees ? s : h.lastSeen, now, dt, speed) === 'nopath') toPatrol(h, world, rng);
+    else {
+      const r = advance(h, map, sees ? s : h.lastSeen, now, dt, speed);
+      if (r === 'nopath') toPatrol(h, world, rng);
+      else if (r === 'arrived' && !sees) startSearch(h, map, now); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
+    }
     return events;
   }
 

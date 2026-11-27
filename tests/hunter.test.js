@@ -36,15 +36,14 @@ test('canSee: in view, behind wall, behind back', () => {
   assert.equal(canSee(far.h, surv(15.5, 1.5), far.map), false);
 });
 
-test('sees player -> chase; loses 8 s -> search; then patrol within SEARCH_TIME', () => {
+test('sees player -> chase; loses him -> search once at the last-seen spot; then patrol within SEARCH_TIME', () => {
   const { h, world } = mk(hall, 1.5, 1.5, 6.5, 1.5);
   updateHunter(h, world, 0, 0.05, rng);
   assert.equal(h.state, 'chase');
   world.survivor.x = 99; // vanishes
-  let { now } = run(h, world, 0.05, 7.5);
-  assert.equal(h.state, 'chase');
-  ({ now } = run(h, world, now, 1));
-  assert.equal(h.state, 'search');
+  let { now } = run(h, world, 0.05, 0.5);
+  assert.equal(h.state, 'chase'); // still walking to the last-seen spot
+  ({ now } = run(h, world, now, 5 / CONFIG.HUNTER_SPEED + 0.5));
   assert.equal(h.state, 'search');
   run(h, world, now, CONFIG.SEARCH_TIME);
   assert.equal(h.state, 'patrol');
@@ -360,4 +359,15 @@ test('hit through a window is viaWindow; in the open it is not; recovery fields 
   const v = CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT;
   run(m.h, m.world, 0, 0.6, 0.05, () => { m.world.survivor.x += v * 0.05; });
   assert.equal(m.h.bloody, false); assert.ok(m.h.recoverStart > 0);
+});
+
+test('lost chase: at the last-seen spot the hunter starts searching at once and follows fresh scratches', () => {
+  const rows = ['##########', '#........#', '#.######.#', '#........#', '##########'];
+  const scratches = [{ x: 8.5, y: 2.5, t: 1 }, { x: 6.5, y: 3.5, t: 2 }];
+  const { h, world } = mk(rows, 3.5, 1.5, 4.5, 3.5, { scratches }); // survivor hidden behind the wall
+  h.state = 'chase'; h.lastSeen = { x: 7.5, y: 1.5 }; h.lastSeenAt = 0.5;
+  run(h, world, 1, 1.5); // reaches the last-seen spot well before CHASE_LOSE_TIME
+  assert.equal(h.state, 'search');
+  run(h, world, 2.5, 2);
+  assert.ok(h.bloodT >= 2, 'follows the newest scratch');
 });
