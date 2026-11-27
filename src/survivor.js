@@ -2,10 +2,11 @@ import { CONFIG } from './config.js';
 import { isSolid, moveWithCollision } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
-export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity });
+export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity,
+  item: null, action: null, dir: { x: 1, y: 0 }, eHeld: false, eLatch: false });
 
 export function hitSurvivor(s, now) {
-  s.hits++; s.lastHitAt = now;
+  s.hits++; s.lastHitAt = now; s.action = null;
   if (s.hits === 1) s.hasteUntil = now + CONFIG.HASTE_TIME;
   return s.hits >= CONFIG.MAX_HITS ? 'down' : 'injured';
 }
@@ -48,7 +49,42 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
   if (!len) return;
   const speed = input.walk ? CONFIG.SURVIVOR_WALK_SPEED
     : CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1);
-  s.running = !input.walk;
+  s.running = !input.walk; s.dir = { x: input.dx / len, y: input.dy / len };
   const p = moveWithCollision(map, s, (input.dx / len) * speed * dt, (input.dy / len) * speed * dt, CONFIG.ENTITY_RADIUS);
   s.x = p.x; s.y = p.y;
+}
+
+// Hold E on a closed chest (CHEST_TIME) or hold H when hurt with a medkit (HEAL_TIME); a fresh E press picks up a ground item.
+// world = { chests, ground, rng }. Returns what finished this tick: 'chest' | 'heal' | 'pickup' | null.
+export function updateAction(sv, input, world, now) {
+  const { chests, ground, rng } = world;
+  const press = !!input.interact && !sv.eHeld;
+  sv.eHeld = !!input.interact;
+  if (!input.interact) sv.eLatch = false;
+  const reach = (o) => Math.hypot(o.x - sv.x, o.y - sv.y) <= CONFIG.CHEST_REACH;
+  const nearest = (list, f) => list.filter((o) => f(o) && reach(o)).sort((a, b) => Math.hypot(a.x - sv.x, a.y - sv.y) - Math.hypot(b.x - sv.x, b.y - sv.y))[0];
+  const idle = !(input.dx || input.dy || input.vault || sv.vault);
+  const a = sv.action;
+  if (a) {
+    const chest = a.kind === 'chest' && chests.find((c) => c.id === a.chestId);
+    const ok = idle && (chest ? input.interact && !chest.opened && reach(chest) : input.heal && sv.hits === 1 && sv.item?.kind === 'medkit');
+    if (!ok) { sv.action = null; return null; }
+    if (now - a.start < (chest ? CONFIG.CHEST_TIME : CONFIG.HEAL_TIME) - 1e-6) return null;
+    sv.action = null;
+    if (!chest) { sv.hits = 0; sv.item = null; return 'heal'; }
+    chest.opened = true; sv.eLatch = true;
+    if (sv.item) ground.push({ x: chest.x + 0.4, y: chest.y + 0.4, item: sv.item });
+    sv.item = { kind: CONFIG.ITEMS[Math.floor(rng() * CONFIG.ITEMS.length)] };
+    sv.item.charges = CONFIG.ITEM_CHARGES[sv.item.kind];
+    return 'chest';
+  }
+  if (!idle) return null;
+  if (press) {
+    const g = nearest(ground, () => true);
+    if (g) { [g.item, sv.item] = [sv.item, g.item]; if (!g.item) ground.splice(ground.indexOf(g), 1); sv.eLatch = true; return 'pickup'; }
+  }
+  const chest = input.interact && !sv.eLatch && nearest(chests, (c) => !c.opened);
+  if (chest) sv.action = { kind: 'chest', chestId: chest.id, start: now };
+  else if (input.heal && sv.hits === 1 && sv.item?.kind === 'medkit') sv.action = { kind: 'heal', start: now };
+  return null;
 }

@@ -2,10 +2,11 @@ const solidCh = (c) => c === '#' || c === 'G';
 
 export function parseMap(rows) {
   const map = { w: rows[0].length, h: rows.length, tiles: rows.map((r) => [...r]),
-    gens: [], windows: [], exit: null, survivorSpawn: null, hunterSpawn: null };
+    gens: [], windows: [], chests: [], exit: null, survivorSpawn: null, hunterSpawn: null };
   map.tiles.forEach((row, y) => row.forEach((c, x) => {
     const p = { x: x + 0.5, y: y + 0.5 };
     if (c === 'G') map.gens.push({ id: `g${map.gens.length}`, ...p });
+    else if (c === 'C') map.chests.push({ id: `c${map.chests.length}`, ...p });
     else if (c === 'W') map.windows.push({ key: `${x},${y}`, ...p });
     else if (c === 'E') map.exit = p;
     else if (c === 'S') map.survivorSpawn = p;

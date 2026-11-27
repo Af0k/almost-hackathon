@@ -2,7 +2,7 @@ import { parseMap } from './map.js';
 import { MAP_ROWS } from './map-data.js';
 import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
-import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult } from './game.js';
+import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, useToolbox } from './game.js';
 import { createRunner } from './runner.js';
 import { showLoading, choosePerk, createEditor, showQuiz, showEnd } from './ui.js';
 import { CONFIG } from './config.js';
@@ -38,6 +38,7 @@ const editor = createEditor({
       editor.showMessage(`Етап ${gen.stage} з ${CONFIG.GEN_STAGES} полагоджено`);
     } else editor.showResult(visibleResult(state, r));
   },
+  onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n); },
   onClose: () => { if (openGen) openGen.code = editor.getCode(); openGen = null; },
 });
 
@@ -50,6 +51,7 @@ addEventListener('keydown', (e) => {
     const sv = state.survivor, dist = (g) => Math.hypot(g.x - sv.x, g.y - sv.y);
     const near = state.gens.filter((g) => !g.fixed && dist(g) <= 1.2).sort((a, b) => dist(a) - dist(b))[0];
     if (near) { e.preventDefault(); openGen = near; shownTask = near.task; editor.open(near); } // else the "e" lands in the just-focused textarea
+    else keys.add(e.code); // no generator: E is a hold (chest / pickup)
     return;
   }
   if (e.key.startsWith('Arrow')) e.preventDefault();
@@ -61,11 +63,11 @@ const held = (...c) => c.some((k) => keys.has(k));
 
 function readInput() {
   const vault = vaultPressed; vaultPressed = false;
-  if (openGen) return { dx: 0, dy: 0, walk: false, vault: false, editorGenId: openGen.id };
+  if (openGen) return { dx: 0, dy: 0, walk: false, vault: false, interact: false, heal: false, flash: false, editorGenId: openGen.id };
   return {
     dx: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
     dy: held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
-    walk: held('ShiftLeft', 'ShiftRight'), vault,
+    walk: held('ShiftLeft', 'ShiftRight'), vault, interact: held('KeyE'), heal: held('KeyH'), flash: held('KeyF'),
   };
 }
 
@@ -92,6 +94,7 @@ function frame(t) {
     step(state, readInput(), dt);
     const g = openGen;
     if (g) {
+      editor.setTool(state.survivor.item?.kind === 'toolbox' ? state.survivor.item.charges : 0);
       editor.setRunEnabled(!g.fixed && canRun(state, g.id) && !runner.busy());
       if (g.task !== shownTask) { shownTask = g.task; editor.open(g); } // regressed: new task
     }

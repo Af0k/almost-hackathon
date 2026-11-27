@@ -1,14 +1,14 @@
 import { CONFIG } from './config.js';
-import { createSurvivor, updateSurvivor, hitSurvivor } from './survivor.js';
-import { createHunter, updateHunter } from './hunter.js';
+import { createSurvivor, updateSurvivor, updateAction, hitSurvivor } from './survivor.js';
+import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
-import { isSolid } from './map.js';
+import { isSolid, hasLineOfSight } from './map.js';
 
 const NOISE_KEEP = 10;
 
 export function createGame({ map, tasks, questions = [], perk, rng = Math.random }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
-    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
+    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
@@ -109,9 +109,46 @@ function injury(s) {
   s.nextMoanAt = next();
 }
 
+// F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
+// Battery drains only while the beam is on the hunter.
+function flashlight(s, input, dt) {
+  const sv = s.survivor, h = s.hunter, it = sv.item;
+  const on = !!input.flash && it?.kind === 'flashlight';
+  if (on !== !!sv.flashOn) s.events.push({ type: 'flash', on });
+  sv.flashOn = on;
+  const d = Math.hypot(h.x - sv.x, h.y - sv.y);
+  const lit = on && s.now >= h.blindUntil && d <= CONFIG.FLASH_RANGE &&
+    (d < 1e-9 || ((h.x - sv.x) * sv.dir.x + (h.y - sv.y) * sv.dir.y) / d >= Math.cos(CONFIG.FLASH_HALF_ANGLE_DEG * Math.PI / 180)) && hasLineOfSight(s.map, sv, h);
+  if (!lit) { s.flashT = 0; return; }
+  s.flashT += dt; it.charges -= dt;
+  if (s.flashT >= CONFIG.FLASH_BLIND_AFTER - 1e-6) {
+    s.flashT = 0; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME); s.events.push({ type: 'blind' });
+  }
+  if (it.charges <= 1e-6) sv.item = null;
+}
+
+// first line where task.buggy differs from task.solution (1-based), null if identical
+export function buggyLine(task) {
+  const a = task.buggy.split('\n'), b = task.solution.split('\n');
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return i + 1;
+  return null;
+}
+
+export function useToolbox(s, task) {
+  const sv = s.survivor, it = sv.item;
+  if (it?.kind !== 'toolbox') return null;
+  const line = buggyLine(task);
+  if (line === null) return null;
+  if (--it.charges <= 0) sv.item = null;
+  s.events.push({ type: 'toolbox' });
+  return line;
+}
+
 export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
+  const done = updateAction(s.survivor, input, s, s.now);
+  if (done) s.events.push({ type: done });
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
   const v = s.survivor.vault;
@@ -123,6 +160,7 @@ export function step(s, input, dt) {
   if (s.quiz && s.now >= s.quiz.until) answerQuiz(s, false);
 
   injury(s);
+  flashlight(s, input, dt);
   regress(s, input);
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood };
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {

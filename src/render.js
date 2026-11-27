@@ -5,6 +5,12 @@ import { visibilityPolygon } from './vision.js';
 const PALETTE = { shadow: 'rgba(0,0,0,0.72)', light: 'rgba(255,40,30,' };
 
 const PROX = 16;
+const ITEM_COLOR = { medkit: '#e8e8e8', flashlight: '#ffe27a', toolbox: '#c0632b' };
+const ITEM_HUD = {
+  medkit: () => 'аптечка — тримай H, щоб лікуватися',
+  flashlight: (i) => `ліхтар — тримай F, світи на мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
+  toolbox: (i) => `інструменти (${i.charges}) — кнопка в редакторі`,
+};
 
 // Top-left corner of the visible area in tiles: centred on the survivor, clamped to the map (centred if the map is smaller).
 export function camera(sv, map, viewW, viewH) {
@@ -23,6 +29,10 @@ export function render(ctx, s, view = {}) {
   m.tiles.forEach((row, y) => row.forEach((c, x) => {
     if (x + 1 < cam.x || y + 1 < cam.y || x > cam.x + canvas.width / T || y > cam.y + canvas.height / T) return;
     fill(c === '#' ? '#3a3f4f' : '#1d212b', x, y);
+    if (c === 'C') {
+      const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
+      fill(o ? '#4a3a22' : '#b9873a', x + 0.2, y + 0.3, 0.6, 0.4);
+    }
     if (c === 'W') {
       const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now);
       fill(locked ? '#b03030' : '#4aa3c9', x + 0.15, y + 0.15, 0.7, 0.7);
@@ -55,6 +65,13 @@ export function render(ctx, s, view = {}) {
     ctx.fillStyle = `rgba(${Math.round(60 + 80 * k)},0,0,${k})`;
     ctx.beginPath(); ctx.arc(b.x * T, b.y * T, 0.12 * T, 0, 7); ctx.fill();
   }
+  for (const g of s.ground) { fill(ITEM_COLOR[g.item.kind], g.x - 0.15, g.y - 0.15, 0.3, 0.3); }
+  if (sv.flashOn) {
+    const half = (CONFIG.FLASH_HALF_ANGLE_DEG * Math.PI) / 180, R = CONFIG.FLASH_RANGE, a = Math.atan2(sv.dir.y, sv.dir.x);
+    const fg = ctx.createRadialGradient(sv.x * T, sv.y * T, 0, sv.x * T, sv.y * T, R * T);
+    fg.addColorStop(0, 'rgba(255,240,170,0.6)'); fg.addColorStop(1, 'rgba(255,240,170,0)');
+    ctx.fillStyle = fg; ctx.beginPath(); trace([sv, ...visibilityPolygon(m, sv, R, 24, a - half, 2 * half)]); ctx.fill();
+  }
   for (const n of s.noises) {
     const age = s.now - n.t;
     if (n.radius === Infinity || age > 2) continue;
@@ -67,7 +84,7 @@ export function render(ctx, s, view = {}) {
   const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
   lg.addColorStop(0, PALETTE.light + '0.55)'); lg.addColorStop(1, PALETTE.light + '0)');
   ctx.fillStyle = lg; ctx.beginPath(); trace(cone); ctx.fill();
-  dot('#c0392b', s.hunter.x, s.hunter.y, CONFIG.ENTITY_RADIUS + 0.05);
+  dot(s.now < h.blindUntil ? '#8a7f7f' : '#c0392b', s.hunter.x, s.hunter.y, CONFIG.ENTITY_RADIUS + 0.05);
   if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
 
   ctx.restore();
@@ -84,6 +101,17 @@ export function render(ctx, s, view = {}) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
 
+  if (sv.action) {
+    const k = (s.now - sv.action.start) / (sv.action.kind === 'chest' ? CONFIG.CHEST_TIME : CONFIG.HEAL_TIME);
+    const px = (sv.x - cam.x) * T, py = (sv.y - cam.y - 0.8) * T;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.stroke();
+    ctx.strokeStyle = '#6bd68a'; ctx.beginPath(); ctx.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, k)); ctx.stroke(); ctx.lineWidth = 1;
+  }
   ctx.fillStyle = '#fff'; ctx.font = '18px sans-serif'; ctx.textAlign = 'left';
+  const it = sv.item;
+  ctx.fillText(`Предмет: ${it ? ITEM_HUD[it.kind](it) : '—'}`, 10, 48);
+  const nearChest = s.chests.some((c) => !c.opened && Math.hypot(c.x - sv.x, c.y - sv.y) <= CONFIG.CHEST_REACH);
+  if (s.ground.some((g) => Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.CHEST_REACH)) ctx.fillText('E: підняти предмет', 10, 72);
+  else if (nearChest) ctx.fillText('Тримай E: відкрити', 10, 72);
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 10, 24);
 }

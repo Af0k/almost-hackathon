@@ -96,3 +96,17 @@ test('canWalk: open, wall, window, corner', () => {
   assert.equal(canWalk(m, { x: 2.5, y: 3.5 }, { x: 4.5, y: 3.5 }, 0.3), false); // window
   assert.equal(canWalk(m, { x: 2.5, y: 1.5 }, { x: 4.5, y: 2.7 }, 0.3), false); // clips a wall corner
 });
+
+test('chest tile is passable, see-through, and listed in reading order', () => {
+  const m = parseMap(['#####', '#C.C#', '#####']);
+  assert.deepEqual(m.chests, [{ id: 'c0', x: 1.5, y: 1.5 }, { id: 'c1', x: 3.5, y: 1.5 }]);
+  assert.equal(isSolid(m, 1, 1), false);
+});
+test('real map chests: reachable, far from generators', () => {
+  const m = parseMap(MAP_ROWS);
+  assert.ok(m.chests.length >= 3 && m.chests.length <= 4);
+  for (const c of m.chests) {
+    assert.ok(findPath(m, m.survivorSpawn, c), c.id);
+    for (const g of m.gens) assert.ok(Math.hypot(c.x - g.x, c.y - g.y) >= 6, `${c.id}-${g.id}`);
+  }
+});

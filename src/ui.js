@@ -46,7 +46,7 @@ export function choosePerk() {
   });
 }
 
-export function createEditor({ onRun, onClose }) {
+export function createEditor({ onRun, onClose, onTool }) {
   const root = document.getElementById("editor");
   root.innerHTML = `
     <h2 id="ed-title"></h2><p id="ed-desc"></p>
@@ -54,15 +54,18 @@ export function createEditor({ onRun, onClose }) {
     <textarea id="code" spellcheck="false" autocomplete="off"></textarea>
     <div class="row">
       <button id="ed-run" type="button">Запустити тести</button>
+      <button id="ed-tool" type="button" disabled>Інструменти (0)</button>
       <button id="ed-close" type="button">Закрити (Esc)</button>
     </div>
+    <div id="ed-hint" aria-live="polite"></div>
     <div id="result" aria-live="polite"></div>`;
   const $ = (id) => root.querySelector("#" + id);
-  const ta = $("code"), result = $("result"), run = $("ed-run");
+  const ta = $("code"), result = $("result"), run = $("ed-run"), tool = $("ed-tool"), hint = $("ed-hint");
 
   const close = () => { if (!root.hidden) { root.hidden = true; onClose(); } };
   run.onclick = () => onRun(ta.value);
   $("ed-close").onclick = close;
+  tool.onclick = () => onTool();
   root.addEventListener("keydown", (e) => {
     e.stopPropagation(); // клавіші панелі не керують грою
     if (e.key === "Escape") { e.preventDefault(); close(); }
@@ -77,7 +80,7 @@ export function createEditor({ onRun, onClose }) {
       $("ed-title").textContent = `${gen.task.title} · етап ${gen.stage + 1}/${CONFIG.GEN_STAGES}`;
       $("ed-desc").textContent = gen.task.description;
       ta.value = gen.code;
-      result.textContent = "";
+      result.textContent = ""; hint.textContent = "";
       root.hidden = false;
       ta.focus();
     },
@@ -94,6 +97,13 @@ export function createEditor({ onRun, onClose }) {
     },
     showMessage: (t) => { result.textContent = t; },
     focus: () => ta.focus(),
+    setTool: (n) => { tool.textContent = `Інструменти (${n})`; tool.disabled = n <= 0; },
+    // marks line n of the task text; the code itself is never touched (selection only)
+    showHint(n) {
+      hint.textContent = `Інструменти: помилка в рядку ${n}`;
+      const lines = ta.value.split("\n"), start = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
+      ta.focus(); ta.setSelectionRange(start, start + (lines[n - 1] ?? "").length);
+    },
     setRunEnabled: (b) => { run.disabled = !b; },
     isOpen: () => !root.hidden,
     hasFocus: () => root.contains(document.activeElement),

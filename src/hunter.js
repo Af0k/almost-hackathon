@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null,
+  dir: { x: 1, y: 0 }, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity,
 });
 
 export function canSee(h, s, map) {
@@ -117,6 +117,12 @@ function startSearch(h, map, now) {
 
 const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAGES && !g.regressing && g.breaks < CONFIG.MAX_BREAKS && !world.exitOpen && h.knownGens.has(g.id);
 
+// Flashlight hit: stand still until `until`, forget the survivor and search where they were.
+export function blindHunter(h, map, from, now, until) {
+  h.blindUntil = until; h.lunge = null; h.breakUntil = null;
+  if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
+}
+
 export function updateHunter(h, world, now, dt, rng) {
   const { map, survivor: s } = world;
   const events = [];
@@ -127,6 +133,7 @@ export function updateHunter(h, world, now, dt, rng) {
     if (now >= v.until) h.vault = null;
     return events;
   }
+  if (now < h.blindUntil) return events; // blinded: stands still
   if (h.lunge) {
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
     const reach = CONFIG.ATTACK_HIT_RANGE + (overWindow(map, h, s) ? CONFIG.WINDOW_REACH : 0);

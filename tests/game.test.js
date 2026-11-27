@@ -267,3 +267,72 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
   assert.equal(events(g, 'hit').length, 1);
   assert.ok(g.survivor.lastHitAt > 0 && g.survivor.lastHitAt <= g.now);
 });
+
+// ---- round 3, task 3: items in the game loop ----
+import { useToolbox, buggyLine } from '../src/game.js';
+const F = { ...idle, flash: true };
+const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 10.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.recoverUntil = Infinity; };
+const lamp = (g) => { g.survivor.item = { kind: 'flashlight', charges: CONFIG.ITEM_CHARGES.flashlight }; return g; };
+const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
+
+test('game starts with closed chests and empty ground', () => {
+  const g = mk(); assert.equal(g.chests.length, map.chests.length); assert.ok(g.chests.every((c) => !c.opened)); assert.deepEqual(g.ground, []);
+});
+
+test('healing stops blood and moaning', () => {
+  const g = park(mk({ rng: () => 0.5 })); g.survivor.hits = 1; g.survivor.item = { kind: 'medkit', charges: 1 };
+  run2(g, { ...idle, heal: true }, 10.2);
+  assert.equal(events(g, 'heal').length, 1); assert.equal(g.survivor.hits, 0);
+  const moans = events(g, 'moan').length, blood = g.blood.length;
+  run2(g, idle, 10);
+  assert.equal(events(g, 'moan').length, moans);
+  assert.ok(g.blood.every((b) => b.t <= 10.5));
+  assert.equal(g.blood.length <= blood, true);
+});
+
+test('chest hold in the game loop gives an item and emits chest', () => {
+  const g = park(mk()); const c = g.chests[0]; g.survivor.x = c.x; g.survivor.y = c.y;
+  run2(g, { ...idle, interact: true }, 3.2);
+  assert.equal(events(g, 'chest').length, 1); assert.ok(g.survivor.item); assert.equal(c.opened, true);
+});
+
+test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter for 2.5 s and ends chase', () => {
+  const g = lamp(mk()); place(g, 13.5, 10.5);
+  g.hunter.state = 'chase'; g.hunter.lastSeen = { x: 10.5, y: 10.5 };
+  run2(g, F, 0.9); assert.equal(events(g, 'blind').length, 0);
+  run2(g, F, 0.2); assert.equal(events(g, 'blind').length, 1);
+  assert.ok(Math.abs(g.hunter.blindUntil - 3.5) < 0.1);
+  assert.equal(g.hunter.state, 'search'); assert.equal(g.hunter.lunge, null);
+  const p = { x: g.hunter.x, y: g.hunter.y }; g.hunter.recoverUntil = 0;
+  run2(g, idle, 2.3); assert.deepEqual({ x: g.hunter.x, y: g.hunter.y }, p);
+});
+
+test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {
+  for (const [x, y] of [[15.5, 10.5], [7.5, 10.5], [13.5, 13.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
+  const w = lamp(mk()); w.survivor.x = 21.5; w.survivor.y = 3.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 24.5; w.hunter.y = 3.5; w.hunter.recoverUntil = Infinity;
+  run2(w, F, 2); assert.equal(events(w, 'blind').length, 0, 'wall between');
+  const n = mk(); place(n, 13.5, 10.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
+  const r = lamp(mk()); place(r, 13.5, 10.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
+});
+
+test('flashlight battery gives two blinds and is then gone', () => {
+  const g = lamp(mk()); place(g, 13.5, 10.5);
+  run2(g, F, 1.1); assert.equal(g.survivor.item.charges > 0, true);
+  g.hunter.blindUntil = 0; // blind over
+  run2(g, F, 1.2); assert.equal(events(g, 'blind').length, 2); assert.equal(g.survivor.item, null);
+});
+
+test('buggyLine: first differing line (1-based); toolbox: 3 uses then gone', () => {
+  const t = { buggy: 'def f(x):\n    a = 1\n    return a\n', solution: 'def f(x):\n    a = 2\n    return a\n' };
+  assert.equal(buggyLine(t), 2); assert.equal(buggyLine({ buggy: 'a', solution: 'a' }), null);
+  const g = mk(); assert.equal(useToolbox(g, t), null, 'no toolbox');
+  g.survivor.item = { kind: 'toolbox', charges: CONFIG.ITEM_CHARGES.toolbox };
+  assert.equal(useToolbox(g, t), 2); assert.equal(useToolbox(g, t), 2); assert.equal(g.survivor.item.charges, 1);
+  assert.equal(useToolbox(g, t), 2); assert.equal(g.survivor.item, null); assert.equal(useToolbox(g, t), null);
+  assert.equal(events(g, 'toolbox').length, 3);
+});
+
+test('every real task has a buggy line', async () => {
+  const { TASKS } = await import('../data/tasks.js');
+  for (const t of TASKS) assert.ok(buggyLine(t) >= 1, t.id);
+});
