@@ -1,0 +1,53 @@
+import { isLockedForSurvivor } from './windows.js';
+import { CONFIG } from './config.js';
+
+const PROX = 16;
+
+export function render(ctx, s, view = {}) {
+  const { canvas } = ctx, m = s.map, T = canvas.width / m.w;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const fill = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x * T, y * T, w * T, h * T); };
+  const dot = (c, x, y, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * T, y * T, r * T, 0, 7); ctx.fill(); };
+
+  m.tiles.forEach((row, y) => row.forEach((c, x) => {
+    fill(c === '#' ? '#3a3f4f' : '#1d212b', x, y);
+    if (c === 'W') {
+      const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now);
+      fill(locked ? '#b03030' : '#4aa3c9', x + 0.15, y + 0.15, 0.7, 0.7);
+    }
+  }));
+
+  const e = m.exit;
+  fill(s.exitOpen ? '#6bd68a' : '#6b3030', e.x - 0.5, e.y - 0.5);
+
+  for (const g of s.gens) {
+    fill(g.fixed ? '#6bd68a' : '#e0a030', g.x - 0.4, g.y - 0.4, 0.8, 0.8);
+    ctx.fillStyle = '#000'; ctx.font = `${T * 0.4}px sans-serif`; ctx.textAlign = 'center';
+    ctx.fillText(g.fixed ? 'OK' : '!', g.x * T, (g.y + 0.15) * T);
+    for (let i = 0; i < g.breaks; i++) dot('#ff6b6b', g.x - 0.3 + i * 0.3, g.y - 0.55, 0.1);
+  }
+
+  for (const n of s.noises) {
+    const age = s.now - n.t;
+    if (n.radius === Infinity || age > 2) continue;
+    ctx.strokeStyle = `rgba(255,255,255,${1 - age / 2})`;
+    ctx.beginPath(); ctx.arc(n.x * T, n.y * T, Math.min(n.radius, 1 + age * 4) * T, 0, 7); ctx.stroke();
+  }
+
+  const sv = s.survivor;
+  if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
+  dot(sv.hits ? '#ff9a5a' : '#6bd68a', sv.x, sv.y, CONFIG.ENTITY_RADIUS);
+  dot('#c0392b', s.hunter.x, s.hunter.y, CONFIG.ENTITY_RADIUS + 0.05);
+  if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
+
+  const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
+  if (d < PROX) {
+    const a = 0.6 * (1 - d / PROX), W = canvas.width, H = canvas.height;
+    const g = ctx.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.6);
+    g.addColorStop(0, 'rgba(200,0,0,0)'); g.addColorStop(1, `rgba(200,0,0,${a})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+
+  ctx.fillStyle = '#fff'; ctx.font = '18px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 10, 24);
+}
