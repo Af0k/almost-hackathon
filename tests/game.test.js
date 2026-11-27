@@ -464,3 +464,14 @@ test('Адреналін fires once, when the exit opens, not again for extra ge
   g.survivor.hits = 1; fix(g.gens[CONFIG.GENS_REQUIRED]);
   assert.equal(g.survivor.hits, 1, 'no second heal');
 });
+
+test('pathfinder: walk speed x1.2, a vault at walking speed stays slow', () => {
+  assert.equal(mk().survivor.walkSpeed, 2);
+  const g = mk({ map: vaultMap, rng: () => 0.5, perks: ['pathfinder'] });
+  assert.ok(Math.abs(g.survivor.walkSpeed - 2.4) < 1e-9);
+  g.survivor.x = 3.5; g.survivor.y = 1.7; g.hunter.x = 5.5; g.hunter.y = 3.5;
+  g.survivor.vy = g.survivor.walkSpeed;
+  step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
+  assert.ok(g.survivor.vault);
+  assert.equal(g.survivor.vault.kind, 'slow');
+});

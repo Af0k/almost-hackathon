@@ -200,7 +200,7 @@ function update(h, world, now, dt, rng) {
   if (h.state === 'search') {
     const q = h.search;
     const t0 = Math.max(h.lastSeenAt, h.bloodT); // smell fresh blood in 360 degrees, no cone
-    const drop = (world.blood ?? []).filter((b) => b.t > t0 && dist(h, b) <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, b)).sort((a, b) => b.t - a.t)[0];
+    const drop = [...(world.blood ?? []), ...(world.scratches ?? [])].filter((b) => b.t > t0 && dist(h, b) <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, b)).sort((a, b) => b.t - a.t)[0];
     if (drop) { q.points = [{ x: drop.x, y: drop.y }]; q.lookUntil = null; q.until = now + CONFIG.SEARCH_TIME; h.bloodT = drop.t; }
     if (now >= q.until || !q.points.length) { toPatrol(h, world, rng); return events; }
     if (q.lookUntil !== null) {

@@ -4,14 +4,16 @@ import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
 import { dropPallet } from './pallets.js';
+import { updateScratches } from './scratches.js';
 
 const NOISE_KEEP = 10;
 
 export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
-    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
+    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
     exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false };
+  if (s.perks.has('pathfinder')) s.survivor.walkSpeed *= CONFIG.PATHFINDER_WALK_MULT;
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
     s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, runLockedUntil: 0 });
@@ -166,6 +168,7 @@ export function step(s, input, dt) {
   if (done) s.events.push({ type: done });
   if (input.vault && !s.survivor.vault && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
+  updateScratches(s, dt);
   if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
   if (s.survivor.running && !wasRunning && s.perks.has('sprint')) haste(s, true);
@@ -190,7 +193,7 @@ export function step(s, input, dt) {
     (hd < 1e-9 || ((s.survivor.x - s.hunter.x) * s.hunter.dir.x + (s.survivor.y - s.hunter.y) * s.hunter.dir.y) / hd >= Math.cos(CONFIG.SPINE_HALF_ANGLE_DEG * Math.PI / 180));
   flashlight(s, input, dt);
   regress(s, input);
-  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood };
+  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
     if (e.type === 'hit') { s.events.push({ type: 'hit' }); if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
     else if (e.type === 'break') breakGenerator(s, e.genId);

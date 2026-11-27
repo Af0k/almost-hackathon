@@ -306,3 +306,21 @@ test('inertia: hunter still reaches a goal around a thin wall corner', () => {
   run(h, world, 0, 6);
   assert.ok(Math.hypot(h.x - 7.5, h.y - 3.5) < 0.6, `at ${h.x},${h.y}`);
 });
+
+test('search follows a visible scratch mark; an expired mark (not in the list) is ignored', () => {
+  const rows = ['###########', '#.........#', '#########.#', '#########.#', '#########.#', '#########.#', '###########'];
+  const go = (scratches) => {
+    const { h, world } = mk(rows, 1.5, 1.5, 99, 99);
+    h.state = 'chase'; h.lastSeen = { x: 8.5, y: 1.5 }; h.lastSeenAt = 0; h.lastSeenDir = null;
+    world.scratches = scratches;
+    let now = 0.05;
+    for (let i = 0; i < 12 / 0.05 + 200; i++, now += 0.05) {
+      updateHunter(h, world, now, 0.05, rng);
+      if (Math.hypot(h.x - 9.5, h.y - 5.5) < 1) break;
+    }
+    return { h, near: Math.hypot(h.x - 9.5, h.y - 5.5) < 1 };
+  };
+  const a = go([[2.5, 2], [3.5, 3], [4.5, 6]].map(([y, t]) => ({ x: 9.5, y, t, until: t + 10, life: 10, lines: [] })).concat({ x: 9.5, y: 5.5, t: 7, until: 17, life: 10, lines: [] }));
+  assert.ok(a.near && a.h.bloodT >= 7);
+  assert.ok(!go([]).near);
+});

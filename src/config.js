@@ -67,6 +67,7 @@ export const CONFIG = {
   WALL_THICKNESS: 0.4, // walls, window and dropped-pallet bands are this thick (tile = 1)
   BLOOD_INTERVAL: 1,
   BLOOD_FADE: 20,
+  SCRATCH_STEP: 0.5, SCRATCH_LIFE: 10, SCRATCH_LIGHT_FOOT: 5, SCRATCH_LINES: 12, SCRATCH_WIDTH: 1.2, PATHFINDER_WALK_MULT: 1.2,
   MOAN_MIN: 3,
   MOAN_MAX: 5,
   MOAN_NOISE_RADIUS: 6,
