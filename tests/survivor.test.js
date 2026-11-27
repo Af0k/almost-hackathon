@@ -89,3 +89,21 @@ test('locked window refuses vault', () => {
   updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, ws, 40, 0.05);
   assert.ok(s.vault);
 });
+
+test('survivor pressed against the wall can vault', () => {
+  const s = createSurvivor({ x: 2.5, y: 1.5 });
+  run(s, { dx: 0, dy: 1 }, vmap, createWindowState(), 0, 1);
+  updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 2, 0.05);
+  assert.ok(s.vault);
+});
+
+test('lock resets the count', () => {
+  const ws = createWindowState();
+  [0, 1, 2].forEach((t) => recordSurvivorVault(ws, 'k', t));
+  assert.equal(isLockedForSurvivor(ws, 'k', 31.9), true);
+  recordSurvivorVault(ws, 'k', 32.1);
+  assert.equal(isLockedForSurvivor(ws, 'k', 32.2), false);
+  recordSurvivorVault(ws, 'k', 33);
+  recordSurvivorVault(ws, 'k', 34);
+  assert.equal(isLockedForSurvivor(ws, 'k', 35), true);
+});

@@ -13,7 +13,7 @@ export function hitSurvivor(s, now) {
 const floor = (map, x, y) => !isSolid(map, x, y) && map.tiles[y][x] !== 'W';
 
 function startVault(s, map, ws, now) {
-  const w = map.windows.find((w) => Math.hypot(w.x - s.x, w.y - s.y) <= 0.8);
+  const w = map.windows.find((w) => Math.hypot(w.x - s.x, w.y - s.y) <= 1.0);
   if (!w || isLockedForSurvivor(ws, w.key, now)) return;
   const tx = Math.floor(w.x), ty = Math.floor(w.y);
   const horiz = floor(map, tx - 1, ty) && floor(map, tx + 1, ty);

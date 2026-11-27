@@ -2,14 +2,14 @@ import { CONFIG } from './config.js';
 
 export const createWindowState = () => new Map();
 
+// The vault list is cleared when the window locks; the lock end lives on the array as `lockUntil`.
 export function recordSurvivorVault(ws, key, now) {
-  const ts = (ws.get(key) ?? []).filter((t) => now - t <= CONFIG.WINDOW_VAULT_WINDOW);
+  const old = ws.get(key) ?? [];
+  const ts = old.filter((t) => now - t <= CONFIG.WINDOW_VAULT_WINDOW);
+  ts.lockUntil = old.lockUntil ?? 0;
   ts.push(now);
+  if (ts.length >= CONFIG.WINDOW_VAULT_LIMIT) { ts.length = 0; ts.lockUntil = now + CONFIG.WINDOW_LOCK_TIME; }
   ws.set(key, ts);
 }
 
-// Pruned on record, so >= LIMIT entries means the limit was hit at the newest one.
-export function isLockedForSurvivor(ws, key, now) {
-  const ts = ws.get(key) ?? [];
-  return ts.length >= CONFIG.WINDOW_VAULT_LIMIT && now < ts[ts.length - 1] + CONFIG.WINDOW_LOCK_TIME;
-}
+export const isLockedForSurvivor = (ws, key, now) => now < (ws.get(key)?.lockUntil ?? 0);
