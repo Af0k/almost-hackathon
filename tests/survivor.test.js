@@ -78,7 +78,7 @@ test('vault takes 0.5s and moves to other side', () => {
 });
 
 test('vault needs to be near a window', () => {
-  const s = createSurvivor({ x: 1.5, y: 1.5 });
+  const s = createSurvivor({ x: 1.3, y: 1.5 });
   updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
   assert.equal(s.vault, null);
 });
@@ -234,4 +234,35 @@ test('fast vault keeps momentum for a moment after the body hits the window', ()
   };
   assert.equal(kindAfter(0.1), 'fast');
   assert.equal(kindAfter(0.5), 'slow');
+});
+
+// vault zone: depth 1.5 along the crossing axis, side 1.0 along the wall; body snaps to the sill first
+const tryVault = (x, y, vx = 0, vy = 0) => {
+  const s = createSurvivor({ x, y }); s.vx = vx; s.vy = vy;
+  updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
+  return s;
+};
+
+test('vault zone: starts from a corner, not outside it', () => {
+  assert.ok(tryVault(2.5 + 0.9, 2.5 - 1.2).vault);
+  assert.ok(tryVault(2.5 - 0.9, 2.5 + 1.2).vault);
+  assert.equal(tryVault(2.5 + 1.2, 2.5 - 1.2).vault, null);
+  assert.equal(tryVault(2.5, 2.5 - 1.7).vault, null);
+});
+
+test('vault zone: slides to the sill, then crosses; never inside a wall', () => {
+  const s = tryVault(3.4, 1.3);
+  const v = s.vault, snap = v.start + (v.until - v.start) * CONFIG.VAULT_SNAP_FRAC;
+  near(v.sill.x, 2.5); near(v.sill.y, 1.95);
+  updateSurvivor(s, { dx: 0, dy: 0 }, vmap, createWindowState(), snap / 2, 0.05);
+  assert.ok(s.x < 3.4 && s.x > 2.5 && s.y > 1.3 && s.y < 1.95);
+  updateSurvivor(s, { dx: 0, dy: 0 }, vmap, createWindowState(), snap, 0.05);
+  near(s.x, 2.5); near(s.y, 1.95);
+  updateSurvivor(s, { dx: 0, dy: 0 }, vmap, createWindowState(), v.until, 0.05);
+  assert.deepEqual([s.x, s.y], [2.5, 3.5]);
+});
+
+test('vault zone: run from 1.4 away is fast, a 45 degree approach is medium', () => {
+  assert.equal(tryVault(2.5, 1.1, 0, 4).vault.kind, 'fast');
+  assert.equal(tryVault(2.5, 1.1, 2.83, 2.83).vault?.kind, 'medium');
 });

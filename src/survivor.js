@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { isHoriz, moveWithCollision, tileNear } from './map.js';
+import { isHoriz, moveWithCollision, tileAt } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
 export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, vx: 0, vy: 0, walkSpeed: CONFIG.SURVIVOR_WALK_SPEED, hits: 0, hasteUntil: 0, vault: null, drop: null, running: false, lastHitAt: -Infinity,
@@ -12,15 +12,22 @@ export function hitSurvivor(s, now) {
 }
 
 export function vaultPlan(s, map, ws, now) {
-  const w = map.windows.find((w) => Math.hypot(w.x - s.x, w.y - s.y) <= 1.0);
-  const pal = !w && tileNear(map, s, 'D', CONFIG.PALLET_REACH); // dropped pallet: vaulted like a window, never locks, never medium
-  if (pal) pal.key = `${Math.floor(pal.x)},${Math.floor(pal.y)}`;
-  const t = w ?? pal;
-  if (!t || (w && isLockedForSurvivor(ws, w.key, now))) return null;
+  // vault zone: within VAULT_ZONE_DEPTH of the tile along the crossing axis and VAULT_ZONE_SIDE along the wall, either side
+  let t = null, pal = false, best = Infinity;
+  const cands = map.windows.filter((w) => !isLockedForSurvivor(ws, w.key, now)).map((w) => ({ ...w }));
+  for (let ty = Math.floor(s.y) - 2; ty <= Math.floor(s.y) + 2; ty++)
+    for (let tx = Math.floor(s.x) - 2; tx <= Math.floor(s.x) + 2; tx++)
+      if (tileAt(map, tx, ty) === 'D') cands.push({ x: tx + 0.5, y: ty + 0.5, key: `${tx},${ty}`, pallet: true });
+  for (const c of cands) {
+    const h = isHoriz(map, Math.floor(c.x), Math.floor(c.y)), dn = h ? s.x - c.x : s.y - c.y, dw = h ? s.y - c.y : s.x - c.x, d = Math.hypot(dn, dw);
+    if (Math.abs(dn) <= CONFIG.VAULT_ZONE_DEPTH && Math.abs(dw) <= CONFIG.VAULT_ZONE_SIDE && d < best) { best = d; t = c; pal = !!c.pallet; }
+  }
+  if (!t) return null;
   const tx = Math.floor(t.x), ty = Math.floor(t.y);
   const horiz = isHoriz(map, tx, ty);
   const sign = (horiz ? s.x < t.x : s.y < t.y) ? 1 : -1;
   const to = horiz ? { x: t.x + sign, y: t.y } : { x: t.x, y: t.y + sign };
+  const sill = horiz ? { x: t.x - sign * 0.55, y: t.y } : { x: t.x, y: t.y - sign * 0.55 }; // near-side point the body snaps to first
   const from = { x: s.x, y: s.y };
   const nl = Math.hypot(to.x - from.x, to.y - from.y);
   const speed = Math.hypot(s.vx, s.vy);
@@ -30,7 +37,7 @@ export function vaultPlan(s, map, ws, now) {
   const fast = isFast(s.vx, s.vy) || (s.fastV && now - s.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME && isFast(s.fastV.vx, s.fastV.vy));
   const kind = pal ? (fast ? 'fast' : 'slow') : fast ? 'fast' : speed <= s.walkSpeed + 1e-6 ? 'slow' : 'medium';
   const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
-  return { from, to, start: now, until: now + time, key: t.key, kind, pallet: !!pal };
+  return { from, to, start: now, until: now + time, sill, key: t.key, kind, pallet: pal };
 }
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
@@ -42,9 +49,9 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
       if (!s.vault.pallet) recordSurvivorVault(ws, s.vault.key, now);
       s.vault = null;
     } else {
-      const k = (now - s.vault.start) / (s.vault.until - s.vault.start);
-      s.x = s.vault.from.x + (s.vault.to.x - s.vault.from.x) * k;
-      s.y = s.vault.from.y + (s.vault.to.y - s.vault.from.y) * k;
+      const v = s.vault, k = (now - v.start) / (v.until - v.start), f = CONFIG.VAULT_SNAP_FRAC;
+      const [a, b, u] = k < f ? [v.from, v.sill, k / f] : [v.sill, v.to, (k - f) / (1 - f)];
+      s.x = a.x + (b.x - a.x) * u; s.y = a.y + (b.y - a.y) * u;
     }
     return;
   }

@@ -46,3 +46,9 @@ test('no pallet or vault hint while the pallet is falling', () => {
   Object.assign(s.survivor, { x: 2.5, y: 2.9, drop: { x: 2.5, y: 3.5, start: 0, until: 0.5, fell: false } });
   assert.deepEqual(hints(s), []);
 });
+
+test('window hint shows from a corner of the vault zone', () => {
+  const s = mk(V);
+  Object.assign(s.survivor, { x: 3.4, y: 1.3, vx: 0, vy: 0 });
+  assert.ok(has(s, /повільний перелаз/));
+});

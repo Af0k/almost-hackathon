@@ -18,7 +18,7 @@ export function parseMap(rows) {
   return map;
 }
 
-const tileAt = (map, tx, ty) => map.tiles[ty]?.[tx];
+export const tileAt = (map, tx, ty) => map.tiles[ty]?.[tx];
 
 export const isSolid = (map, tx, ty) => {
   const c = tileAt(map, tx, ty);
