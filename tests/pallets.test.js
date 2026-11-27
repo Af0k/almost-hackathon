@@ -88,3 +88,13 @@ test('a body on the tile when it drops is pushed to its nearer side', () => {
   step(g, SPACE, 0.05);
   assert.ok(g.survivor.x < 4 - CONFIG.ENTITY_RADIUS + 1e-9);
 });
+
+test('a hunter standing in the pallet tile is pushed back to his own side, away from the survivor', async () => {
+  const { dropPallet } = await import('../src/pallets.js');
+  const { parseMap } = await import('../src/map.js');
+  const map = parseMap(['#####', '#...#', '#.P.#', '#...#', '#####'].map((r, i) => i === 2 ? '##P##' : r));
+  const s = { map, now: 0, events: [], survivor: { x: 2.5, y: 3.4 }, hunter: { x: 2.5, y: 2.5 } };
+  assert.ok(dropPallet(s));
+  assert.ok(s.hunter.y < 2, `hunter pushed up, away from the survivor: ${s.hunter.y}`);
+  assert.ok(s.hunter.stunUntil > 0);
+});
