@@ -8,7 +8,7 @@ const NOISE_KEEP = 10;
 export function createGame({ map, tasks, questions = [], perk, rng = Math.random }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], exitOpen: false,
-    quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity };
+    quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity };
   map.gens.slice(0, 4).forEach((g, i) => {
     const task = pickTask(s, i === 0 ? 1 : 2);
     s.gens.push({ id: g.id, x: g.x, y: g.y, task, code: task.buggy, fixed: false, breaks: 0, failedOnce: false, runLockedUntil: 0 });
@@ -29,10 +29,12 @@ export function pickTask(s, maxLevel) {
 export const canRun = (s, genId) => s.now >= s.gens.find((g) => g.id === genId).runLockedUntil;
 
 export function emitNoise(s, pos, errorRadius, hearRadius = Infinity) {
-  if (s.now - s.lastNoiseAt < CONFIG.NOISE_DEDUP - 1e-9) return false;
+  // separate dedup clocks: a running noise must never suppress a failed-run/quiz noise
+  const k = hearRadius === Infinity ? 'lastNoiseAt' : 'lastRunNoiseAt';
+  if (s.now - s[k] < CONFIG.NOISE_DEDUP - 1e-9) return false;
   const a = s.rng() * 2 * Math.PI, r = Math.sqrt(s.rng()) * errorRadius;
   s.noises.push({ x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r, t: s.now, radius: hearRadius });
-  s.lastNoiseAt = s.now;
+  s[k] = s.now;
   return true;
 }
 

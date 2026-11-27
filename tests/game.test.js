@@ -116,3 +116,11 @@ test('quiz: starts only with editor open, timeout counts as wrong', () => {
   const h = mk({ questions: q }); h.quiz = { question: q[0], until: 99 };
   answerQuiz(h, true); assert.equal(h.quiz, null); assert.equal(h.noises.length, 0);
 });
+
+test('running noise never suppresses a failed-run noise', () => {
+  const g = mk();
+  emitNoise(g, g.survivor, 2, CONFIG.RUN_NOISE_RADIUS);
+  g.now = 0.3; applyRunResult(g, 'g0', bad);
+  assert.equal(g.noises.length, 2);
+  assert.equal(g.noises[1].radius, Infinity);
+});
