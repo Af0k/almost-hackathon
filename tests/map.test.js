@@ -72,7 +72,7 @@ test('real map is valid and fully reachable', () => {
   assert.equal(m.w, 48); assert.equal(m.h, 32);
   assert.equal(m.gens.length, 5);
   for (const a of m.gens) for (const b of m.gens) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 12, `${a.id}-${b.id}`);
-  assert.ok(m.windows.length >= 6 && m.pallets.length >= 7);
+  assert.ok(m.windows.length >= 9 && m.pallets.length >= 10);
   const fl = (x, y) => !isSolid(m, x, y) && !'WP'.includes(m.tiles[y][x]);
   for (const w of m.windows) {
     const x = Math.floor(w.x), y = Math.floor(w.y);
@@ -104,6 +104,12 @@ test('real map is valid and fully reachable', () => {
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++)
     if (!isSolid(m, x, y)) assert.ok(x === 1 && y === 1 || findPath(m, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
   assert.equal(CONFIG.ENTITY_RADIUS, 0.3);
+});
+
+test('real map is built from thin blocks (no 2x2 wall)', () => {
+  const m = parseMap(MAP_ROWS);
+  for (let y = 1; y < m.h - 2; y++) for (let x = 1; x < m.w - 2; x++)
+    assert.ok(![[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) => m.tiles[y + dy][x + dx] === '#'), `2x2 wall at ${x},${y}`);
 });
 
 test('canWalk: open, wall, window, corner', () => {

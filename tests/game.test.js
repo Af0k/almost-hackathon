@@ -329,7 +329,7 @@ test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter f
 
 test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {
   for (const [x, y] of [[15.5, 20.5], [7.5, 20.5], [13.5, 23.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
-  const w = lamp(mk()); w.survivor.x = 19.5; w.survivor.y = 17.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 22.5; w.hunter.y = 17.5; w.hunter.stunUntil = Infinity;
+  const w = lamp(mk()); w.survivor.x = 17.5; w.survivor.y = 16.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 20.5; w.hunter.y = 16.5; w.hunter.stunUntil = Infinity;
   run2(w, F, 2); assert.equal(events(w, 'blind').length, 0, 'wall between');
   const n = mk(); place(n, 13.5, 20.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
   const r = lamp(mk()); place(r, 13.5, 20.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
@@ -425,11 +425,11 @@ test('Самолікування: heals without a medkit in 20 s; medkit still 1
 });
 
 test('Мороз по шкірі: facing within 30 deg and 24 tiles, through walls; not behind or far', () => {
-  const g = park(mk({ perks: ['spineChill'] })); g.survivor.x = 10.5; g.survivor.y = 10.5;
-  g.hunter.x = 20.5; g.hunter.y = 10.5; g.hunter.dir = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
+  const g = park(mk({ perks: ['spineChill'] })); g.survivor.x = 14.5; g.survivor.y = 11.5;
+  g.hunter.x = 24.5; g.hunter.y = 11.5; g.hunter.dir = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
   g.hunter.dir = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false);
   g.hunter.dir = { x: -1, y: 0 }; g.hunter.x = 40.5; step(g, idle, 0.05); assert.equal(g.spineChill, false);
-  const n = park(mk({ perks: [] })); n.survivor.x = 10.5; n.survivor.y = 10.5; n.hunter.x = 20.5; n.hunter.y = 10.5; n.hunter.dir = { x: -1, y: 0 };
+  const n = park(mk({ perks: [] })); n.survivor.x = 14.5; n.survivor.y = 11.5; n.hunter.x = 24.5; n.hunter.y = 11.5; n.hunter.dir = { x: -1, y: 0 };
   step(n, idle, 0.05); assert.equal(n.spineChill, false);
 });
 
