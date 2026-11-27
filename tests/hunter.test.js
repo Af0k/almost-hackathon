@@ -76,8 +76,8 @@ test('lunge: moves during the attack and hits a standing survivor', () => {
   assert.equal(h.x, hx); assert.equal(r.ev.length, 0);
 });
 
-test('lunge: hasted survivor fleeing from 2.4 is missed', () => {
-  const { h, world } = mk(hall, 1.5, 1.5, 3.9, 1.5);
+test('lunge: hasted survivor fleeing from lunge range is missed', () => {
+  const { h, world } = mk(hall, 1.5, 1.5, 1.5 + CONFIG.LUNGE_RANGE, 1.5);
   const v = CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT;
   const { ev } = run(h, world, 0, 0.6, 0.05, () => { world.survivor.x += v * 0.05; });
   const miss = ev.find((e) => e.type === 'miss');

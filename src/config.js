@@ -27,7 +27,7 @@ export const CONFIG = {
   RUN_NOISE_ERROR: 2,
   QUIZ_CHANCE_PER_SEC: 1 / 30,
   QUIZ_TIME: 8,
-  LUNGE_RANGE: 2.5,
+  LUNGE_RANGE: 2.3, // spec: start at <= 2.5; 2.5 leaves a 1.05 gap vs a straight runner (hit needs <= 1.0)
   LUNGE_SPEED: 6.9,
   LUNGE_TIME: 0.5,
   ATTACK_HIT_RANGE: 1.0,
