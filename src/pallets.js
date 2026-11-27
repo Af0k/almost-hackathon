@@ -5,16 +5,29 @@ import { isHoriz, tileNear } from './map.js';
 export function dropPallet(s) {
   const p = tileNear(s.map, s.survivor, 'P', CONFIG.PALLET_REACH);
   if (!p) return false;
-  s.survivor.drop = { x: p.x, y: p.y, start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
+  const k = isHoriz(s.map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y';
+  s.survivor.drop = { x: p.x, y: p.y, side: Math.sign(s.survivor[k] - p[k]), start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
   return true;
 }
 
 // Each tick: at half of the drop the pallet lands, then the survivor is free at the end.
 export function updateDrop(s) {
+  const l = s.linger;
+  if (l && (s.now >= l.until || stun(s, l))) s.linger = null;
   const d = s.survivor.drop;
   if (!d) return;
   if (!d.fell && s.now >= d.start + CONFIG.PALLET_DROP_TIME / 2 - 1e-9) { d.fell = true; landPallet(s, d); }
   if (s.now >= d.until - 1e-9) s.survivor.drop = null;
+}
+
+// Stuns a hunter in the zone unless he is on the dropping survivor's side of the pallet. Returns true if stunned.
+function stun(s, p) {
+  const h = s.hunter, k = isHoriz(s.map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y';
+  if (Math.max(Math.abs(h.x - p.x), Math.abs(h.y - p.y)) > CONFIG.PALLET_STUN_RADIUS) return false;
+  if (Math.sign(h[k] - p[k]) === p.side) return false; // line (sign 0) never equals a side of +-1; undefined side never matches
+  h.stunUntil = s.now + CONFIG.PALLET_STUN_TIME; h.lunge = null; h.breaking = null; h.breakUntil = null;
+  s.events.push({ type: 'palletStun' });
+  return true;
 }
 
 // Tile 'P' -> 'D'. A hunter in the zone is stunned (lunge and break cancelled);
@@ -23,10 +36,7 @@ export function landPallet(s, p) {
   const sv = s.survivor, h = s.hunter, r = CONFIG.ENTITY_RADIUS;
   const tx = Math.floor(p.x), ty = Math.floor(p.y);
   s.map.tiles[ty][tx] = 'D';
-  if (Math.max(Math.abs(h.x - p.x), Math.abs(h.y - p.y)) <= CONFIG.PALLET_STUN_RADIUS) {
-    h.stunUntil = s.now + CONFIG.PALLET_STUN_TIME; h.lunge = null; h.breaking = null; h.breakUntil = null;
-    s.events.push({ type: 'palletStun' });
-  }
+  if (!stun(s, p)) s.linger = { x: p.x, y: p.y, side: p.side, until: s.now + CONFIG.PALLET_LINGER };
   const horiz = isHoriz(s.map, tx, ty);
   for (const [b, o] of [[h, sv], [sv, h]]) {
     if (Math.abs(b.x - p.x) >= 0.5 + r || Math.abs(b.y - p.y) >= 0.5 + r) continue;

@@ -122,3 +122,27 @@ test('during the drop the survivor neither moves nor vaults; afterwards he can v
   step(g, SPACE, 0.05);
   assert.ok(g.survivor.vault, 'free again');
 });
+
+test('linger: hunter walking into the zone within 0.3 s after landing is stunned once', () => {
+  const g = mk(); g.hunter.x = 6.5;
+  step(g, SPACE, 0.05); run(g, idle, CONFIG.PALLET_DROP_TIME / 2);
+  assert.ok(!types(g).includes('palletStun'));
+  g.hunter.x = 5.3; run(g, idle, 0.1);
+  assert.equal(types(g).filter((t) => t === 'palletStun').length, 1);
+  assert.ok(Number.isFinite(g.hunter.stunUntil));
+  g.hunter.stunUntil = Infinity; g.hunter.x = 5.3; run(g, idle, 0.2);
+  assert.equal(types(g).filter((t) => t === 'palletStun').length, 1, 'once per drop');
+});
+test('linger: entering after 0.3 s does not stun', () => {
+  const g = mk(); g.hunter.x = 6.5;
+  step(g, SPACE, 0.05); run(g, idle, CONFIG.PALLET_DROP_TIME / 2 + CONFIG.PALLET_LINGER + 0.05);
+  g.hunter.x = 5.3; run(g, idle, 0.1);
+  assert.ok(!types(g).includes('palletStun'));
+  assert.equal(g.hunter.stunUntil, Infinity);
+});
+test('same side as the survivor: no stun at landing nor during the linger', () => {
+  const g = mk(); g.hunter.x = 3.7; // survivor 3.5, both west of the pallet, hunter inside the zone
+  step(g, SPACE, 0.05); run(g, idle, CONFIG.PALLET_DROP_TIME / 2 + 0.3);
+  assert.ok(!types(g).includes('palletStun'));
+  assert.equal(g.hunter.stunUntil, Infinity);
+});

@@ -29,6 +29,7 @@ export const CONFIG = {
   PALLET_STUN_RADIUS: 0.8, // hunter body overlap: tile half (0.5) + body radius (0.3), Chebyshev
   PALLET_DROP_TIME: 0.5, // the drop is an action; the tile falls and the stun lands at half of it
   PALLET_STUN_TIME: 2,
+  PALLET_LINGER: 0.3, // after landing the stun zone stays live this long (once per drop)
   PALLET_BREAK_TIME: 2.5,
   WINDOW_VAULT_LIMIT: 3,
   WINDOW_VAULT_WINDOW: 60,
