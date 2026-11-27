@@ -35,6 +35,7 @@ function advance(h, map, goal, now, dt) {
   if (!path) return 'nopath';
   h.path = path;
   if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W') {
+    if (path.length === 1 && dist(goal, path[0]) < 0.51) return 'arrived'; // goal is the window tile: stand beside it
     // land on the far side of the window, mirrored from our tile: path[1] may be missing or be the window itself
     const c = centre(h.x, h.y), w = path[0];
     h.vault = { to: { x: 2 * w.x - c.x, y: 2 * w.y - c.y }, until: now + CONFIG.VAULT_TIME_HUNTER };
@@ -51,10 +52,10 @@ function advance(h, map, goal, now, dt) {
   return 'moving';
 }
 
-function stepToward(h, map, t, speed, dt) {
+function stepToward(h, map, t, speed, dt, passWindows = false) {
   const d = dist(h, t), step = speed * dt, from = { x: h.x, y: h.y };
   if (d <= step) { h.x = t.x; h.y = t.y; }
-  else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS));
+  else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS, passWindows));
   const m = dist(from, h);
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
 }
@@ -122,7 +123,7 @@ export function updateHunter(h, world, now, dt, rng) {
     return events;
   }
   if (h.lunge) {
-    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
+    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, true); // the blow goes through windows
     const close = dist(h, s) <= CONFIG.ATTACK_HIT_RANGE && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss' });

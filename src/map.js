@@ -56,10 +56,11 @@ export function findPath(map, from, to, isBlocked = () => false) {
 
 const solidForMove = (map, tx, ty) => isSolid(map, tx, ty) || tileAt(map, tx, ty) === 'W';
 
-function hits(map, x, y, r) {
+function hits(map, x, y, r, passWindows) {
+  const solid = passWindows ? isSolid : solidForMove;
   for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++)
     for (let tx = Math.floor(x - r); tx <= Math.floor(x + r); tx++) {
-      if (!solidForMove(map, tx, ty)) continue;
+      if (!solid(map, tx, ty)) continue;
       const cx = Math.max(tx, Math.min(x, tx + 1)), cy = Math.max(ty, Math.min(y, ty + 1));
       if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) return true;
     }
@@ -67,10 +68,10 @@ function hits(map, x, y, r) {
 }
 
 // shortcut: a step blocked by a wall is dropped, not snapped to the wall; fine for small per-frame steps.
-export function moveWithCollision(map, pos, dx, dy, radius) {
+export function moveWithCollision(map, pos, dx, dy, radius, passWindows = false) {
   let { x, y } = pos;
-  if (!hits(map, x + dx, y, radius)) x += dx;
-  if (!hits(map, x, y + dy, radius)) y += dy;
+  if (!hits(map, x + dx, y, radius, passWindows)) x += dx;
+  if (!hits(map, x, y + dy, radius, passWindows)) y += dy;
   return { x, y };
 }
 

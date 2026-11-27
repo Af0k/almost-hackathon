@@ -2,7 +2,7 @@ import { parseMap } from './map.js';
 import { MAP_ROWS } from './map-data.js';
 import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
-import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult } from './game.js';
+import { step, createGame, canRun, runStillCurrent, applyRunResult, answerQuiz, visibleResult } from './game.js';
 import { createRunner } from './runner.js';
 import { showLoading, choosePerk, createEditor, showQuiz, showEnd } from './ui.js';
 import { CONFIG } from './config.js';
@@ -28,6 +28,7 @@ const editor = createEditor({
     try { r = await runner.run(code, task); }
     catch { r = { passed: 0, total: task.tests.length, firstFail: null, error: 'Python недоступний', timeout: false }; }
     if (r === null) return;
+    if (!runStillCurrent(state, gen, openGen)) return; // editor closed or match over meanwhile
     if (gen.task !== task || state.gens.indexOf(gen) < 0) return; // broken and reloaded, or new match
     const stage = gen.stage;
     applyRunResult(state, gen.id, r);
@@ -79,7 +80,7 @@ async function askQuiz(q) {
 
 // the overlay follows state.quiz: closes on match end / restart / timeout, timer from game time
 function syncQuiz() {
-  if (shownQuiz && (shownQuiz.q !== state.quiz || state.status !== 'playing')) { shownQuiz.h.cancel(); shownQuiz = null; }
+  if (shownQuiz && (shownQuiz.q !== state.quiz || state.status !== 'playing')) { shownQuiz.h.cancel(); shownQuiz = null; if (openGen && state.status === 'playing') editor.focus(); }
   if (shownQuiz) shownQuiz.h.setLeft(Math.ceil(state.quiz.until - state.now));
   else if (state.quiz && state.status === 'playing') askQuiz(state.quiz);
 }

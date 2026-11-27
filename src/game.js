@@ -119,3 +119,6 @@ export function step(s, input, dt) {
   const sv = s.survivor;
   if (s.status === 'playing' && s.exitOpen && Math.floor(sv.x) === Math.floor(s.map.exit.x) && Math.floor(sv.y) === Math.floor(s.map.exit.y)) s.status = 'won';
 }
+
+// A finished run only counts while its generator is still the open one in a running match.
+export const runStillCurrent = (state, gen, openGen) => openGen === gen && state.status === 'playing';

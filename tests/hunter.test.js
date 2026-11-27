@@ -213,3 +213,18 @@ test('a noise landing on a window tile does not trap the hunter inside the windo
   run(h, world, 0.02, 10);
   assert.notEqual(world.map.tiles[Math.floor(h.y)][Math.floor(h.x)], 'W', `hunter stuck in window at ${h.x},${h.y}`);
 });
+
+test('lunge hits a survivor standing behind a window within hit range of the window', () => {
+  const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 3.5);
+  w.world.map.tiles[1][1] = '#'; w.world.map.tiles[1][3] = '#'; w.world.map.tiles[3][1] = '#'; w.world.map.tiles[3][3] = '#';
+  w.h.dir = { x: 0, y: 1 };
+  w.h.lunge = { until: CONFIG.LUNGE_TIME };
+  assert.ok(run(w.h, w.world, 0, 2).ev.some((e) => e.type === 'hit'));
+});
+
+test('investigate with a target on a window tile finishes and leaves investigate', () => {
+  const { h, world } = mk(['#######', '#.....#', '###W###', '#.....#', '#######'], 3.5, 1.5);
+  world.noises.push({ x: 3.5, y: 2.5, t: 0.01, radius: Infinity });
+  run(h, world, 0.02, 30);
+  assert.notEqual(h.state, 'investigate');
+});
