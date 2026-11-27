@@ -260,3 +260,42 @@ test('a survivor behind a dropped pallet within lunge range: hunter breaks the p
   assert.ok(ev.filter((e) => e.type === 'miss').length <= 1, 'no endless lunges');
   assert.ok(ev.some((e) => e.type === 'palletBreak'), 'pallet broken');
 });
+
+test('inertia: chase from rest covers v*t - v*T/2 and reaches full speed', () => {
+  const long = ['#'.repeat(42), '#' + '.'.repeat(40) + '#', '#'.repeat(42)];
+  const { h, world } = mk(long, 1.5, 1.5, 38.5, 1.5);
+  run(h, world, 0, 1);
+  const v = CONFIG.HUNTER_SPEED, T = CONFIG.HUNTER_ACCEL_TIME;
+  assert.ok(Math.abs(h.x - 1.5 - (v - v * T / 2 + v * 0.05 / 2)) < 0.03, `moved ${h.x - 1.5}`);
+  assert.ok(Math.abs(h.vx - v) < 1e-6);
+});
+
+test('inertia: a 90 degree turn costs speed', () => {
+  const { h, world } = mk(['#########', '#.......#', '#.......#', '#.......#', '#########'], 1.5, 1.5, 99, 99);
+  h.state = 'investigate'; h.target = { x: 7.5, y: 1.5 };
+  run(h, world, 0, 1);
+  const before = Math.hypot(h.vx, h.vy);
+  h.target = { x: h.x, y: 3.5 }; // sudden 90 degree turn
+  run(h, world, 1, 0.05);
+  assert.ok(Math.hypot(h.vx, h.vy) < before - 0.3, `before ${before} after ${Math.hypot(h.vx, h.vy)}`);
+});
+
+test('inertia: lunge is instant, standing states keep zero velocity', () => {
+  const a = mk(hall, 1.5, 1.5, 3.5, 1.5);
+  a.h.state = 'chase'; a.h.lastSeen = { x: 3.5, y: 1.5 }; a.h.lastSeenAt = 0;
+  updateHunter(a.h, a.world, 0, 0.05, rng);
+  assert.ok(a.h.lunge && Math.abs(a.h.vx - CONFIG.LUNGE_SPEED) < 1e-6);
+  const b = mk(hall, 1.5, 1.5, 6.5, 1.5);
+  run(b.h, b.world, 0, 1);
+  b.h.blindUntil = 99; updateHunter(b.h, b.world, 1, 0.05, rng);
+  assert.equal(b.h.vx, 0); assert.equal(b.h.vy, 0);
+  b.h.blindUntil = -Infinity; b.h.stunUntil = 99; updateHunter(b.h, b.world, 1, 0.05, rng);
+  assert.equal(b.h.vx, 0);
+});
+
+test('inertia: hunter still reaches a goal around a thin wall corner', () => {
+  const { h, world } = mk(['#########', '#.......#', '#.#####.#', '#.......#', '#########'], 1.5, 1.5, 99, 99);
+  h.state = 'investigate'; h.target = { x: 7.5, y: 3.5 };
+  run(h, world, 0, 12);
+  assert.ok(h.stateUntil !== null && Math.hypot(h.x - 7.5, h.y - 3.5) < 0.6, `at ${h.x},${h.y}`);
+});

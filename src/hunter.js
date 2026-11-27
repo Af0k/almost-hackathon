@@ -8,7 +8,7 @@ const isFloor = (map, x, y) => !isSolid(map, x, y) && !'WD'.includes(map.tiles[y
 const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 
 export const createHunter = (spawn) => ({
-  x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
+  x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
   dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null,
 });
@@ -59,11 +59,15 @@ function advance(h, map, goal, now, dt) {
 // the body stops at a window, the blow reaches over its sill
 const over = (map, a, b, ch) => [0.25, 0.5, 0.75].some((t) => map.tiles[Math.floor(a.y + (b.y - a.y) * t)]?.[Math.floor(a.x + (b.x - a.x) * t)] === ch);
 
-function stepToward(h, map, t, speed, dt) {
-  const d = dist(h, t), step = speed * dt, from = { x: h.x, y: h.y };
-  if (d <= step) { h.x = t.x; h.y = t.y; }
-  else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS));
+function stepToward(h, map, t, speed, dt, accel = CONFIG.HUNTER_SPEED / CONFIG.HUNTER_ACCEL_TIME) {
+  const d = dist(h, t), from = { x: h.x, y: h.y };
+  const ex = (d ? ((t.x - h.x) / d) * speed : 0) - h.pvx, ey = (d ? ((t.y - h.y) / d) * speed : 0) - h.pvy, el = Math.hypot(ex, ey);
+  const k = el ? Math.min(1, accel * dt / el) : 0;
+  const vx = h.pvx + ex * k, vy = h.pvy + ey * k;
+  if (d <= Math.hypot(vx, vy) * dt) { h.x = t.x; h.y = t.y; }
+  else Object.assign(h, moveWithCollision(map, h, vx * dt, vy * dt, CONFIG.ENTITY_RADIUS));
   const m = dist(from, h); h.stride += m;
+  h.vx = (h.x - from.x) / dt; h.vy = (h.y - from.y) / dt;
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
 }
 
@@ -130,6 +134,7 @@ export function blindHunter(h, map, from, now, until) {
 export function updateHunter(h, world, now, dt, rng) {
   const { map, survivor: s } = world;
   const events = [];
+  h.pvx = h.vx; h.pvy = h.vy; h.vx = h.vy = 0; // standing ticks end at rest; stepToward sets the real velocity
 
   if (h.vault) {
     const v = h.vault, k = Math.min(1, (now - v.start) / (v.until - v.start)); // glide over the sill, no teleport
@@ -143,7 +148,7 @@ export function updateHunter(h, world, now, dt, rng) {
     return events;
   }
   if (h.lunge) {
-    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
+    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, Infinity);
     const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') ? CONFIG.WINDOW_REACH : 0);
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
