@@ -1,5 +1,8 @@
 import { isLockedForSurvivor } from './windows.js';
 import { CONFIG } from './config.js';
+import { visibilityPolygon } from './vision.js';
+
+const PALETTE = { shadow: 'rgba(0,0,0,0.72)', light: 'rgba(255,40,30,' };
 
 const PROX = 16;
 
@@ -37,6 +40,16 @@ export function render(ctx, s, view = {}) {
     for (let i = 0; i < CONFIG.GEN_STAGES; i++) dot(i < g.stage ? (g.regressing ? '#ff3030' : '#6bd68a') : (g.regressing ? '#661818' : '#555'), g.x - 0.3 + i * 0.3, g.y + 0.65, 0.1);
   }
 
+  const sv = s.survivor, h = s.hunter, V = CONFIG.VISION_RADIUS;
+  const poly = visibilityPolygon(m, sv, V, CONFIG.VISION_RAYS);
+  const trace = (pts) => { ctx.moveTo(pts[0].x * T, pts[0].y * T); for (const p of pts) ctx.lineTo(p.x * T, p.y * T); ctx.closePath(); };
+  ctx.fillStyle = PALETTE.shadow;
+  ctx.beginPath(); ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); trace(poly); ctx.fill('evenodd');
+  ctx.save();
+  ctx.beginPath(); trace(poly); ctx.clip();
+  const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vg; ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);
   for (const n of s.noises) {
     const age = s.now - n.t;
     if (n.radius === Infinity || age > 2) continue;
@@ -44,12 +57,17 @@ export function render(ctx, s, view = {}) {
     ctx.beginPath(); ctx.arc(n.x * T, n.y * T, Math.min(n.radius, 1 + age * 4) * T, 0, 7); ctx.stroke();
   }
 
-  const sv = s.survivor;
-  if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
-  dot(sv.hits ? '#ff9a5a' : '#6bd68a', sv.x, sv.y, CONFIG.ENTITY_RADIUS);
+  const sp = (CONFIG.HUNTER_LIGHT_SPREAD_DEG * Math.PI) / 180, L = CONFIG.LUNGE_RANGE;
+  const cone = [h, ...visibilityPolygon(m, h, L, 24, Math.atan2(h.dir.y, h.dir.x) - sp / 2, sp)];
+  const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
+  lg.addColorStop(0, PALETTE.light + '0.55)'); lg.addColorStop(1, PALETTE.light + '0)');
+  ctx.fillStyle = lg; ctx.beginPath(); trace(cone); ctx.fill();
   dot('#c0392b', s.hunter.x, s.hunter.y, CONFIG.ENTITY_RADIUS + 0.05);
   if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
 
+  ctx.restore();
+  if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
+  dot(sv.hits ? '#ff9a5a' : '#6bd68a', sv.x, sv.y, CONFIG.ENTITY_RADIUS);
   ctx.restore();
 
   const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
