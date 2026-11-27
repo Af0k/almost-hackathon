@@ -3,6 +3,7 @@ import { createSurvivor, updateSurvivor, updateAction, hitSurvivor } from './sur
 import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
+import { dropPallet } from './pallets.js';
 
 const NOISE_KEEP = 10;
 
@@ -163,6 +164,7 @@ export function step(s, input, dt) {
   const done = updateAction(s.survivor, input, s, s.now);
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running;
   if (done) s.events.push({ type: done });
+  if (input.vault && !s.survivor.vault && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
   if (s.survivor.running && !wasRunning && s.perks.has('sprint')) haste(s, true);
@@ -188,6 +190,7 @@ export function step(s, input, dt) {
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
     if (e.type === 'hit') { s.events.push({ type: 'hit' }); if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
     else if (e.type === 'break') breakGenerator(s, e.genId);
+    else if (e.type === 'palletBreak') { s.map.tiles[Math.floor(e.y)][Math.floor(e.x)] = '.'; s.events.push({ type: 'palletBreak' }); }
   }
   s.noises = s.noises.filter((n) => n.t > s.now - NOISE_KEEP);
 

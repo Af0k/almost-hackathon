@@ -4,13 +4,13 @@ import { canWalk, findPath, hasLineOfSight, isSolid, moveWithCollision } from '.
 const BREAK_TIME = 1.8, LOOK_INVESTIGATE = 4;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-const isFloor = (map, x, y) => !isSolid(map, x, y) && map.tiles[y][x] !== 'W';
+const isFloor = (map, x, y) => !isSolid(map, x, y) && !'WD'.includes(map.tiles[y][x]);
 const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity,
+  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null,
 });
 
 export function canSee(h, s, map) {
@@ -41,9 +41,13 @@ function advance(h, map, goal, now, dt) {
     h.vault = { from: { x: h.x, y: h.y }, to: { x: 2 * w.x - c.x, y: 2 * w.y - c.y }, start: now, until: now + CONFIG.VAULT_TIME_HUNTER };
     return 'moving';
   }
+  if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'D') { // dropped pallet in the way: stand and break it
+    h.breaking = { x: path[0].x, y: path[0].y, until: now + CONFIG.PALLET_BREAK_TIME };
+    return 'moving';
+  }
   let t = path.length ? path[0] : goal;
   for (let i = 0; i < Math.min(CONFIG.PATH_LOOKAHEAD, path.length); i++) { // cut corners only where a body fits
-    if (map.tiles[Math.floor(path[i].y)][Math.floor(path[i].x)] === 'W') break;
+    if ('WD'.includes(map.tiles[Math.floor(path[i].y)][Math.floor(path[i].x)])) break;
     if (canWalk(map, h, path[i], CONFIG.ENTITY_RADIUS)) t = path[i];
   }
   const d = dist(h, t);
@@ -133,7 +137,11 @@ export function updateHunter(h, world, now, dt, rng) {
     if (now >= v.until) h.vault = null;
     return events;
   }
-  if (now < h.blindUntil) return events; // blinded: stands still
+  if (now < h.blindUntil || now < h.stunUntil) return events; // blinded or stunned: stands still
+  if (h.breaking) {
+    if (now >= h.breaking.until) { events.push({ type: 'palletBreak', x: h.breaking.x, y: h.breaking.y }); h.breaking = null; }
+    return events;
+  }
   if (h.lunge) {
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
     const reach = CONFIG.ATTACK_HIT_RANGE + (overWindow(map, h, s) ? CONFIG.WINDOW_REACH : 0);

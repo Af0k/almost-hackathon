@@ -2,12 +2,13 @@ const solidCh = (c) => c === '#' || c === 'G';
 
 export function parseMap(rows) {
   const map = { w: rows[0].length, h: rows.length, tiles: rows.map((r) => [...r]),
-    gens: [], windows: [], chests: [], exit: null, survivorSpawn: null, hunterSpawn: null };
+    gens: [], windows: [], pallets: [], chests: [], exit: null, survivorSpawn: null, hunterSpawn: null };
   map.tiles.forEach((row, y) => row.forEach((c, x) => {
     const p = { x: x + 0.5, y: y + 0.5 };
     if (c === 'G') map.gens.push({ id: `g${map.gens.length}`, ...p });
     else if (c === 'C') map.chests.push({ id: `c${map.chests.length}`, ...p });
     else if (c === 'W') map.windows.push({ key: `${x},${y}`, ...p });
+    else if (c === 'P') map.pallets.push({ key: `${x},${y}`, ...p });
     else if (c === 'E') map.exit = p;
     else if (c === 'S') map.survivorSpawn = p;
     else if (c === 'H') map.hunterSpawn = p;
@@ -55,7 +56,22 @@ export function findPath(map, from, to, isBlocked = () => false) {
   return null;
 }
 
-const solidForMove = (map, tx, ty) => isSolid(map, tx, ty) || tileAt(map, tx, ty) === 'W';
+// 'P' = standing pallet (floor), 'D' = dropped pallet (blocks bodies, not sight; BFS still passes so the hunter plans to break it)
+const solidForMove = (map, tx, ty) => isSolid(map, tx, ty) || 'WD'.includes(tileAt(map, tx, ty));
+
+// nearest tile of kind `ch` whose centre is within `reach` of p (3x3 scan), or null
+export function tileNear(map, p, ch, reach) {
+  let best = null;
+  for (let ty = Math.floor(p.y) - 1; ty <= Math.floor(p.y) + 1; ty++)
+    for (let tx = Math.floor(p.x) - 1; tx <= Math.floor(p.x) + 1; tx++) {
+      const d = Math.hypot(tx + 0.5 - p.x, ty + 0.5 - p.y);
+      if (tileAt(map, tx, ty) === ch && d <= reach && (!best || d < best.d)) best = { x: tx + 0.5, y: ty + 0.5, d };
+    }
+  return best;
+}
+
+// true when a window/pallet tile is crossed along x (floor left and right)
+export const isHoriz = (map, tx, ty) => [-1, 1].every((d) => !isSolid(map, tx + d, ty) && !'WD'.includes(tileAt(map, tx + d, ty)));
 
 function hits(map, x, y, r) {
   for (let ty = Math.floor(y - r); ty <= Math.floor(y + r); ty++)

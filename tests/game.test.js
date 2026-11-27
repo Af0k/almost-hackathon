@@ -265,7 +265,7 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
 // ---- round 3, task 3: items in the game loop ----
 import { useToolbox, buggyLine } from '../src/game.js';
 const F = { ...idle, flash: true };
-const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 10.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.recoverUntil = Infinity; };
+const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 20.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.recoverUntil = Infinity; };
 const lamp = (g) => { g.survivor.item = { kind: 'flashlight', charges: CONFIG.ITEM_CHARGES.flashlight }; return g; };
 const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
 
@@ -291,8 +291,8 @@ test('chest hold in the game loop gives an item and emits chest', () => {
 });
 
 test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter for 2.5 s and ends chase', () => {
-  const g = lamp(mk()); place(g, 13.5, 10.5);
-  g.hunter.state = 'chase'; g.hunter.lastSeen = { x: 10.5, y: 10.5 };
+  const g = lamp(mk()); place(g, 13.5, 20.5);
+  g.hunter.state = 'chase'; g.hunter.lastSeen = { x: 20.5, y: 20.5 };
   run2(g, F, 0.9); assert.equal(events(g, 'blind').length, 0);
   run2(g, F, 0.2); assert.equal(events(g, 'blind').length, 1);
   assert.ok(Math.abs(g.hunter.blindUntil - 3.5) < 0.1);
@@ -302,15 +302,15 @@ test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter f
 });
 
 test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {
-  for (const [x, y] of [[15.5, 10.5], [7.5, 10.5], [13.5, 13.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
-  const w = lamp(mk()); w.survivor.x = 21.5; w.survivor.y = 3.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 24.5; w.hunter.y = 3.5; w.hunter.recoverUntil = Infinity;
+  for (const [x, y] of [[15.5, 20.5], [7.5, 20.5], [13.5, 23.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
+  const w = lamp(mk()); w.survivor.x = 19.5; w.survivor.y = 17.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 22.5; w.hunter.y = 17.5; w.hunter.recoverUntil = Infinity;
   run2(w, F, 2); assert.equal(events(w, 'blind').length, 0, 'wall between');
-  const n = mk(); place(n, 13.5, 10.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
-  const r = lamp(mk()); place(r, 13.5, 10.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
+  const n = mk(); place(n, 13.5, 20.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
+  const r = lamp(mk()); place(r, 13.5, 20.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
 });
 
 test('flashlight battery gives two blinds and is then gone', () => {
-  const g = lamp(mk()); place(g, 13.5, 10.5);
+  const g = lamp(mk()); place(g, 13.5, 20.5);
   run2(g, F, 1.1); assert.equal(g.survivor.item.charges > 0, true);
   g.hunter.blindUntil = 0; // blind over
   run2(g, F, 1.2); assert.equal(events(g, 'blind').length, 2); assert.equal(g.survivor.item, null);

@@ -1,4 +1,5 @@
 import { isLockedForSurvivor } from './windows.js';
+import { isHoriz } from './map.js';
 import { CONFIG } from './config.js';
 import { visibilityPolygon } from './vision.js';
 
@@ -94,6 +95,19 @@ export function render(ctx, s, view = {}) {
       const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
       else { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); }
+    }
+    if (c === 'P' || c === 'D') { // pallet: standing = two slanted boards on a post (passable); dropped = flat planks across the gap, cracked
+      const hz = isHoriz(m, x, y);
+      ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
+      ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
+      if (c === 'P') {
+        ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.42 * T, 0.12 * T, 0.84 * T); // post
+        for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.5); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.05 * T, -0.4 * T, 0.1 * T, 0.8 * T); ctx.restore(); }
+      } else {
+        ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 4; i++) { ctx.fillRect((-0.34 + i * 0.18) * T, -0.44 * T, 0.14 * T, 0.88 * T); ctx.strokeRect((-0.34 + i * 0.18) * T, -0.44 * T, 0.14 * T, 0.88 * T); }
+        ctx.fillStyle = '#d03030'; ctx.fillRect(-0.4 * T, -0.04 * T, 0.8 * T, 0.08 * T); // dropped marker: hunter must break it
+      }
+      ctx.restore(); ctx.lineWidth = 1;
     }
     if (c === 'W') {
       const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now);
