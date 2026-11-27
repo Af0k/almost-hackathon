@@ -51,7 +51,7 @@ test('hits: injured then down', () => {
 test('vault takes 0.5s and moves to other side', () => {
   const ws = createWindowState();
   const s = createSurvivor({ x: 2.5, y: 1.7 });
-  updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, ws, 0, 0.05);
+  updateSurvivor(s, { dx: 0, dy: 1, vault: true }, vmap, ws, 0, 0.05);
   assert.ok(s.vault);
   updateSurvivor(s, { dx: 1, dy: 0 }, vmap, ws, 0.25, 0.05);
   assert.ok(s.vault);
@@ -106,4 +106,28 @@ test('lock resets the count', () => {
   recordSurvivorVault(ws, 'k', 33);
   recordSurvivorVault(ws, 'k', 34);
   assert.equal(isLockedForSurvivor(ws, 'k', 35), true);
+});
+
+test('vault kinds: fast / medium / slow durations', () => {
+  const cases = [
+    [{ dx: 0, dy: 1 }, 'fast', 0.5],
+    [{ dx: 1, dy: 1 }, 'medium', 0.9],
+    [{ dx: 0, dy: 1, walk: true }, 'slow', 1.5],
+    [{ dx: 0, dy: 0 }, 'slow', 1.5],
+  ];
+  for (const [inp, kind, secs] of cases) {
+    const s = createSurvivor({ x: 2.5, y: 1.7 });
+    updateSurvivor(s, { ...inp, vault: true }, vmap, createWindowState(), 0, 0.05);
+    assert.equal(s.vault.kind, kind);
+    near(s.vault.until - s.vault.start, secs, 1e-9);
+  }
+});
+
+test('mid-vault the survivor is on the window tile', () => {
+  const s = createSurvivor({ x: 2.5, y: 1.7 });
+  const now = run(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.75);
+  assert.ok(s.vault);
+  assert.equal(Math.floor(s.y), 2);
+  assert.equal(Math.floor(s.x), 2);
+  assert.ok(now < s.vault.until);
 });

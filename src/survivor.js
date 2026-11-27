@@ -12,14 +12,21 @@ export function hitSurvivor(s, now) {
 
 const floor = (map, x, y) => !isSolid(map, x, y) && map.tiles[y][x] !== 'W';
 
-function startVault(s, map, ws, now) {
+function startVault(s, map, ws, now, input) {
   const w = map.windows.find((w) => Math.hypot(w.x - s.x, w.y - s.y) <= 1.0);
   if (!w || isLockedForSurvivor(ws, w.key, now)) return;
   const tx = Math.floor(w.x), ty = Math.floor(w.y);
   const horiz = floor(map, tx - 1, ty) && floor(map, tx + 1, ty);
   const sign = (horiz ? s.x < w.x : s.y < w.y) ? 1 : -1;
   const to = horiz ? { x: w.x + sign, y: w.y } : { x: w.x, y: w.y + sign };
-  s.vault = { to, until: now + CONFIG.VAULT_TIME_SURVIVOR, key: w.key };
+  const from = { x: s.x, y: s.y };
+  const nl = Math.hypot(to.x - from.x, to.y - from.y);
+  const len = Math.hypot(input.dx, input.dy);
+  const aligned = len > 0 && nl > 0 &&
+    (input.dx * (to.x - from.x) + input.dy * (to.y - from.y)) / (len * nl) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
+  const kind = !len || input.walk ? 'slow' : aligned ? 'fast' : 'medium';
+  const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
+  s.vault = { from, to, start: now, until: now + time, key: w.key, kind };
 }
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
@@ -29,10 +36,14 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
       s.x = s.vault.to.x; s.y = s.vault.to.y;
       recordSurvivorVault(ws, s.vault.key, now);
       s.vault = null;
+    } else {
+      const k = (now - s.vault.start) / (s.vault.until - s.vault.start);
+      s.x = s.vault.from.x + (s.vault.to.x - s.vault.from.x) * k;
+      s.y = s.vault.from.y + (s.vault.to.y - s.vault.from.y) * k;
     }
     return;
   }
-  if (input.vault) { startVault(s, map, ws, now); if (s.vault) return; }
+  if (input.vault) { startVault(s, map, ws, now, input); if (s.vault) return; }
   const len = Math.hypot(input.dx, input.dy);
   if (!len) return;
   const speed = input.walk ? CONFIG.SURVIVOR_WALK_SPEED

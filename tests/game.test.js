@@ -150,3 +150,49 @@ test('breakGenerator gives a different task', () => {
     assert.notEqual(g.gens[0].task.id, old);
   }
 });
+
+const vaultMap = parseMap(['#######', '#S...G#', '###W###', '#H...E#', '#######']);
+const vaultGame = () => {
+  const g = mk({ map: vaultMap, rng: () => 0.5 });
+  g.survivor.x = 3.5; g.survivor.y = 1.7;
+  g.hunter.x = 5.5; g.hunter.y = 3.5; // far enough and out of sight of the window row
+  return g;
+};
+const vaultNoises = (g) => g.noises.filter((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS);
+
+test('fast and medium vaults make a radius-12 noise, slow is silent, running noise does not mute it', () => {
+  const fast = vaultGame();
+  step(fast, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
+  assert.equal(fast.survivor.vault.kind, 'fast');
+  assert.equal(vaultNoises(fast).length, 1);
+  step(fast, idle, 0.05);
+  assert.equal(vaultNoises(fast).length, 1);
+  const med = vaultGame();
+  step(med, { ...idle, dx: 1, dy: 1, vault: true }, 0.05);
+  assert.equal(med.survivor.vault.kind, 'medium');
+  assert.equal(vaultNoises(med).length, 1);
+  const slow = vaultGame();
+  step(slow, { ...idle, dx: 0, dy: 1, walk: true, vault: true }, 0.05);
+  assert.equal(slow.survivor.vault.kind, 'slow');
+  assert.equal(vaultNoises(slow).length, 0);
+  const run = vaultGame();
+  run.survivor.x = 1.5; run.survivor.y = 1.5;
+  for (let i = 0; i < 6; i++) step(run, { ...idle, dx: 1, dy: 0 }, 0.05);
+  assert.ok(run.noises.some((n) => n.radius === CONFIG.RUN_NOISE_RADIUS));
+  run.survivor.x = 3.5; run.survivor.y = 1.7;
+  step(run, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
+  assert.equal(vaultNoises(run).length, 1);
+});
+
+test('hunter lunging at a mid-vault survivor hits', () => {
+  const g = mk({ map: vaultMap, rng: () => 0.5 });
+  g.survivor.x = 3.5; g.survivor.y = 1.7;
+  g.hunter.x = 3.5; g.hunter.y = 3.5; g.hunter.dir = { x: 0, y: -1 }; g.hunter.recoverUntil = 0.8; // idle (recovering) until the survivor is mid-window
+  step(g, { ...idle, vault: true }, 0.05); // slow vault, 1.5 s
+  while (g.now < 0.75) step(g, idle, 0.05);
+  assert.equal(g.survivor.hits, 0);
+  assert.equal(Math.floor(g.survivor.y), 2); // on the window tile
+  for (let i = 0; i < 10 && !g.survivor.hits; i++) step(g, idle, 0.05);
+  assert.equal(g.survivor.hits, 1);
+  assert.ok(g.survivor.vault, 'hit landed while still vaulting');
+});

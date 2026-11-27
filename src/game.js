@@ -9,7 +9,7 @@ const NOISE_KEEP = 10;
 export function createGame({ map, tasks, questions = [], perk, rng = Math.random }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], exitOpen: false,
-    quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity };
+    quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
   map.gens.slice(0, 4).forEach((g, i) => {
     const task = pickTask(s, i === 0 ? 1 : 2);
     s.gens.push({ id: g.id, x: g.x, y: g.y, task, code: task.buggy, fixed: false, breaks: 0, failedOnce: false, runLockedUntil: 0 });
@@ -30,9 +30,8 @@ export function pickTask(s, maxLevel, excludeId) {
 
 export const canRun = (s, genId) => s.now >= s.gens.find((g) => g.id === genId).runLockedUntil;
 
-export function emitNoise(s, pos, errorRadius, hearRadius = Infinity) {
-  // separate dedup clocks: a running noise must never suppress a failed-run/quiz noise
-  const k = hearRadius === Infinity ? 'lastNoiseAt' : 'lastRunNoiseAt';
+export function emitNoise(s, pos, errorRadius, hearRadius = Infinity, k = hearRadius === Infinity ? 'lastNoiseAt' : 'lastRunNoiseAt') {
+  // separate dedup clocks (k): running, vault and failed-run/quiz noises never suppress each other
   if (s.now - s[k] < CONFIG.NOISE_DEDUP - 1e-9) return false;
   let p = { x: pos.x, y: pos.y }; // fallback: exact position (never in a wall)
   for (let i = 0; i < CONFIG.NOISE_TRIES; i++) {
@@ -82,6 +81,8 @@ export function step(s, input, dt) {
   s.now += dt;
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
+  const v = s.survivor.vault;
+  if (v && v.start === s.now && v.kind !== 'slow') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
 
   if (input.editorGenId != null && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {
     s.quiz = { question: s.questions[Math.floor(s.rng() * s.questions.length)], until: s.now + CONFIG.QUIZ_TIME };
