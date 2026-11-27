@@ -1,0 +1,1 @@
+{"name": "code-horror", "private": true, "type": "module", "scripts": {"test": "node --test"}}
