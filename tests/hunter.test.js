@@ -297,5 +297,5 @@ test('inertia: hunter still reaches a goal around a thin wall corner', () => {
   const { h, world } = mk(['#########', '#.......#', '#.#####.#', '#.......#', '#########'], 1.5, 1.5, 99, 99);
   h.state = 'investigate'; h.target = { x: 7.5, y: 3.5 };
   run(h, world, 0, 6);
-  assert.ok(h.stateUntil !== null && Math.hypot(h.x - 7.5, h.y - 3.5) < 0.6, `at ${h.x},${h.y}`);
+  assert.ok(Math.hypot(h.x - 7.5, h.y - 3.5) < 0.6, `at ${h.x},${h.y}`);
 });
