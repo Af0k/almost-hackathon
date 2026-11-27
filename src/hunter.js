@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
-import { findPath, hasLineOfSight, isSolid, moveWithCollision } from './map.js';
+import { canWalk, findPath, hasLineOfSight, isSolid, moveWithCollision } from './map.js';
 
-const BREAK_TIME = 1.8, LOOK_INVESTIGATE = 4, LOOK_SEARCH = 6, SEARCH_RADIUS = 3;
+const BREAK_TIME = 1.8, LOOK_INVESTIGATE = 4;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const isFloor = (map, x, y) => !isSolid(map, x, y) && map.tiles[y][x] !== 'W';
@@ -9,7 +9,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
-  stateUntil: null, recoverUntil: 0, windup: null, vault: null, knownFixed: new Set(),
+  stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownFixed: new Set(),
   dir: { x: 1, y: 0 }, noiseT: -Infinity, lastGen: null, breakUntil: null,
 });
 
@@ -41,20 +41,22 @@ function advance(h, map, goal, now, dt) {
     return 'moving';
   }
   let t = path.length ? path[0] : goal;
-  if (path.length) { // line up with the lane first so corners are not clipped
-    const c = centre(h.x, h.y);
-    if (path[0].y === c.y && Math.abs(h.y - c.y) > 0.05) t = { x: h.x, y: c.y };
-    else if (path[0].x === c.x && Math.abs(h.x - c.x) > 0.05) t = { x: c.x, y: h.y };
+  for (let i = 0; i < Math.min(CONFIG.PATH_LOOKAHEAD, path.length); i++) { // cut corners only where a body fits
+    if (map.tiles[Math.floor(path[i].y)][Math.floor(path[i].x)] === 'W') break;
+    if (canWalk(map, h, path[i], CONFIG.ENTITY_RADIUS)) t = path[i];
   }
   const d = dist(h, t);
   if (!path.length && d < 0.1) return 'arrived';
-  const step = CONFIG.HUNTER_SPEED * dt;
-  const from = { x: h.x, y: h.y };
+  stepToward(h, map, t, CONFIG.HUNTER_SPEED, dt);
+  return 'moving';
+}
+
+function stepToward(h, map, t, speed, dt) {
+  const d = dist(h, t), step = speed * dt, from = { x: h.x, y: h.y };
   if (d <= step) { h.x = t.x; h.y = t.y; }
   else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS));
   const m = dist(from, h);
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
-  return 'moving';
 }
 
 const reachable = (map, h, p) => findPath(map, h, p) !== null;
@@ -80,8 +82,33 @@ function pickPatrol(h, world, rng) {
 }
 
 function toPatrol(h, world, rng) {
-  h.state = 'patrol'; h.stateUntil = null; h.vault = null;
+  h.state = 'patrol'; h.stateUntil = null; h.vault = null; h.search = null;
   pickPatrol(h, world, rng);
+}
+
+function startSearch(h, map, now) {
+  const L = h.lastSeen, D = h.lastSeenDir, R = CONFIG.ENTITY_RADIUS;
+  const points = [{ ...L }];
+  let ahead = null;
+  if (D) {
+    let p = L;
+    for (let t = 0.5; t <= CONFIG.SEARCH_AHEAD; t += 0.5) {
+      const q = { x: L.x + D.x * t, y: L.y + D.y * t };
+      if (!canWalk(map, L, q, R)) break;
+      p = q;
+    }
+    if (p !== L) { ahead = p; points.push(p); }
+  }
+  const from = ahead || L, cand = [];
+  for (let y = Math.floor(L.y - CONFIG.SEARCH_COVER_RADIUS); y <= L.y + CONFIG.SEARCH_COVER_RADIUS; y++)
+    for (let x = Math.floor(L.x - CONFIG.SEARCH_COVER_RADIUS); x <= L.x + CONFIG.SEARCH_COVER_RADIUS; x++) {
+      const c = centre(x, y);
+      if (isFloor(map, x, y) && dist(L, c) <= CONFIG.SEARCH_COVER_RADIUS && !hasLineOfSight(map, L, c)) cand.push(c);
+    }
+  cand.sort((a, b) => dist(a, from) - dist(b, from));
+  points.push(...cand.filter((c) => reachable(map, h, c)).slice(0, CONFIG.SEARCH_COVERS));
+  h.state = 'search'; h.stateUntil = null;
+  h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null };
 }
 
 const canBreak = (h, g, world) => g && g.fixed && g.breaks < CONFIG.MAX_BREAKS && !world.exitOpen && h.knownFixed.has(g.id);
@@ -94,13 +121,13 @@ export function updateHunter(h, world, now, dt, rng) {
     if (now >= h.vault.until) { h.x = h.vault.to.x; h.y = h.vault.to.y; h.vault = null; }
     return events;
   }
-  if (h.windup !== null) {
-    h.windup -= dt;
-    if (h.windup <= 1e-9) {
-      const hit = dist(h, s) <= CONFIG.ATTACK_HIT_RANGE;
-      events.push({ type: hit ? 'hit' : 'miss' });
-      h.recoverUntil = now + (hit ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
-      h.windup = null;
+  if (h.lunge) {
+    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
+    const close = dist(h, s) <= CONFIG.ATTACK_HIT_RANGE && hasLineOfSight(map, h, s);
+    if (close || now >= h.lunge.until) {
+      events.push({ type: close ? 'hit' : 'miss' });
+      h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
+      h.lunge = null;
     }
     return events;
   }
@@ -110,7 +137,11 @@ export function updateHunter(h, world, now, dt, rng) {
 
   const sees = canSee(h, s, map);
   if (sees) {
-    if (h.state !== 'chase') { h.state = 'chase'; h.breakUntil = null; h.stateUntil = null; }
+    if (h.state === 'chase' && h.lastSeen && dist(h.lastSeen, s) > 0.01) {
+      const m = dist(h.lastSeen, s);
+      h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m };
+    }
+    if (h.state !== 'chase') { h.state = 'chase'; h.breakUntil = null; h.stateUntil = null; h.lastSeenDir = null; }
     h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now;
   }
 
@@ -124,31 +155,36 @@ export function updateHunter(h, world, now, dt, rng) {
   }
 
   if (h.state === 'chase') {
-    if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) {
-      h.state = 'search'; h.target = { ...h.lastSeen }; h.stateUntil = null;
-    } else if (sees && dist(h, s) <= CONFIG.ATTACK_RANGE) {
-      h.windup = CONFIG.ATTACK_WINDUP;
+    if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
+    else if (sees && dist(h, s) <= CONFIG.LUNGE_RANGE) {
+      h.lunge = { until: now + CONFIG.LUNGE_TIME };
       return updateHunter(h, world, now, dt, rng);
-    } else if (advance(h, map, sees ? s : h.lastSeen, now, dt) === 'nopath') toPatrol(h, world, rng);
+    } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, CONFIG.HUNTER_SPEED, dt);
+    else if (advance(h, map, sees ? s : h.lastSeen, now, dt) === 'nopath') toPatrol(h, world, rng);
     return events;
   }
 
-  if (h.state === 'investigate' || h.state === 'search') {
+  if (h.state === 'search') {
+    const q = h.search;
+    if (now >= q.until || !q.points.length) { toPatrol(h, world, rng); return events; }
+    if (q.lookUntil !== null) {
+      if (now >= q.lookUntil) { q.points.shift(); q.lookUntil = null; }
+      return events;
+    }
+    const r = advance(h, map, q.points[0], now, dt);
+    if (r === 'nopath') q.points.shift();
+    else if (r === 'arrived') q.lookUntil = now + CONFIG.SEARCH_LOOK;
+    return events;
+  }
+
+  if (h.state === 'investigate') {
     if (h.stateUntil === null) {
       const r = advance(h, map, h.target, now, dt);
       if (r === 'nopath') toPatrol(h, world, rng);
-      else if (r === 'arrived') h.stateUntil = now + (h.state === 'search' ? LOOK_SEARCH : LOOK_INVESTIGATE);
+      else if (r === 'arrived') h.stateUntil = now + LOOK_INVESTIGATE;
       return events;
     }
-    if (now >= h.stateUntil) { toPatrol(h, world, rng); return events; }
-    if (h.state === 'search') {
-      if (h.wander && advance(h, map, h.wander, now, dt) === 'moving') return events;
-      h.wander = null;
-      for (let i = 0; i < 5 && !h.wander; i++) {
-        const x = Math.floor(h.lastSeen.x + (rng() * 2 - 1) * SEARCH_RADIUS), y = Math.floor(h.lastSeen.y + (rng() * 2 - 1) * SEARCH_RADIUS);
-        if (isFloor(map, x, y) && reachable(map, h, centre(x, y))) h.wander = centre(x, y);
-      }
-    }
+    if (now >= h.stateUntil) toPatrol(h, world, rng);
     return events;
   }
 

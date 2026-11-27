@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMap, isSolid, hasLineOfSight, findPath, moveWithCollision } from '../src/map.js';
+import { parseMap, isSolid, hasLineOfSight, findPath, moveWithCollision, canWalk } from '../src/map.js';
 import { MAP_ROWS } from '../src/map-data.js';
 import { CONFIG } from '../src/config.js';
 
@@ -75,4 +75,12 @@ test('real map is valid and fully reachable', () => {
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++)
     if (!isSolid(m, x, y)) assert.ok(x === 1 && y === 1 || findPath(m, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
   assert.equal(CONFIG.ENTITY_RADIUS, 0.3);
+});
+
+test('canWalk: open, wall, window, corner', () => {
+  const m = parseMap(['#######', '#.....#', '#..#..#', '#..W..#', '#######']);
+  assert.equal(canWalk(m, { x: 1.5, y: 1.5 }, { x: 5.5, y: 1.5 }, 0.3), true);
+  assert.equal(canWalk(m, { x: 2.5, y: 2.5 }, { x: 4.5, y: 2.5 }, 0.3), false); // wall
+  assert.equal(canWalk(m, { x: 2.5, y: 3.5 }, { x: 4.5, y: 3.5 }, 0.3), false); // window
+  assert.equal(canWalk(m, { x: 2.5, y: 1.5 }, { x: 4.5, y: 2.7 }, 0.3), false); // clips a wall corner
 });

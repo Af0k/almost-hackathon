@@ -73,3 +73,13 @@ export function moveWithCollision(map, pos, dx, dy, radius) {
   if (!hits(map, x, y + dy, radius)) y += dy;
   return { x, y };
 }
+
+// True if a circle of `radius` can slide a->b without touching a wall or window (sampled every 0.1 tile).
+export function canWalk(map, a, b, radius) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 0.1);
+  for (let i = 0; i <= n; i++) {
+    const t = n ? i / n : 0;
+    if (hits(map, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, radius)) return false;
+  }
+  return true;
+}

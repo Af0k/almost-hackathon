@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMap } from '../src/map.js';
+import { parseMap, findPath, hasLineOfSight } from '../src/map.js';
 import { CONFIG } from '../src/config.js';
 import { createHunter, canSee, updateHunter } from '../src/hunter.js';
 
@@ -36,7 +36,7 @@ test('canSee: in view, behind wall, behind back', () => {
   assert.equal(canSee(far.h, surv(15.5, 1.5), far.map), false);
 });
 
-test('sees player -> chase; loses 8 s -> search; 6 s more -> patrol', () => {
+test('sees player -> chase; loses 8 s -> search; then patrol within SEARCH_TIME', () => {
   const { h, world } = mk(hall, 1.5, 1.5, 6.5, 1.5);
   updateHunter(h, world, 0, 0.05, rng);
   assert.equal(h.state, 'chase');
@@ -45,9 +45,8 @@ test('sees player -> chase; loses 8 s -> search; 6 s more -> patrol', () => {
   assert.equal(h.state, 'chase');
   ({ now } = run(h, world, now, 1));
   assert.equal(h.state, 'search');
-  ({ now } = run(h, world, now, 5));
   assert.equal(h.state, 'search');
-  run(h, world, now, 2.5);
+  run(h, world, now, CONFIG.SEARCH_TIME);
   assert.equal(h.state, 'patrol');
 });
 
@@ -65,24 +64,89 @@ test('noise -> investigate to the noise point, then patrol after 4 s; radius res
   assert.equal(h.state, 'patrol');
 });
 
-test('attack: hit after windup then 2.7 s recovery; miss when player steps away', () => {
-  let { h, world } = mk(hall, 1.5, 1.5, 2.2, 1.5);
-  let r = run(h, world, 0, 0.4);
-  const hit = r.ev.find((e) => e.type === 'hit');
-  assert.ok(hit && hit.at >= 0.2 && hit.at <= 0.3, JSON.stringify(r.ev));
-  const hx = h.x; const t = hit.at;
-  r = run(h, world, 0.4, 2.2);
-  assert.equal(h.x, hx);
-  assert.equal(r.ev.length, 0);
-  assert.ok(h.recoverUntil > t + 2.6 && h.recoverUntil < t + 2.8);
-  ({ h, world } = mk(hall, 1.5, 1.5, 2.2, 1.5));
-  updateHunter(h, world, 0, 0.05, rng);
-  assert.notEqual(h.windup, null);
-  world.survivor.x = 4.5; // ran away during windup
-  r = run(h, world, 0.05, 0.4);
-  const miss = r.ev.find((e) => e.type === 'miss');
-  assert.ok(miss);
+test('lunge: moves during the attack and hits a standing survivor', () => {
+  const { h, world } = mk(hall, 1.5, 1.5, 3.7, 1.5); // 2.2 < 2.5
+  const { ev } = run(h, world, 0, 0.6);
+  const hit = ev.find((e) => e.type === 'hit');
+  assert.ok(hit && hit.at <= CONFIG.LUNGE_TIME + 0.05, JSON.stringify(ev));
+  assert.ok(h.x > 2.5); // did not stand still
+  assert.ok(h.recoverUntil - hit.at > 2.6 && h.recoverUntil - hit.at < 2.8);
+  const hx = h.x;
+  const r = run(h, world, 0.6, 2, 0.05);
+  assert.equal(h.x, hx); assert.equal(r.ev.length, 0);
+});
+
+test('lunge: hasted survivor fleeing from 2.4 is missed', () => {
+  const { h, world } = mk(hall, 1.5, 1.5, 3.9, 1.5);
+  const v = CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT;
+  const { ev } = run(h, world, 0, 0.6, 0.05, () => { world.survivor.x += v * 0.05; });
+  const miss = ev.find((e) => e.type === 'miss');
+  assert.ok(miss && !ev.some((e) => e.type === 'hit'));
   assert.ok(Math.abs(h.recoverUntil - miss.at - CONFIG.MISS_RECOVERY) < 0.06);
+});
+
+test('lunge: hits through a window, not past a wall corner', () => {
+  // survivor on the far side of a window tile, 1.0 away through it: sight ignores W, so hit
+  const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 2.5);
+  w.world.map.tiles[1][1] = '#'; w.world.map.tiles[1][3] = '#'; w.world.map.tiles[3][1] = '#'; w.world.map.tiles[3][3] = '#';
+  w.h.dir = { x: 0, y: 1 };
+  assert.ok(run(w.h, w.world, 0, 0.6).ev.some((e) => e.type === 'hit'));
+  // survivor round a wall corner at distance <= 1.0: the wall blocks the blow
+  const c = mk(['#####', '##..#', '#.#.#', '#...#', '#####'], 1.9, 2.3, 2.3, 1.9);
+  c.h.dir = { x: 1, y: -1 };
+  c.h.lunge = { until: 0.5 };
+  const { ev } = run(c.h, c.world, 0, 0.6);
+  assert.ok(ev.some((e) => e.type === 'miss') && !ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
+});
+
+test('lunge: chasing a survivor who runs straight away at SURVIVOR_SPEED lands a hit', () => {
+  const rows = ['#'.repeat(60), '#' + '.'.repeat(58) + '#', '#'.repeat(60)];
+  const { h, world } = mk(rows, 1.5, 1.5, 9.5, 1.5);
+  const { ev } = run(h, world, 0, 30, 0.05, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED * 0.05; });
+  assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev.slice(0, 3)));
+});
+
+test('direct chase: straight line to a visible survivor', () => {
+  const rows = ['#'.repeat(12), ...Array(6).fill('#' + '.'.repeat(10) + '#'), '#'.repeat(12)];
+  const { h, world } = mk(rows, 1.5, 1.5, 6.5, 4.5);
+  h.dir = { x: 5 / Math.hypot(5, 3), y: 3 / Math.hypot(5, 3) };
+  updateHunter(h, world, 0, 0.05, rng);
+  const dx = h.x - 1.5, dy = h.y - 1.5;
+  assert.ok(dx > 0 && Math.abs(dx / dy - 5 / 3) < 0.01, `${dx},${dy}`);
+});
+
+test('smoothed path reaches a target around a corner in time', () => {
+  const rows = ['##########', '#........#', '#........#', '#..#######', '#..#######', '#..#######', '##########'];
+  const { h, world } = mk(rows, 7.5, 1.5, 99, 99, { noises: [{ x: 1.5, y: 5.5, t: 1, radius: Infinity }] });
+  const len = findPath(world.map, h, { x: 1.5, y: 5.5 }).length;
+  let at = null;
+  run(h, world, 2, 20, 0.05, (now) => { if (at === null && Math.hypot(h.x - 1.5, h.y - 5.5) < 0.3) at = now - 2; });
+  assert.ok(at !== null && at <= len / CONFIG.HUNTER_SPEED + 1, `${at} vs ${len / CONFIG.HUNTER_SPEED + 1}`);
+});
+
+test('search: last seen point, then ahead, then a hidden tile, then patrol', () => {
+  const pillar = '#' + '.'.repeat(6) + '###' + '.'.repeat(3) + '#'; // hides the cells behind it
+  const open = '#' + '.'.repeat(12) + '#';
+  const rows = ['#'.repeat(14), open, pillar, pillar, open, '#'.repeat(14)];
+  const { h, world } = mk(rows, 1.5, 1.5, 5.5, 1.5);
+  updateHunter(h, world, 0, 0.05, rng);
+  world.survivor.x = 5.7; updateHunter(h, world, 0.05, 0.05, rng);
+  assert.ok(h.lastSeenDir && h.lastSeenDir.x > 0.99);
+  const L = { ...h.lastSeen };
+  world.survivor.x = 99;
+  let now = 0.1, tAt = null, aheadAt = null, hiddenAt = null, searchStart = null, back = null;
+  for (let i = 0; i < 800; i++, now += 0.05) {
+    updateHunter(h, world, now, 0.05, rng);
+    if (h.state === 'search' && searchStart === null) searchStart = now;
+    if (h.state === 'search') {
+      if (tAt === null && Math.hypot(h.x - L.x, h.y - L.y) < 0.3) tAt = now;
+      else if (tAt !== null && aheadAt === null && Math.hypot(h.x - (L.x + CONFIG.SEARCH_AHEAD), h.y - L.y) < 1.0) aheadAt = now;
+      else if (aheadAt !== null && hiddenAt === null && !hasLineOfSight(world.map, L, h)) hiddenAt = now;
+    } else if (searchStart !== null) { back = now; break; }
+  }
+  assert.ok(tAt && aheadAt && hiddenAt, JSON.stringify([tAt, aheadAt, hiddenAt]));
+  assert.equal(h.state, 'patrol');
+  assert.ok(back - searchStart <= CONFIG.SEARCH_TIME + 0.1, `${back - searchStart}`);
 });
 
 const gmap = ['#######', '#.....#', '#..G..#', '#.....#', '#######'];
@@ -128,7 +192,7 @@ test('unreachable gen with a reachable one: still walks around', () => {
 });
 
 test('hunter vaults a window in 1.7 s', () => {
-  const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 3.5, {});
+  const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 99, 99, { noises: [{ x: 2.5, y: 3.5, t: 0.01, radius: Infinity }] });
   world.map.tiles[1][1] = '#'; world.map.tiles[1][3] = '#'; world.map.tiles[3][1] = '#'; world.map.tiles[3][3] = '#';
   h.dir = { x: 0, y: 1 };
   let started = null, ended = null;
