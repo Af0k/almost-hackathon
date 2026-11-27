@@ -1,0 +1,118 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseMap } from '../src/map.js';
+import { MAP_ROWS } from '../src/map-data.js';
+import { CONFIG } from '../src/config.js';
+import { createGame, step, canRun, applyRunResult, emitNoise, answerQuiz, breakGenerator, pickTask, visibleResult } from '../src/game.js';
+
+const mulberry32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const map = parseMap(MAP_ROWS);
+const tasks = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`, level: i < 3 ? 1 : 2 }));
+const mk = (o = {}) => createGame({ map, tasks, questions: [], perk: 'debugger', rng: mulberry32(1), ...o });
+const ok = { passed: 2, total: 2, firstFail: null, error: null, timeout: false };
+const bad = { passed: 1, total: 2, firstFail: { input: 1 }, error: null, timeout: false };
+const idle = { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null };
+
+test('start: 4 gens, own tasks, first level 1', () => {
+  const g = mk();
+  assert.equal(g.gens.length, 4);
+  assert.equal(new Set(g.gens.map((x) => x.task.id)).size, 4);
+  assert.equal(g.gens[0].task.level, 1);
+  assert.equal(g.gens[0].code, g.gens[0].task.buggy);
+});
+
+test('success fixes silently; third opens exit; standing on E wins', () => {
+  const g = mk();
+  for (let i = 0; i < 3; i++) applyRunResult(g, g.gens[i].id, ok);
+  assert.equal(g.noises.length, 0);
+  assert.equal(g.exitOpen, true);
+  g.survivor.x = map.exit.x; g.survivor.y = map.exit.y;
+  step(g, idle, 0.05);
+  assert.equal(g.status, 'won');
+});
+
+test('fail: noise, lock 3 s, dedup 1 s', () => {
+  const g = mk();
+  applyRunResult(g, 'g0', bad);
+  assert.equal(g.noises.length, 1);
+  assert.equal(canRun(g, 'g0'), false);
+  g.now = 2.9; assert.equal(canRun(g, 'g0'), false);
+  g.now = 3; assert.equal(canRun(g, 'g0'), true);
+  const h = mk();
+  applyRunResult(h, 'g0', bad); h.now = 0.5; applyRunResult(h, 'g1', bad);
+  assert.equal(h.noises.length, 1);
+});
+
+test('timeout and error are failures', () => {
+  for (const r of [{ ...ok, timeout: true }, { ...ok, error: 'x' }]) {
+    const g = mk(); applyRunResult(g, 'g0', r);
+    assert.equal(g.gens[0].fixed, false); assert.equal(g.noises.length, 1);
+  }
+});
+
+test('quietKeys: first fail up to 8, second up to 3', () => {
+  let max1 = 0, max2 = 0;
+  for (let s = 0; s < 1000; s++) {
+    const g = mk({ perk: 'quietKeys', rng: mulberry32(s) });
+    applyRunResult(g, 'g0', bad);
+    max1 = Math.max(max1, Math.hypot(g.noises[0].x - g.survivor.x, g.noises[0].y - g.survivor.y));
+    g.now = 10; applyRunResult(g, 'g0', bad);
+    const n = g.noises[1];
+    max2 = Math.max(max2, Math.hypot(n.x - g.survivor.x, n.y - g.survivor.y));
+  }
+  assert.ok(max1 <= 8 && max1 > 3, `max1 ${max1}`);
+  assert.ok(max2 <= 3 && max2 > 2, `max2 ${max2}`);
+});
+
+test('break: unfixes, breaks++, new task; no-op after exitOpen', () => {
+  const g = mk();
+  applyRunResult(g, 'g0', ok);
+  const old = g.gens[0].task.id;
+  breakGenerator(g, 'g0');
+  assert.equal(g.gens[0].fixed, false); assert.equal(g.gens[0].breaks, 1);
+  assert.notEqual(g.gens[0].task.id, old);
+  assert.equal(g.gens[0].code, g.gens[0].task.buggy);
+  const h = mk(); for (let i = 0; i < 3; i++) applyRunResult(h, h.gens[i].id, ok);
+  breakGenerator(h, 'g0');
+  assert.equal(h.gens[0].fixed, true); assert.equal(h.gens[0].breaks, 0);
+});
+
+test('pickTask repeats when pool exhausted', () => {
+  const g = mk({ tasks: tasks.slice(0, 2) });
+  assert.ok(pickTask(g, 1));
+  assert.ok(g.gens.every((x) => x.task));
+});
+
+test('two hits -> lost', () => {
+  const g = mk();
+  const h = g.hunter;
+  // place hunter next to survivor, facing, then step until two hits land
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 };
+  for (let i = 0; i < 400 && g.status === 'playing'; i++) step(g, idle, 0.05);
+  assert.equal(g.status, "lost"); assert.equal(g.survivor.hits, 2);
+});
+
+test('visibleResult hides firstFail without debugger', () => {
+  assert.equal('firstFail' in visibleResult(mk({ perk: 'quietKeys' }), bad), false);
+  assert.deepEqual(visibleResult(mk(), bad).firstFail, { input: 1 });
+});
+
+test('running emits noise once per second', () => {
+  const g = mk({ rng: () => 0.5 });
+  g.hunter.x = 30; g.hunter.y = 18; // far away
+  for (let i = 0; i < 40; i++) step(g, { ...idle, dx: 0, dy: 1 }, 0.05);
+  assert.ok(g.noises.length >= 1 && g.noises.length <= 3);
+  assert.equal(g.noises[0].radius, CONFIG.RUN_NOISE_RADIUS);
+});
+
+test('quiz: starts only with editor open, timeout counts as wrong', () => {
+  const q = [{ id: 'q', code: '', prompt: '', options: [], answer: 0 }];
+  const g = mk({ questions: q, rng: () => 0 });
+  step(g, idle, 0.05); assert.equal(g.quiz, null);
+  step(g, { ...idle, editorGenId: 'g0' }, 0.05);
+  assert.ok(g.quiz);
+  g.now = g.quiz.until; step(g, { ...idle, editorGenId: 'g0' }, 0.05);
+  assert.equal(g.noises.length >= 1, true);
+  const h = mk({ questions: q }); h.quiz = { question: q[0], until: 99 };
+  answerQuiz(h, true); assert.equal(h.quiz, null); assert.equal(h.noises.length, 0);
+});
