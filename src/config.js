@@ -2,6 +2,7 @@ export const CONFIG = {
   SURVIVOR_SPEED: 4.0,
   SURVIVOR_WALK_SPEED: 2.0,
   SURVIVOR_ACCEL_TIME: 0.4,
+  SURVIVOR_STOP_TIME: 0.1,
   VAULT_FAST_SPEED_FRAC: 0.9,
   VAULT_MOMENTUM_TIME: 0.2, // s after a run stops (e.g. at the sill) that a fast vault still counts
   HUNTER_SPEED: 4.6,

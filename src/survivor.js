@@ -50,10 +50,12 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
   if (input.vault) { s.vault = vaultPlan(s, map, ws, now); if (s.vault) return; }
   const len = Math.hypot(input.dx, input.dy);
   const sp = len ? (input.run ? CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1) : s.walkSpeed) : 0;
-  const tx = len ? input.dx / len * sp : 0, ty = len ? input.dy / len * sp : 0;
-  const ex = tx - s.vx, ey = ty - s.vy, el = Math.hypot(ex, ey);
-  const k = el ? Math.min(1, CONFIG.SURVIVOR_SPEED / CONFIG.SURVIVOR_ACCEL_TIME * dt / el) : 0;
-  s.vx += ex * k; s.vy += ey * k;
+  // inertia on speed only: direction follows the keys at once, a sharp turn cuts speed by (1 + cos) / 2
+  const v0 = Math.hypot(s.vx, s.vy), ux = len ? input.dx / len : (v0 ? s.vx / v0 : 0), uy = len ? input.dy / len : (v0 ? s.vy / v0 : 0);
+  const base = len && v0 ? v0 * (1 + (s.vx * ux + s.vy * uy) / v0) / 2 : v0;
+  const v = base < sp ? Math.min(sp, base + CONFIG.SURVIVOR_SPEED / CONFIG.SURVIVOR_ACCEL_TIME * dt)
+    : Math.max(sp, base - CONFIG.SURVIVOR_SPEED / CONFIG.SURVIVOR_STOP_TIME * dt);
+  s.vx = ux * v; s.vy = uy * v;
   s.running = !!input.run && len > 0;
   if (len) s.dir = { x: input.dx / len, y: input.dy / len };
   const p = moveWithCollision(map, s, s.vx * dt, s.vy * dt, CONFIG.ENTITY_RADIUS);

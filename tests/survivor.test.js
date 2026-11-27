@@ -32,14 +32,15 @@ test('speed: run, walk, haste', () => {
   near(s.vx, 4 * CONFIG.HASTE_MULT, 0.01);
 });
 
-test('inertia: stopping and reversing take time', () => {
-  const ws = createWindowState();
-  const at = (inp, secs) => { const s = createSurvivor({ x: 10.5, y: 1.5 }); s.vx = 4; run(s, inp, corridor, ws, 0, secs); return s.vx; };
-  near(at({ dx: 0, dy: 0 }, 0.2), 2.0, 0.1);
-  near(at({ dx: 0, dy: 0 }, 0.4), 0, 0.1);
-  assert.ok(at({ dx: -1, dy: 0, run: true }, 0.2) > 0);
-  assert.ok(Math.abs(at({ dx: -1, dy: 0, run: true }, 0.4)) < 0.1);
-  near(at({ dx: -1, dy: 0, run: true }, 0.8), -4, 0.1);
+test('inertia on speed only: quick stop, instant turn that cuts speed', () => {
+  const ws = createWindowState(), open = parseMap(['#########', ...Array(7).fill('#.......#'), '#########']);
+  const at = (inp, secs, map = corridor) => { const s = createSurvivor({ x: map === corridor ? 10.5 : 4.5, y: map === corridor ? 1.5 : 4.5 }); s.vx = 4; run(s, inp, map, ws, 0, secs); return s; };
+  near(at({ dx: 0, dy: 0 }, 0.05).vx, 2.0, 0.1); // stop in 0.1 s, no ice
+  near(at({ dx: 0, dy: 0 }, 0.1).vx, 0, 0.01);
+  near(at({ dx: -1, dy: 0, run: true }, 0.05).vx, -0.5, 0.01); // 180°: speed to 0, then accelerate the other way
+  near(at({ dx: -1, dy: 0, run: true }, 0.4).vx, -4, 0.01);
+  const t = at({ dx: 0, dy: 1, run: true }, 0.05, open); // 90°: half speed, no sideways drift
+  near(t.vx, 0, 0.01); near(t.vy, 2.5, 0.01);
 });
 
 test('blocked: running into a wall leaves speed 0', () => {
@@ -214,10 +215,10 @@ test('stride sums the distance walked and stays put while standing', () => {
   assert.equal(s.stride, 0);
   run(s, { dx: 1, dy: 0, run: true }, corridor, ws, 0, 1);
   near(s.stride, 3.3, 0.02);
-  run(s, { dx: 0, dy: 0 }, corridor, ws, 1, 1); // coasts 0.7 more while braking
-  near(s.stride, 4.0, 0.02);
+  run(s, { dx: 0, dy: 0 }, corridor, ws, 1, 1); // coasts 0.1 more while braking (stop 0.1 s)
+  near(s.stride, 3.4, 0.02);
   run(s, { dx: 0, dy: 0 }, corridor, ws, 2, 1);
-  near(s.stride, 4.0, 0.02);
+  near(s.stride, 3.4, 0.02);
 });
 
 test('fast vault keeps momentum for a moment after the body hits the window', () => {
