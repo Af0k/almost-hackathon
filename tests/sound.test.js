@@ -50,7 +50,7 @@ test('a stage fixed between frames still sounds', () => {
   const { played, sound } = rig();
   const map = parseMap(MAP_ROWS);
   const tasks = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`, level: Math.floor(i / 3) + 1 }));
-  const g = createGame({ map, tasks, questions: [], perk: 'debugger', rng: () => 0.5 });
+  const g = createGame({ map, tasks, questions: [], perks: ['debugger'], rng: () => 0.5 });
   applyRunResult(g, 'g0', { passed: 2, total: 2, firstFail: null, error: null, timeout: false });
   step(g, { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null }, 0.05);
   sound.tick(g);

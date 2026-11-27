@@ -6,13 +6,14 @@ import { isSolid, hasLineOfSight } from './map.js';
 
 const NOISE_KEEP = 10;
 
-export function createGame({ map, tasks, questions = [], perk, rng = Math.random }) {
-  const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
+export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random }) {
+  const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
-    quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
+    quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
+    exhaustedUntil: 0, quietVaultAt: -Infinity, spineChill: false };
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
-    s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, failedOnce: false, runLockedUntil: 0 });
+    s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, runLockedUntil: 0 });
   });
   return s;
 }
@@ -46,7 +47,14 @@ export function emitNoise(s, pos, errorRadius, hearRadius = Infinity, k = hearRa
   return true;
 }
 
-const failNoise = (s, quiet) => emitNoise(s, s.survivor, quiet ? CONFIG.NOISE_ERROR_QUIET : CONFIG.NOISE_ERROR);
+const failNoise = (s) => emitNoise(s, s.survivor, CONFIG.NOISE_ERROR);
+
+// shared exhaustion: Sprint/Light Step need it ready and start it; Adrenaline ignores it and doesn't start it
+function haste(s, exhausts) {
+  if (exhausts && s.now < s.exhaustedUntil) return;
+  s.survivor.hasteUntil = Math.max(s.survivor.hasteUntil, s.now + CONFIG.PERK_HASTE_TIME);
+  if (exhausts) s.exhaustedUntil = s.now + CONFIG.EXHAUSTION_TIME;
+}
 
 export function applyRunResult(s, genId, r) {
   const g = s.gens.find((g) => g.id === genId);
@@ -55,18 +63,21 @@ export function applyRunResult(s, genId, r) {
     if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
     else {
       g.fixed = true;
-      if (s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) s.exitOpen = true;
+      if (s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
+        s.exitOpen = true;
+        if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); }
+      }
     }
     return;
   }
-  g.runLockedUntil = s.now + CONFIG.RUN_LOCK;
-  failNoise(s, s.perk === 'quietKeys' && !g.failedOnce);
-  g.failedOnce = true;
+  const tech = s.perks.has('technician');
+  g.runLockedUntil = s.now + (tech ? CONFIG.RUN_LOCK_TECH : CONFIG.RUN_LOCK);
+  if (!tech) failNoise(s);
 }
 
 export function answerQuiz(s, correct) {
   s.quiz = null;
-  if (!correct) failNoise(s, false);
+  if (!correct) failNoise(s);
 }
 
 const setTask = (s, g, task) => { g.task = task; g.code = task.buggy; };
@@ -91,7 +102,7 @@ function regress(s, input) {
 
 export const visibleResult = (s, r) => {
   const v = { passed: r.passed, total: r.total, error: r.error };
-  if (s.perk === 'debugger') v.firstFail = r.firstFail ?? null;
+  if (s.perks.has('debugger')) v.firstFail = r.firstFail ?? null;
   return v;
 };
 
@@ -103,7 +114,7 @@ function injury(s) {
   const next = () => s.now + CONFIG.MOAN_MIN + s.rng() * (CONFIG.MOAN_MAX - CONFIG.MOAN_MIN);
   if (s.nextMoanAt === null) s.nextMoanAt = next();
   if (s.now < s.nextMoanAt) return;
-  const quiet = s.perk === 'ironWill';
+  const quiet = s.perks.has('ironWill');
   s.events.push({ type: 'moan', quiet });
   if (!quiet) emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS, 'lastMoanNoiseAt');
   s.nextMoanAt = next();
@@ -150,19 +161,27 @@ export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
   const done = updateAction(s.survivor, input, s, s.now);
+  const prevVault = s.survivor.vault, wasRunning = s.survivor.running;
   if (done) s.events.push({ type: done });
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
+  if (s.survivor.running && !wasRunning && s.perks.has('sprint')) haste(s, true);
+  if (prevVault?.kind === 'fast' && !s.survivor.vault && s.perks.has('lightStep')) haste(s, true);
   const v = s.survivor.vault;
   if (v && v.start === s.now) s.events.push({ type: 'vault' });
-  if (v && v.start === s.now && v.kind !== 'slow') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
+  const hush = v && v.start === s.now && v.kind === 'fast' && s.perks.has('quietVault') && s.now - s.quietVaultAt >= CONFIG.QUIET_VAULT_COOLDOWN;
+  if (hush) s.quietVaultAt = s.now;
+  if (v && v.start === s.now && v.kind !== 'slow' && !hush) emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
 
   if (input.editorGenId != null && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {
-    s.quiz = { question: s.questions[Math.floor(s.rng() * s.questions.length)], until: s.now + CONFIG.QUIZ_TIME };
+    s.quiz = { question: s.questions[Math.floor(s.rng() * s.questions.length)], until: s.now + CONFIG.QUIZ_TIME + (s.perks.has('codeReview') ? CONFIG.QUIZ_EXTRA_TIME : 0) };
   }
   if (s.quiz && s.now >= s.quiz.until) answerQuiz(s, false);
 
   injury(s);
+  const hd = Math.hypot(s.survivor.x - s.hunter.x, s.survivor.y - s.hunter.y);
+  s.spineChill = s.perks.has('spineChill') && hd <= CONFIG.SPINE_RADIUS &&
+    (hd < 1e-9 || ((s.survivor.x - s.hunter.x) * s.hunter.dir.x + (s.survivor.y - s.hunter.y) * s.hunter.dir.y) / hd >= Math.cos(CONFIG.SPINE_HALF_ANGLE_DEG * Math.PI / 180));
   flashlight(s, input, dt);
   regress(s, input);
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood };

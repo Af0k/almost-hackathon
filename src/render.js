@@ -163,6 +163,7 @@ export function render(ctx, s, view = {}) {
   if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
 
   ctx.restore();
+  if (s.perks.has('treasure')) for (const c of s.chests) if (!c.opened) { ctx.fillStyle = PALETTE.amber; ctx.beginPath(); ctx.arc(c.x * T, c.y * T, 0.3 * T, 0, 7); ctx.fill(); } // seen through the shadow
   if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
   drawSurvivor(ctx, s, reduced, T);
   ctx.restore();
@@ -182,7 +183,7 @@ export function render(ctx, s, view = {}) {
   }
 
   if (sv.action) {
-    const k = (s.now - sv.action.start) / (sv.action.kind === 'chest' ? CONFIG.CHEST_TIME : CONFIG.HEAL_TIME);
+    const k = (s.now - sv.action.start) / sv.action.time;
     const px = (sv.x - cam.x) * T, py = (sv.y - cam.y - 0.8) * T;
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#6bd68a'; ctx.beginPath(); ctx.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, k)); ctx.stroke(); ctx.lineWidth = 1;
@@ -196,5 +197,6 @@ export function render(ctx, s, view = {}) {
   if (s.ground.some((g) => Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.CHEST_REACH)) ctx.fillText('E: підняти предмет', 12, 72);
   else if (nearChest) ctx.fillText('Тримай E: відкрити', 12, 72);
   ctx.font = `bold 18px ${FONT}`;
+  if (s.spineChill) { ctx.fillStyle = '#ff6b6b'; ctx.fillText('Мороз по шкірі: він дивиться на тебе', 220, 24); ctx.fillStyle = PALETTE.bone; }
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
 }

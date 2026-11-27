@@ -4,7 +4,7 @@ import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
 import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, useToolbox } from './game.js';
 import { createRunner } from './runner.js';
-import { showLoading, choosePerk, createEditor, showQuiz, showEnd } from './ui.js';
+import { showLoading, choosePerks, createEditor, showQuiz, showEnd } from './ui.js';
 import { CONFIG } from './config.js';
 import { render } from './render.js';
 import { createSynth } from './synth.js';
@@ -15,7 +15,7 @@ const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
-let state, perk, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
+let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
 const keys = new Set();
 const synth = createSynth(), sound = createSound(synth);
 addEventListener('pointerdown', () => synth.unlock(), { once: true });
@@ -123,8 +123,8 @@ function frame(t) {
 }
 
 async function start() {
-  perk ??= await choosePerk();
-  state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perk, rng: Math.random });
+  perks ??= await choosePerks();
+  state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random });
   openGen = null; ended = false; vaultPressed = false; keys.clear();
   last = performance.now();
   if (!looping) { looping = true; requestAnimationFrame(frame); }

@@ -9,7 +9,7 @@ import { createGame, step, canRun, applyRunResult, emitNoise, answerQuiz, breakG
 const mulberry32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const map = parseMap(MAP_ROWS);
 const tasks = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`, level: Math.floor(i / 3) + 1 }));
-const mk = (o = {}) => createGame({ map, tasks, questions: [], perk: 'debugger', rng: mulberry32(1), ...o });
+const mk = (o = {}) => createGame({ map, tasks, questions: [], perks: ['debugger'], rng: mulberry32(1), ...o });
 const ok = { passed: 2, total: 2, firstFail: null, error: null, timeout: false };
 const bad = { passed: 1, total: 2, firstFail: { input: 1 }, error: null, timeout: false };
 const idle = { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null };
@@ -48,18 +48,12 @@ test('timeout and error are failures', () => {
   }
 });
 
-test('quietKeys: first fail up to 8, second up to 3', () => {
-  let max1 = 0, max2 = 0;
-  for (let s = 0; s < 1000; s++) {
-    const g = mk({ perk: 'quietKeys', rng: mulberry32(s) });
-    applyRunResult(g, 'g0', bad);
-    max1 = Math.max(max1, Math.hypot(g.noises[0].x - g.survivor.x, g.noises[0].y - g.survivor.y));
-    g.now = 10; applyRunResult(g, 'g0', bad);
-    const n = g.noises[1];
-    max2 = Math.max(max2, Math.hypot(n.x - g.survivor.x, n.y - g.survivor.y));
-  }
-  assert.ok(max1 <= 8 && max1 > 3, `max1 ${max1}`);
-  assert.ok(max2 <= 3 && max2 > 2, `max2 ${max2}`);
+test('Технік: failed run makes no noise and locks 4.5 s; without it 3 s and noise', () => {
+  const g = mk({ perks: ['technician'] }); applyRunResult(g, 'g0', bad);
+  assert.equal(g.noises.length, 0); assert.equal(g.gens[0].runLockedUntil, CONFIG.RUN_LOCK_TECH);
+  g.now = 4; assert.equal(canRun(g, 'g0'), false); g.now = 4.6; assert.equal(canRun(g, 'g0'), true);
+  const p = mk({ perks: [] }); applyRunResult(p, 'g0', bad);
+  assert.equal(p.noises.length, 1); assert.equal(p.gens[0].runLockedUntil, CONFIG.RUN_LOCK);
 });
 
 const noHunter = (g) => { g.hunter.recoverUntil = Infinity; };
@@ -126,7 +120,7 @@ test('two hits -> lost', () => {
 });
 
 test('visibleResult hides firstFail without debugger', () => {
-  assert.equal('firstFail' in visibleResult(mk({ perk: 'quietKeys' }), bad), false);
+  assert.equal('firstFail' in visibleResult(mk({ perks: [] }), bad), false);
   assert.deepEqual(visibleResult(mk(), bad).firstFail, { input: 1 });
 });
 
@@ -160,7 +154,7 @@ test('running noise never suppresses a failed-run noise', () => {
 
 test('noise never lands in a wall', () => {
   for (let seed = 0; seed < 300; seed++) {
-    const g = mk({ perk: 'quietKeys', rng: mulberry32(seed) });
+    const g = mk({ rng: mulberry32(seed) });
     applyRunResult(g, 'g0', bad);
     const n = g.noises[0];
     assert.ok(!isSolid(map, Math.floor(n.x), Math.floor(n.y)), `${seed}: ${n.x},${n.y}`);
@@ -253,7 +247,7 @@ test('moan every 3-5 s with a radius-6 noise; ironWill moans quietly without noi
   for (let i = 0; i < 250; i++) step(g, idle, 0.05);
   assert.equal(events(g, 'moan').length, 3);
   assert.equal(g.noises.filter((n) => n.radius === CONFIG.MOAN_NOISE_RADIUS).length, 3);
-  const q = park(mk({ rng: () => 0.5, perk: 'ironWill' })); q.survivor.hits = 1;
+  const q = park(mk({ rng: () => 0.5, perks: ['ironWill'] })); q.survivor.hits = 1;
   for (let i = 0; i < 250; i++) step(q, idle, 0.05);
   const m = events(q, 'moan');
   assert.equal(m.length, 3); assert.ok(m.every((e) => e.quiet === true));
@@ -349,4 +343,83 @@ test('vault and stage push events', () => {
   assert.deepEqual(g.events.map((e) => e.type), ['stage']);
   for (let k = 0; k < 2; k++) applyRunResult(g, 'g0', ok); // the last stage sounds too
   assert.equal(g.events.length, 3);
+});
+
+// --- round 3 perks ---
+const runIn = { ...idle, dx: 1 };
+const fixAll = (g) => { for (const x of g.gens) for (let k = 0; k < 3; k++) applyRunResult(g, x.id, ok); };
+
+test('Спринт: run start gives haste, then exhaustion blocks it for 40 s', () => {
+  const g = park(mk({ perks: ['sprint'] }));
+  step(g, runIn, 0.05); assert.ok(g.survivor.hasteUntil > g.now);
+  assert.equal(g.exhaustedUntil, g.now + CONFIG.EXHAUSTION_TIME);
+  run2(g, idle, 5); const before = g.survivor.hasteUntil;
+  step(g, runIn, 0.05); assert.equal(g.survivor.hasteUntil, before);
+  run2(g, idle, 40); step(g, runIn, 0.05); assert.ok(g.survivor.hasteUntil > before);
+});
+
+test('Легкий крок: haste after a fast vault only; shares exhaustion with Спринт', () => {
+  const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.recoverUntil = Infinity;
+  step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g.survivor.vault.kind, 'fast');
+  assert.equal(g.survivor.hasteUntil, 0);
+  run2(g, idle, 0.6); assert.ok(g.survivor.hasteUntil > g.now); assert.ok(g.exhaustedUntil > g.now);
+  const slow = vaultGame(); slow.perks = new Set(['lightStep']);
+  step(slow, { ...idle, dx: 0, dy: 1, walk: true, vault: true }, 0.05); run2(slow, idle, 1.6);
+  assert.equal(slow.survivor.hasteUntil, 0);
+});
+
+test('haste on hit does not cause exhaustion', () => {
+  const g = mk({ perks: ['sprint'] }); g.survivor.hasteUntil = 0;
+  step(g, idle, 0.05); assert.equal(g.exhaustedUntil, 0);
+});
+
+test('Тихо й швидко: fast vault silent once per 30 s', () => {
+  const g = vaultGame(); g.perks = new Set(['quietVault']);
+  step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(vaultNoises(g).length, 0);
+  const g2 = vaultGame(); g2.perks = new Set(['quietVault']); g2.quietVaultAt = 0; g2.now = 10;
+  step(g2, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(vaultNoises(g2).length, 1);
+  const g3 = vaultGame(); g3.perks = new Set(['quietVault']); g3.quietVaultAt = 0; g3.now = 31;
+  step(g3, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(vaultNoises(g3).length, 0);
+});
+
+test('Самолікування: heals without a medkit in 20 s; medkit still 10 s; nothing without the perk', () => {
+  const g = park(mk({ perks: ['selfHeal'] })); g.survivor.hits = 1;
+  run2(g, { ...idle, heal: true }, 10.2); assert.equal(g.survivor.hits, 1);
+  run2(g, { ...idle, heal: true }, 10); assert.equal(g.survivor.hits, 0);
+  const m = park(mk({ perks: ['selfHeal'] })); m.survivor.hits = 1; m.survivor.item = { kind: 'medkit', charges: 1 };
+  run2(m, { ...idle, heal: true }, 10.2); assert.equal(m.survivor.hits, 0); assert.equal(m.survivor.item, null);
+  const n = park(mk({ perks: [] })); n.survivor.hits = 1; run2(n, { ...idle, heal: true }, 21); assert.equal(n.survivor.hits, 1);
+});
+
+test('Мороз по шкірі: facing within 30 deg and 24 tiles, through walls; not behind or far', () => {
+  const g = park(mk({ perks: ['spineChill'] })); g.survivor.x = 10.5; g.survivor.y = 10.5;
+  g.hunter.x = 20.5; g.hunter.y = 10.5; g.hunter.dir = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
+  g.hunter.dir = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false);
+  g.hunter.dir = { x: -1, y: 0 }; g.hunter.x = 40.5; step(g, idle, 0.05); assert.equal(g.spineChill, false);
+  const n = park(mk({ perks: [] })); n.survivor.x = 10.5; n.survivor.y = 10.5; n.hunter.x = 20.5; n.hunter.y = 10.5; n.hunter.dir = { x: -1, y: 0 };
+  step(n, idle, 0.05); assert.equal(n.spineChill, false);
+});
+
+test('Адреналін: exit opening heals and hastes even while exhausted, no new exhaustion', () => {
+  const g = mk({ perks: ['adrenaline'] }); g.survivor.hits = 1; g.exhaustedUntil = 999;
+  fixAll(g); assert.equal(g.exitOpen, true); assert.equal(g.survivor.hits, 0);
+  assert.equal(g.survivor.hasteUntil, g.now + CONFIG.PERK_HASTE_TIME); assert.equal(g.exhaustedUntil, 999);
+  const n = mk({ perks: [] }); n.survivor.hits = 1; fixAll(n); assert.equal(n.survivor.hits, 1);
+});
+
+test('Шукач скарбів: chest items get +1 charge', () => {
+  for (const [perks, extra] of [[['treasure'], 1], [[], 0]]) {
+    const g = park(mk({ perks })); const c = g.chests[0]; g.survivor.x = c.x; g.survivor.y = c.y;
+    run2(g, { ...idle, interact: true }, 3.2);
+    assert.equal(g.survivor.item.charges, CONFIG.ITEM_CHARGES[g.survivor.item.kind] + extra);
+  }
+});
+
+test("Рев'ю коду: quiz lasts 4 s longer", () => {
+  const q = [{ q: 'x', options: ['a'], answer: 0 }];
+  for (const [perks, extra] of [[['codeReview'], 4], [[], 0]]) {
+    const g = park(mk({ perks, questions: q, rng: () => 0 }));
+    step(g, { ...idle, editorGenId: 'g0' }, 1);
+    assert.equal(g.quiz.until, g.now + CONFIG.QUIZ_TIME + extra);
+  }
 });

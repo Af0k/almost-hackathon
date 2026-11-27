@@ -57,7 +57,9 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
 // Hold E on a closed chest (CHEST_TIME) or hold H when hurt with a medkit (HEAL_TIME); a fresh E press picks up a ground item.
 // world = { chests, ground, rng }. Returns what finished this tick: 'chest' | 'heal' | 'pickup' | null.
 export function updateAction(sv, input, world, now) {
-  const { chests, ground, rng } = world;
+  const { chests, ground, rng, perks = new Set() } = world;
+  const canHeal = () => sv.hits === 1 && (sv.item?.kind === 'medkit' || perks.has('selfHeal'));
+  const healTime = () => sv.item?.kind === 'medkit' ? CONFIG.HEAL_TIME : CONFIG.SELF_HEAL_TIME;
   const press = !!input.interact && !sv.eHeld;
   sv.eHeld = !!input.interact;
   if (!input.interact) sv.eLatch = false;
@@ -67,15 +69,15 @@ export function updateAction(sv, input, world, now) {
   const a = sv.action;
   if (a) {
     const chest = a.kind === 'chest' && chests.find((c) => c.id === a.chestId);
-    const ok = idle && (chest ? input.interact && !chest.opened && reach(chest) : input.heal && sv.hits === 1 && sv.item?.kind === 'medkit');
+    const ok = idle && (chest ? input.interact && !chest.opened && reach(chest) : input.heal && canHeal());
     if (!ok) { sv.action = null; return null; }
-    if (now - a.start < (chest ? CONFIG.CHEST_TIME : CONFIG.HEAL_TIME) - 1e-6) return null;
+    if (now - a.start < a.time - 1e-6) return null;
     sv.action = null;
-    if (!chest) { sv.hits = 0; sv.item = null; return 'heal'; }
+    if (!chest) { sv.hits = 0; if (sv.item?.kind === 'medkit') sv.item = null; return 'heal'; }
     chest.opened = true; sv.eLatch = true;
     if (sv.item) ground.push({ x: chest.x + 0.4, y: chest.y + 0.4, item: sv.item });
     sv.item = { kind: CONFIG.ITEMS[Math.floor(rng() * CONFIG.ITEMS.length)] };
-    sv.item.charges = CONFIG.ITEM_CHARGES[sv.item.kind];
+    sv.item.charges = CONFIG.ITEM_CHARGES[sv.item.kind] + (perks.has('treasure') ? CONFIG.TREASURE_BONUS_CHARGE : 0);
     return 'chest';
   }
   if (!idle) return null;
@@ -84,7 +86,7 @@ export function updateAction(sv, input, world, now) {
     if (g) { [g.item, sv.item] = [sv.item, g.item]; if (!g.item) ground.splice(ground.indexOf(g), 1); sv.eLatch = true; return 'pickup'; }
   }
   const chest = input.interact && !sv.eLatch && nearest(chests, (c) => !c.opened);
-  if (chest) sv.action = { kind: 'chest', chestId: chest.id, start: now };
-  else if (input.heal && sv.hits === 1 && sv.item?.kind === 'medkit') sv.action = { kind: 'heal', start: now };
+  if (chest) sv.action = { kind: 'chest', chestId: chest.id, start: now, time: CONFIG.CHEST_TIME };
+  else if (input.heal && canHeal()) sv.action = { kind: 'heal', start: now, time: healTime() };
   return null;
 }

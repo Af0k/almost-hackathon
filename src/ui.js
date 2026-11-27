@@ -27,20 +27,35 @@ export function showLoading() {
 
 const PERKS = [
   ["debugger", "Налагоджувач", "Показує перший тест, що впав: вхідні дані, очікуване й отримане."],
-  ["quietKeys", "Тихі клавіші", "Перший провалений запуск на кожному генераторі видає твоє місце менш точно."],
   ["ironWill", "Залізна воля", "Поранений, ти стогнеш тихо: стогін не видає твого місця."],
+  ["technician", "Технік", "Провалений запуск не шумить, але генератор блокується на 4,5 с замість 3."],
+  ["sprint", "Спринт", "Початок бігу дає прискорення на 3 с. Виснаження 40 с."],
+  ["lightStep", "Легкий крок", "Після швидкого перелазу прискорення на 3 с. Виснаження 40 с."],
+  ["quietVault", "Тихо й швидко", "Швидкий перелаз без шуму, раз на 30 с."],
+  ["selfHeal", "Самолікування", "Лікуєш себе без аптечки: тримай H 20 с."],
+  ["spineChill", "Мороз по шкірі", "Індикатор, коли мисливець у 24 клітинках дивиться в твій бік, навіть крізь стіни."],
+  ["adrenaline", "Адреналін", "Коли відкривається вихід: лікування й прискорення на 3 с, без виснаження."],
+  ["treasure", "Шукач скарбів", "Усі сундуки видно на карті; предмет із сундука має на 1 заряд більше."],
+  ["codeReview", "Рев'ю коду", "+4 с на питання вікторини."],
 ];
 
-export function choosePerk() {
+export function choosePerks() {
   return new Promise((resolve) => {
+    const n = CONFIG.PERKS_PER_MATCH, picked = new Set();
     const el = overlay(
-      `<h2>Обери перк</h2><div class="perks">${PERKS.map(
-        ([id, name, d]) => `<button data-id="${id}"><strong>${name}</strong><br>${d}</button>`
-      ).join("")}</div>`
+      `<h2>Обери ${n} перки</h2><div class="perks">${PERKS.map(
+        ([id, name, d]) => `<button data-id="${id}" aria-pressed="false"><strong>${name}</strong><br>${d}</button>`
+      ).join("")}</div><p><button id="perk-go" type="button" disabled>Почати</button></p>`
     );
+    const go = el.querySelector("#perk-go");
     el.addEventListener("click", (e) => {
-      const id = e.target.closest("button")?.dataset.id;
-      if (id) { el.remove(); resolve(id); }
+      const b = e.target.closest("button");
+      if (b === go) { el.remove(); resolve(new Set(picked)); return; }
+      const id = b?.dataset.id;
+      if (!id) return;
+      if (picked.has(id)) picked.delete(id); else if (picked.size < n) picked.add(id);
+      el.querySelectorAll(".perks button").forEach((x) => { const on = picked.has(x.dataset.id); x.setAttribute("aria-pressed", on); x.style.outline = on ? "2px solid var(--accent)" : ""; });
+      go.disabled = picked.size !== n;
     });
     el.querySelector("button").focus();
   });
