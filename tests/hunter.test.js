@@ -229,3 +229,12 @@ test('investigate with a target on a window tile finishes and leaves investigate
   run(h, world, 0.02, 30);
   assert.notEqual(h.state, 'investigate');
 });
+
+test('hunter glides through a vault instead of teleporting', () => {
+  const { h, world } = mk(hall, 2.5, 1.5);
+  h.vault = { from: { x: 2.5, y: 1.5 }, to: { x: 4.5, y: 1.5 }, start: 0, until: 1 };
+  updateHunter(h, world, 0.5, 0.05, rng);
+  assert.ok(Math.abs(h.x - 3.5) < 1e-9 && h.vault);
+  updateHunter(h, world, 1, 0.05, rng);
+  assert.equal(h.x, 4.5); assert.equal(h.vault, null);
+});

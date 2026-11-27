@@ -38,7 +38,7 @@ function advance(h, map, goal, now, dt) {
     if (path.length === 1 && dist(goal, path[0]) < 0.51) return 'arrived'; // goal is the window tile: stand beside it
     // land on the far side of the window, mirrored from our tile: path[1] may be missing or be the window itself
     const c = centre(h.x, h.y), w = path[0];
-    h.vault = { to: { x: 2 * w.x - c.x, y: 2 * w.y - c.y }, until: now + CONFIG.VAULT_TIME_HUNTER };
+    h.vault = { from: { x: h.x, y: h.y }, to: { x: 2 * w.x - c.x, y: 2 * w.y - c.y }, start: now, until: now + CONFIG.VAULT_TIME_HUNTER };
     return 'moving';
   }
   let t = path.length ? path[0] : goal;
@@ -122,7 +122,9 @@ export function updateHunter(h, world, now, dt, rng) {
   const events = [];
 
   if (h.vault) {
-    if (now >= h.vault.until) { h.x = h.vault.to.x; h.y = h.vault.to.y; h.vault = null; }
+    const v = h.vault, k = Math.min(1, (now - v.start) / (v.until - v.start)); // glide over the sill, no teleport
+    h.x = v.from.x + (v.to.x - v.from.x) * k; h.y = v.from.y + (v.to.y - v.from.y) * k;
+    if (now >= v.until) h.vault = null;
     return events;
   }
   if (h.lunge) {
