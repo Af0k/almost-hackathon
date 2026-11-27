@@ -2,10 +2,10 @@ import { CONFIG } from './config.js';
 import { isSolid, moveWithCollision } from './map.js';
 import { isLockedForSurvivor, recordSurvivorVault } from './windows.js';
 
-export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, hits: 0, hasteUntil: 0, vault: null, running: false });
+export const createSurvivor = (spawn) => ({ x: spawn.x, y: spawn.y, hits: 0, hasteUntil: 0, vault: null, running: false, lastHitAt: -Infinity });
 
 export function hitSurvivor(s, now) {
-  s.hits++;
+  s.hits++; s.lastHitAt = now;
   if (s.hits === 1) s.hasteUntil = now + CONFIG.HASTE_TIME;
   return s.hits >= CONFIG.MAX_HITS ? 'down' : 'injured';
 }

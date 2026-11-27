@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, noiseT: -Infinity, lastGen: null, breakUntil: null,
+  dir: { x: 1, y: 0 }, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null,
 });
 
 export function canSee(h, s, map) {
@@ -173,6 +173,9 @@ export function updateHunter(h, world, now, dt, rng) {
 
   if (h.state === 'search') {
     const q = h.search;
+    const t0 = Math.max(h.lastSeenAt, h.bloodT); // smell fresh blood in 360 degrees, no cone
+    const drop = (world.blood ?? []).filter((b) => b.t > t0 && dist(h, b) <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, b)).sort((a, b) => b.t - a.t)[0];
+    if (drop) { q.points = [{ x: drop.x, y: drop.y }]; q.lookUntil = null; q.until = now + CONFIG.SEARCH_TIME; h.bloodT = drop.t; }
     if (now >= q.until || !q.points.length) { toPatrol(h, world, rng); return events; }
     if (q.lookUntil !== null) {
       if (now >= q.lookUntil) { q.points.shift(); q.lookUntil = null; }

@@ -47,6 +47,12 @@ export const CONFIG = {
   SEARCH_TIME: 12,
   TILE_PX: 40, // canvas 960x640 shows 24x16 tiles
   ENTITY_RADIUS: 0.3,
+  BLOOD_INTERVAL: 1,
+  BLOOD_FADE: 20,
+  MOAN_MIN: 3,
+  MOAN_MAX: 5,
+  MOAN_NOISE_RADIUS: 6,
+  MOAN_NOISE_ERROR: 1,
   VISION_RADIUS: 10,
   VISION_RAYS: 360,
   HUNTER_LIGHT_SPREAD_DEG: 40, // light length is LUNGE_RANGE, so it never drifts from the lunge

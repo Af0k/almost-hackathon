@@ -230,3 +230,40 @@ test('hunter lunging at a mid-vault survivor hits', () => {
   assert.equal(g.survivor.hits, 1);
   assert.ok(g.survivor.vault, 'hit landed while still vaulting');
 });
+
+const events = (g, type) => g.events.filter((e) => e.type === type);
+const park = (g) => { g.hunter.recoverUntil = Infinity; return g; };
+
+test('injured survivor drops blood every second, drops fade after 20 s', () => {
+  const g = park(mk()); g.survivor.hits = 1;
+  for (let i = 0; i < 100; i++) step(g, idle, 0.05);
+  assert.ok(g.blood.length >= 5 && g.blood.length <= 6, `${g.blood.length}`);
+  for (let i = 0; i < 600; i++) step(g, idle, 0.05);
+  assert.ok(g.blood.every((b) => b.t > g.now - CONFIG.BLOOD_FADE)); assert.ok(g.blood.length <= 21);
+});
+
+test('healthy survivor leaves no blood and never moans', () => {
+  const g = park(mk());
+  for (let i = 0; i < 200; i++) step(g, idle, 0.05);
+  assert.equal(g.blood.length, 0); assert.equal(events(g, 'moan').length, 0);
+});
+
+test('moan every 3-5 s with a radius-6 noise; ironWill moans quietly without noise', () => {
+  const g = park(mk({ rng: () => 0.5 })); g.survivor.hits = 1;
+  for (let i = 0; i < 250; i++) step(g, idle, 0.05);
+  assert.equal(events(g, 'moan').length, 3);
+  assert.equal(g.noises.filter((n) => n.radius === CONFIG.MOAN_NOISE_RADIUS).length, 3);
+  const q = park(mk({ rng: () => 0.5, perk: 'ironWill' })); q.survivor.hits = 1;
+  for (let i = 0; i < 250; i++) step(q, idle, 0.05);
+  const m = events(q, 'moan');
+  assert.equal(m.length, 3); assert.ok(m.every((e) => e.quiet === true));
+  assert.equal(q.noises.filter((n) => n.radius === CONFIG.MOAN_NOISE_RADIUS).length, 0);
+});
+
+test('a hit pushes a hit event and sets lastHitAt', () => {
+  const g = mk(); const h = g.hunter;
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 };
+  for (let i = 0; i < 400 && !events(g, 'hit').length; i++) step(g, idle, 0.05);
+  assert.equal(events(g, 'hit').length, 1);
+  assert.ok(g.survivor.lastHitAt > 0 && g.survivor.lastHitAt <= g.now);
+});

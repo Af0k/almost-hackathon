@@ -50,6 +50,11 @@ export function render(ctx, s, view = {}) {
   const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
   ctx.fillStyle = vg; ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);
+  for (const b of s.blood ?? []) {
+    const k = 1 - (s.now - b.t) / CONFIG.BLOOD_FADE;
+    ctx.fillStyle = `rgba(${Math.round(60 + 80 * k)},0,0,${k})`;
+    ctx.beginPath(); ctx.arc(b.x * T, b.y * T, 0.12 * T, 0, 7); ctx.fill();
+  }
   for (const n of s.noises) {
     const age = s.now - n.t;
     if (n.radius === Infinity || age > 2) continue;

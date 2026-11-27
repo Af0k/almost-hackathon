@@ -238,3 +238,16 @@ test('hunter glides through a vault instead of teleporting', () => {
   updateHunter(h, world, 1, 0.05, rng);
   assert.equal(h.x, 4.5); assert.equal(h.vault, null);
 });
+
+test('search follows fresh blood, ignores blood older than the lost sight', () => {
+  const { h, world } = mk(['###########', '#.........#', '#########.#', '#########.#', '#########.#', '#########.#', '###########'], 1.5, 1.5, 99, 99);
+  h.state = 'chase'; h.lastSeen = { x: 8.5, y: 1.5 }; h.lastSeenAt = 0; h.lastSeenDir = null;
+  world.blood = [{ x: 9.5, y: 2.5, t: 1 }, { x: 9.5, y: 3.5, t: 2 }, { x: 9.5, y: 4.5, t: 3 }, { x: 9.5, y: 5.5, t: 6 }, { x: 1.5, y: 1.5, t: -5 }];
+  let now = 0.05;
+  for (let i = 0; i < 12 / 0.05 + 200; i++, now += 0.05) {
+    updateHunter(h, world, now, 0.05, rng);
+    if (Math.hypot(h.x - 9.5, h.y - 5.5) < 1) break;
+  }
+  assert.ok(Math.hypot(h.x - 9.5, h.y - 5.5) < 1, `${h.x},${h.y} ${h.state}`);
+  assert.ok(h.bloodT >= 6);
+});

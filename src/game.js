@@ -8,7 +8,7 @@ const NOISE_KEEP = 10;
 
 export function createGame({ map, tasks, questions = [], perk, rng = Math.random }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
-    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], exitOpen: false,
+    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
@@ -95,6 +95,20 @@ export const visibleResult = (s, r) => {
   return v;
 };
 
+function injury(s) {
+  const sv = s.survivor;
+  s.blood = s.blood.filter((b) => b.t > s.now - CONFIG.BLOOD_FADE);
+  if (sv.hits !== 1) { s.nextMoanAt = null; return; }
+  if (s.now - s.lastBloodAt >= CONFIG.BLOOD_INTERVAL - 1e-9) { s.blood.push({ x: sv.x, y: sv.y, t: s.now }); s.lastBloodAt = s.now; }
+  const next = () => s.now + CONFIG.MOAN_MIN + s.rng() * (CONFIG.MOAN_MAX - CONFIG.MOAN_MIN);
+  if (s.nextMoanAt === null) s.nextMoanAt = next();
+  if (s.now < s.nextMoanAt) return;
+  const quiet = s.perk === 'ironWill';
+  s.events.push({ type: 'moan', quiet });
+  if (!quiet) emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS, 'lastMoanNoiseAt');
+  s.nextMoanAt = next();
+}
+
 export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
@@ -108,10 +122,11 @@ export function step(s, input, dt) {
   }
   if (s.quiz && s.now >= s.quiz.until) answerQuiz(s, false);
 
+  injury(s);
   regress(s, input);
-  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen };
+  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood };
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
-    if (e.type === 'hit' && hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost';
+    if (e.type === 'hit') { s.events.push({ type: 'hit' }); if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
     else if (e.type === 'break') breakGenerator(s, e.genId);
   }
   s.noises = s.noises.filter((n) => n.t > s.now - NOISE_KEEP);
