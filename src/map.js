@@ -26,10 +26,11 @@ export const isSolid = (map, tx, ty) => {
 };
 
 // Solid rects [x0, y0, x1, y1] (world coords) of one tile. '#': centre square + arms to '#','W','P','D' neighbours;
-// 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G', out of map: whole tile.
+// 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G' (body only): whole tile; out of map: whole tile.
 export function solidRects(map, tx, ty, sight = false) {
   const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
-  if (c === undefined || c === 'G') return [[tx, ty, tx + 1, ty + 1]];
+  if (c === 'G') return sight ? [] : [[tx, ty, tx + 1, ty + 1]]; // author: a generator does not block sight
+  if (c === undefined) return [[tx, ty, tx + 1, ty + 1]];
   if (c === '#') {
     const r = [[cx - h, cy - h, cx + h, cy + h]];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])

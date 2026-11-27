@@ -160,3 +160,9 @@ test('thin walls: closer approach, sealed L corner, 1-tile pallet gap, sight thr
   assert.ok(hasLineOfSight(lone, { x: 0.5, y: 1.1 }, { x: 2.5, y: 1.1 }));
   assert.ok(!hasLineOfSight(lone, { x: 0.5, y: 1.5 }, { x: 2.5, y: 1.5 }));
 });
+
+test('a generator blocks bodies but not sight', () => {
+  const m = parseMap(['#####', '#.G.#', '#####']);
+  assert.ok(hasLineOfSight(m, { x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }));
+  assert.ok(!canWalk(m, { x: 1.5, y: 1.5 }, { x: 3.5, y: 1.5 }, CONFIG.ENTITY_RADIUS));
+});
