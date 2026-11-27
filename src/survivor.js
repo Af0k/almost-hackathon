@@ -24,10 +24,11 @@ export function vaultPlan(s, map, ws, now) {
   const from = { x: s.x, y: s.y };
   const nl = Math.hypot(to.x - from.x, to.y - from.y);
   const speed = Math.hypot(s.vx, s.vy);
-  const aligned = speed > 0 && nl > 0 &&
-    (s.vx * (to.x - from.x) + s.vy * (to.y - from.y)) / (speed * nl) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
-  const fast = speed >= CONFIG.VAULT_FAST_SPEED_FRAC * CONFIG.SURVIVOR_SPEED && aligned;
-  const kind = pal ? (fast ? 'fast' : 'slow') : speed <= s.walkSpeed + 1e-6 ? 'slow' : fast ? 'fast' : 'medium';
+  const isFast = (vx, vy, sp = Math.hypot(vx, vy)) => sp >= CONFIG.VAULT_FAST_SPEED_FRAC * CONFIG.SURVIVOR_SPEED && nl > 0 &&
+    (vx * (to.x - from.x) + vy * (to.y - from.y)) / (sp * nl) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
+  // the body stops at the sill a moment before the key press: a run that just ended still counts
+  const fast = isFast(s.vx, s.vy) || (s.fastV && now - s.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME && isFast(s.fastV.vx, s.fastV.vy));
+  const kind = pal ? (fast ? 'fast' : 'slow') : fast ? 'fast' : speed <= s.walkSpeed + 1e-6 ? 'slow' : 'medium';
   const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
   return { from, to, start: now, until: now + time, key: t.key, kind, pallet: !!pal };
 }
@@ -59,6 +60,7 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
   const mx = p.x - s.x, my = p.y - s.y;
   s.stride += Math.hypot(mx, my); s.x = p.x; s.y = p.y;
   s.vx = mx / dt; s.vy = my / dt;
+  if (Math.hypot(s.vx, s.vy) >= CONFIG.VAULT_FAST_SPEED_FRAC * CONFIG.SURVIVOR_SPEED) s.fastV = { vx: s.vx, vy: s.vy, t: now };
 }
 
 // Hold E on a closed chest (CHEST_TIME) or hold H when hurt with a medkit (HEAL_TIME); a fresh E press picks up a ground item.

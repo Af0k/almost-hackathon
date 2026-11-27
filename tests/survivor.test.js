@@ -219,3 +219,18 @@ test('stride sums the distance walked and stays put while standing', () => {
   run(s, { dx: 0, dy: 0 }, corridor, ws, 2, 1);
   near(s.stride, 4.0, 0.02);
 });
+
+test('fast vault keeps momentum for a moment after the body hits the window', () => {
+  const m = parseMap(['#####', '#...#', '#...#', '#...#', '#...#', '#...#', '##W##', '#...#', '#####']);
+  const kindAfter = (late) => {
+    const s = createSurvivor({ x: 2.5, y: 1.5 }), ws = createWindowState(); let now = 0, stuck = null;
+    for (let i = 0; i < 300 && !s.vault; i++) {
+      const press = stuck !== null && now - stuck >= late - 1e-9;
+      updateSurvivor(s, { dx: 0, dy: 1, run: true, vault: press }, m, ws, now, 1 / 60); now += 1 / 60;
+      if (stuck === null && Math.hypot(s.vx, s.vy) < 0.1) stuck = now;
+    }
+    return s.vault?.kind;
+  };
+  assert.equal(kindAfter(0.1), 'fast');
+  assert.equal(kindAfter(0.5), 'slow');
+});
