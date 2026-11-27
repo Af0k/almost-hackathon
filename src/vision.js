@@ -1,4 +1,5 @@
-import { solidRects } from './map.js';
+import { solidRects, moveWithCollision } from './map.js';
+import { CONFIG } from './config.js';
 
 // first entry t >= 0 of the ray (from, d) into a rect (slab method); 0 if it starts inside; Infinity if missed
 function rayRect(from, dx, dy, [x0, y0, x1, y1]) {
@@ -35,4 +36,20 @@ export function visibilityPolygon(map, from, radius, rays, a0 = 0, span = 2 * Ma
     pts.push({ x: from.x + dx * t, y: from.y + dy * t });
   }
   return pts;
+}
+
+// Union of visibility polygons from the centre and 4 eye points pushed out up to VISION_PEEK (stopping at walls), like DBD's peeking camera.
+// shortcut: peek polygons use half the rays, raise if edges look jagged.
+export function peekPolygons(map, from, radius, rays) {
+  const out = [visibilityPolygon(map, from, radius, rays)];
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    let p = from;
+    for (let i = 0; i < 7; i++) { // small steps so a thin wall is never jumped
+      const q = moveWithCollision(map, p, dx * CONFIG.VISION_PEEK / 7, dy * CONFIG.VISION_PEEK / 7, 0.05);
+      if (q.x === p.x && q.y === p.y) break;
+      p = q;
+    }
+    out.push(visibilityPolygon(map, p, radius, rays >> 1));
+  }
+  return out;
 }

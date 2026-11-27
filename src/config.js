@@ -93,6 +93,7 @@ export const CONFIG = {
   FLASH_BLIND_TIME: 2.5,
   VISION_RADIUS: 10,
   VISION_RAYS: 360,
+  VISION_PEEK: 0.7, // eye points around the body for corner peeking
   TERROR_RADIUS: 16,
   HEARTBEAT_SLOW: 1.2,
   HEARTBEAT_FAST: 0.4,

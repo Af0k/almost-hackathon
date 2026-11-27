@@ -2,7 +2,7 @@ import { isLockedForSurvivor } from './windows.js';
 import { isHoriz, solidRects } from './map.js';
 import { CONFIG } from './config.js';
 import { hints } from './hints.js';
-import { visibilityPolygon } from './vision.js';
+import { visibilityPolygon, peekPolygons } from './vision.js';
 
 const PALETTE = {
   shadow: 'rgba(3,4,10,0.76)', light: 'rgba(255,50,40,', floor: '#1a1f29', grid: '#222836', wall: '#2f3646', wallTop: '#4a5368',
@@ -195,12 +195,15 @@ export function render(ctx, s, view = {}) {
   }
 
   const sv = s.survivor, h = s.hunter, V = CONFIG.VISION_RADIUS;
-  const poly = visibilityPolygon(m, sv, V, CONFIG.VISION_RAYS);
+  const polys = peekPolygons(m, sv, V, CONFIG.VISION_RAYS);
   const trace = (pts) => { ctx.moveTo(pts[0].x * T, pts[0].y * T); for (const p of pts) ctx.lineTo(p.x * T, p.y * T); ctx.closePath(); };
   ctx.fillStyle = PALETTE.shadow;
-  ctx.beginPath(); ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); trace(poly); ctx.fill('evenodd');
+  ctx.save(); // shadow = outside every polygon: clip to each complement in turn (clips intersect)
+  for (const poly of polys) { ctx.beginPath(); ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); trace(poly); ctx.clip('evenodd'); }
+  ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);
+  ctx.restore();
   ctx.save();
-  ctx.beginPath(); trace(poly); ctx.clip();
+  ctx.beginPath(); for (const poly of polys) trace(poly); ctx.clip(); // nonzero: union (all polys wind the same way)
   const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
   vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
   ctx.fillStyle = vg; ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);

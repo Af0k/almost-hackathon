@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMap } from '../src/map.js';
-import { visibilityPolygon } from '../src/vision.js';
+import { visibilityPolygon, peekPolygons } from '../src/vision.js';
 
 const wall = '#'.repeat(32);
 const rows = (patch = {}) => [wall, ...Array.from({ length: 30 }, (_, i) => {
@@ -32,4 +32,21 @@ test('the map edge is solid', () => {
   const p = visibilityPolygon(room, { x: 1.5, y: 1.5 }, 10, 4);
   near(p[2].x, 0.7); near(p[2].y, 1.5);   // left
   near(p[3].y, 0.7); near(p[3].x, 1.5);   // up
+});
+
+// point in polygon (even-odd)
+const inside = (poly, p) => poly.reduce((c, a, i) => { const b = poly[(i + 1) % poly.length]; return c ^ ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y)); }, 0) === 1;
+const seen = (m, from, p) => peekPolygons(m, from, 10, 360).some((q) => inside(q, p));
+test('peek sees around a thin-wall corner; far walls still hide', () => {
+  const m = parseMap(rows({ 14: { 13: '#' }, 15: { 13: '#' }, 16: { 13: '#' } })); // thin wall column x=13, y 14.3..16.7
+  const sv = { x: 12.5, y: 16.5 };
+  assert.equal(inside(visibilityPolygon(m, sv, 10, 360), { x: 15, y: 16.9 }), false); // hidden from the centre alone
+  assert.equal(seen(m, sv, { x: 15, y: 16.9 }), true);
+  const far = parseMap(rows({ 16: { 17: '#', 18: '#', 19: '#' }, 15: { 17: '#', 18: '#', 19: '#' }, 17: { 17: '#', 18: '#', 19: '#' } }));
+  assert.equal(seen(far, { x: 10.5, y: 16.5 }, { x: 22.5, y: 16.5 }), false);
+});
+test('a peek point never ends inside a wall', () => {
+  // an eye point inside a wall would give a collapsed polygon (every vertex at the eye); the +x eye must stop before the wall
+  const polys = peekPolygons(parseMap(rows({ 16: { 13: '#' } })), { x: 12.5, y: 16.5 }, 10, 8);
+  for (const poly of polys) assert.ok(poly.some((q) => Math.hypot(q.x - poly[0].x, q.y - poly[0].y) > 1));
 });
