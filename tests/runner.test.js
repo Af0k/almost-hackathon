@@ -49,3 +49,13 @@ test('load-error rejects ready', async () => {
   const r = createRunner({ makeWorker, timeoutMs: 50 });
   await assert.rejects(r.ready, /boom/);
 });
+
+test('worker script error (e.g. importScripts fails) rejects ready instead of hanging', async () => {
+  const makeWorker = () => {
+    const w = { postMessage() {}, terminate() {}, onmessage: null, onerror: null };
+    setTimeout(() => w.onerror({ message: 'NetworkError: importScripts failed' }), 0);
+    return w;
+  };
+  const r = createRunner({ makeWorker, timeoutMs: 50 });
+  await assert.rejects(r.ready, /importScripts failed/);
+});

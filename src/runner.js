@@ -11,6 +11,7 @@ export function createRunner({ makeWorker, timeoutMs = CONFIG.RUN_TIMEOUT_MS }) 
         if (e.data.type === 'ready') resolve();
         else if (e.data.type === 'load-error') reject(new Error(e.data.message));
       };
+      w.onerror = (e) => reject(new Error(e.message || 'Python worker failed to start'));
     });
     workerReady.catch(() => {}); // rejection is surfaced via ready/run, not as unhandled
   }

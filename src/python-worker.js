@@ -1,5 +1,5 @@
-const PYODIDE_VERSION = "314.0.8";
-importScripts(`https://cdn.jsdelivr.net/pyodide/v${PYODIDE_VERSION}/full/pyodide.js`);
+// Module worker: Pyodide 314+ refuses to run in classic workers.
+import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
 
 const ready = (async () => {
   const pyodide = await loadPyodide();

@@ -140,3 +140,11 @@ test('hunter vaults a window in 1.7 s', () => {
   assert.ok(Math.abs(ended - started - CONFIG.VAULT_TIME_HUNTER) <= 0.1, `${ended - started}`);
   assert.ok(h.y > 2.9);
 });
+
+test('a noise landing on a window tile does not trap the hunter inside the window', () => {
+  // corridor | window | corridor; noise point lies exactly on the window tile
+  const { h, world } = mk(['#######', '#.....#', '###W###', '#.....#', '#######'], 3.5, 1.5);
+  world.noises.push({ x: 3.5, y: 2.5, t: 0.01, radius: Infinity });
+  run(h, world, 0.02, 10);
+  assert.notEqual(world.map.tiles[Math.floor(h.y)][Math.floor(h.x)], 'W', `hunter stuck in window at ${h.x},${h.y}`);
+});

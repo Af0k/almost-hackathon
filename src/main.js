@@ -9,7 +9,7 @@ import { render } from './render.js';
 
 const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
-const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js') });
+const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
 let state, perk, openGen = null, quizShown = false, last = 0, ended = false, looping = false, vaultPressed = false;
 const keys = new Set();
@@ -37,7 +37,7 @@ addEventListener('keydown', (e) => {
     if (e.repeat || openGen || state?.status !== 'playing') return;
     const sv = state.survivor, dist = (g) => Math.hypot(g.x - sv.x, g.y - sv.y);
     const near = state.gens.filter((g) => !g.fixed && dist(g) <= 1.2).sort((a, b) => dist(a) - dist(b))[0];
-    if (near) { openGen = near; editor.open(near); }
+    if (near) { e.preventDefault(); openGen = near; editor.open(near); } // else the "e" lands in the just-focused textarea
     return;
   }
   if (e.key.startsWith('Arrow')) e.preventDefault();

@@ -35,7 +35,9 @@ function advance(h, map, goal, now, dt) {
   if (!path) return 'nopath';
   h.path = path;
   if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W') {
-    h.vault = { to: path[1] || path[0], until: now + CONFIG.VAULT_TIME_HUNTER };
+    // land on the far side of the window, mirrored from our tile: path[1] may be missing or be the window itself
+    const c = centre(h.x, h.y), w = path[0];
+    h.vault = { to: { x: 2 * w.x - c.x, y: 2 * w.y - c.y }, until: now + CONFIG.VAULT_TIME_HUNTER };
     return 'moving';
   }
   let t = path.length ? path[0] : goal;
