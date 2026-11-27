@@ -9,7 +9,7 @@ const NOISE_KEEP = 10;
 export function createGame({ map, tasks, questions = [], perk, rng = Math.random }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
-    quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
+    quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
     s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, failedOnce: false, runLockedUntil: 0 });
@@ -139,6 +139,8 @@ export function useToolbox(s, task) {
   if (it?.kind !== 'toolbox') return null;
   const line = buggyLine(task);
   if (line === null) return null;
+  if (s.hintedTasks.has(task.id)) return line; // re-showing a hint already paid for is free
+  s.hintedTasks.add(task.id);
   if (--it.charges <= 0) sv.item = null;
   s.events.push({ type: 'toolbox' });
   return line;

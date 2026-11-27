@@ -327,8 +327,11 @@ test('buggyLine: first differing line (1-based); toolbox: 3 uses then gone', () 
   assert.equal(buggyLine(t), 2); assert.equal(buggyLine({ buggy: 'a', solution: 'a' }), null);
   const g = mk(); assert.equal(useToolbox(g, t), null, 'no toolbox');
   g.survivor.item = { kind: 'toolbox', charges: CONFIG.ITEM_CHARGES.toolbox };
-  assert.equal(useToolbox(g, t), 2); assert.equal(useToolbox(g, t), 2); assert.equal(g.survivor.item.charges, 1);
-  assert.equal(useToolbox(g, t), 2); assert.equal(g.survivor.item, null); assert.equal(useToolbox(g, t), null);
+  const T = (id) => ({ ...t, id });
+  assert.equal(useToolbox(g, T('a')), 2); assert.equal(useToolbox(g, T('a')), 2, 're-hint is free');
+  assert.equal(g.survivor.item.charges, 2);
+  assert.equal(useToolbox(g, T('b')), 2); assert.equal(useToolbox(g, T('c')), 2);
+  assert.equal(g.survivor.item, null); assert.equal(useToolbox(g, T('d')), null);
   assert.equal(events(g, 'toolbox').length, 3);
 });
 
