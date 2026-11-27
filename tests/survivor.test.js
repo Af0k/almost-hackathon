@@ -68,10 +68,12 @@ test('vault takes 0.5s and moves to other side', () => {
   const s = createSurvivor({ x: 2.5, y: 1.7 }); s.vy = CONFIG.SURVIVOR_SPEED;
   updateSurvivor(s, { dx: 0, dy: 1, vault: true }, vmap, ws, 0, 0.05);
   assert.ok(s.vault);
-  updateSurvivor(s, { dx: 1, dy: 0 }, vmap, ws, 0.25, 0.05);
+  const { sillAt, until } = s.vault;
+  updateSurvivor(s, { dx: 1, dy: 0 }, vmap, ws, sillAt + 0.25, 0.05);
   assert.ok(s.vault);
   near(s.x, 2.5);
-  updateSurvivor(s, { dx: 0, dy: 0 }, vmap, ws, 0.5, 0.05);
+  assert.equal(until - sillAt, CONFIG.VAULT_TIME_FAST);
+  updateSurvivor(s, { dx: 0, dy: 0 }, vmap, ws, until, 0.05);
   assert.equal(s.vault, null);
   assert.deepEqual([s.x, s.y], [2.5, 3.5]);
   assert.equal(ws.get('2,2').length, 1);
@@ -137,7 +139,7 @@ test('vault kinds: fast / medium / slow from real speed and angle', () => {
     s.vx = vx; s.vy = vy;
     updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
     assert.equal(s.vault.kind, kind);
-    near(s.vault.until - s.vault.start, secs, 1e-9);
+    near(s.vault.until - s.vault.sillAt, secs, 1e-9); // crossing time; the approach to the sill comes on top
   }
 });
 
@@ -253,7 +255,7 @@ test('vault zone: starts from a corner, not outside it', () => {
 
 test('vault zone: slides to the sill, then crosses; never inside a wall', () => {
   const s = tryVault(3.4, 1.3);
-  const v = s.vault, snap = v.start + (v.until - v.start) * CONFIG.VAULT_SNAP_FRAC;
+  const v = s.vault, snap = v.sillAt;
   near(v.sill.x, 2.5); near(v.sill.y, 1.95);
   updateSurvivor(s, { dx: 0, dy: 0 }, vmap, createWindowState(), snap / 2, 0.05);
   assert.ok(s.x < 3.4 && s.x > 2.5 && s.y > 1.3 && s.y < 1.95);
@@ -273,4 +275,27 @@ test('running diagonally into a wall slides along it (DBD), does not stick', () 
   const s = createSurvivor({ x: 2.5, y: 1.5 });
   run(s, { dx: 1, dy: -1, run: true }, m, createWindowState(), 0, 1); // pressed into the top wall
   assert.ok(s.x - 2.5 > 0.6 * CONFIG.SURVIVOR_SPEED * Math.SQRT1_2, `slid only ${(s.x - 2.5).toFixed(2)}`);
+});
+
+test('fast vault from the zone edge: approach at running speed, then exactly VAULT_TIME_FAST', () => {
+  const v = tryVault(2.5, 1.0, 0, CONFIG.SURVIVOR_SPEED).vault;
+  assert.equal(v.kind, 'fast');
+  near(v.sillAt - v.start, 0.95 / CONFIG.SURVIVOR_SPEED, 1e-9);
+  near(v.until - v.sillAt, CONFIG.VAULT_TIME_FAST, 1e-9);
+  const s = createSurvivor({ x: 2.5, y: 1.0 }), ws = createWindowState(); s.vy = CONFIG.SURVIVOR_SPEED;
+  let now = 0, px = s.x, py = s.y, worst = 0;
+  updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, ws, now, 0.02);
+  for (now = 0.02; s.vault; now += 0.02) { updateSurvivor(s, { dx: 0, dy: 0 }, vmap, ws, now, 0.02); worst = Math.max(worst, Math.hypot(s.x - px, s.y - py) / 0.02); px = s.x; py = s.y; }
+  assert.ok(worst <= CONFIG.SURVIVOR_SPEED * 1.05, `peak ${worst}`);
+});
+
+test('fast vault pressed at the sill keeps VAULT_TIME_FAST', () => {
+  const v = tryVault(2.5, 1.95, 0, CONFIG.SURVIVOR_SPEED).vault;
+  near(v.until - v.start, CONFIG.VAULT_TIME_FAST, 1e-9);
+});
+
+test('medium and slow vaults add the approach at walking pace to their crossing time', () => {
+  const m = tryVault(2.5, 1.0, 2.83, 2.83).vault, sl = tryVault(2.5, 1.0).vault, w = createSurvivor({ x: 0, y: 0 }).walkSpeed;
+  near(m.until - m.sillAt, CONFIG.VAULT_TIME_MEDIUM, 1e-9); assert.ok(m.sillAt - m.start <= 0.95 / w + 1e-9);
+  near(sl.until - sl.sillAt, CONFIG.VAULT_TIME_SLOW, 1e-9); near(sl.sillAt - sl.start, 0.95 / w, 1e-9);
 });

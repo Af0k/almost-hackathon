@@ -24,7 +24,6 @@ export const CONFIG = {
   VAULT_TIME_HUNTER: 1.7,
   VAULT_ZONE_DEPTH: 1.5, // vault zone: max distance from a window / dropped pallet along the crossing axis
   VAULT_ZONE_SIDE: 1.0, // ... and along the wall
-  VAULT_SNAP_FRAC: 0.3, // share of the vault time spent sliding to the near-side sill
   PALLET_REACH: 1.0, // survivor within this of the tile centre can drop / vault it
   PALLET_STUN_RADIUS: 0.8, // hunter body overlap: tile half (0.5) + body radius (0.3), Chebyshev
   PALLET_DROP_TIME: 0.5, // the drop is an action; the tile falls and the stun lands at half of it

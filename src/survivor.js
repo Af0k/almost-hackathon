@@ -37,7 +37,9 @@ export function vaultPlan(s, map, ws, now) {
   const fast = isFast(s.vx, s.vy) || (s.fastV && now - s.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME && isFast(s.fastV.vx, s.fastV.vy));
   const kind = pal ? (fast ? 'fast' : 'slow') : fast ? 'fast' : speed <= s.walkSpeed + 1e-6 ? 'slow' : 'medium';
   const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
-  return { from, to, start: now, until: now + time, sill, key: t.key, kind, pallet: pal };
+  // approach to the sill at running (fast) or current/walking pace, then the fixed crossing time
+  const sillAt = now + Math.hypot(sill.x - from.x, sill.y - from.y) / (kind === 'fast' ? CONFIG.SURVIVOR_SPEED : Math.max(speed, s.walkSpeed));
+  return { from, to, start: now, sillAt, until: sillAt + time, sill, key: t.key, kind, pallet: pal };
 }
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
@@ -49,8 +51,7 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
       if (!s.vault.pallet) recordSurvivorVault(ws, s.vault.key, now);
       s.vault = null;
     } else {
-      const v = s.vault, k = (now - v.start) / (v.until - v.start), f = CONFIG.VAULT_SNAP_FRAC;
-      const [a, b, u] = k < f ? [v.from, v.sill, k / f] : [v.sill, v.to, (k - f) / (1 - f)];
+      const v = s.vault, [a, b, u] = now < v.sillAt ? [v.from, v.sill, (now - v.start) / (v.sillAt - v.start)] : [v.sill, v.to, (now - v.sillAt) / (v.until - v.sillAt)];
       s.x = a.x + (b.x - a.x) * u; s.y = a.y + (b.y - a.y) * u;
     }
     return;
