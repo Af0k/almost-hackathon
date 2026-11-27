@@ -92,6 +92,17 @@ function drawExhaustion(ctx, s, W) {
   ctx.fillStyle = PALETTE.bone; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(s.exhaustLeft), cx, cy + 18); ctx.lineWidth = 1;
 }
 
+// loud fast vault: red ring around the survivor (not when reduced) + text under the exhaustion badge
+function drawReveal(ctx, s, cam, T, reduced, W) {
+  const age = s.now - s.revealAt;
+  if (age < 0 || age >= CONFIG.REVEAL_SHOW_TIME) return;
+  if (!reduced) {
+    ctx.strokeStyle = `rgba(255,50,40,${1 - age / CONFIG.REVEAL_SHOW_TIME})`; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc((s.survivor.x - cam.x) * T, (s.survivor.y - cam.y) * T, (0.5 + 2.5 * age / CONFIG.REVEAL_SHOW_TIME) * T, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
+  }
+  ctx.fillStyle = '#ff6b6b'; ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Тебе засвітило!', W / 2, 92);
+}
+
 export function render(ctx, s, view = {}) {
   const { canvas } = ctx, m = s.map, T = CONFIG.TILE_PX;
   const cam = camera(s.survivor, m, canvas.width / T, canvas.height / T);
@@ -233,4 +244,5 @@ export function render(ctx, s, view = {}) {
   if (s.spineChill) { ctx.fillStyle = '#ff6b6b'; ctx.fillText('Мороз по шкірі: він дивиться на тебе', 220, 24); ctx.fillStyle = PALETTE.bone; }
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
   drawExhaustion(ctx, s, canvas.width);
+  drawReveal(ctx, s, cam, T, reduced, canvas.width);
 }

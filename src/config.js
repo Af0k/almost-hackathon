@@ -15,6 +15,7 @@ export const CONFIG = {
   VAULT_FAST_ANGLE_DEG: 30,
   VAULT_NOISE_RADIUS: 12,
   VAULT_NOISE_ERROR: 1,
+  REVEAL_SHOW_TIME: 1.5,
   VAULT_TIME_HUNTER: 1.7,
   PALLET_REACH: 1.0, // survivor within this of the tile centre can drop / vault it
   PALLET_STUN_RADIUS: 0.8, // hunter body overlap: tile half (0.5) + body radius (0.3), Chebyshev

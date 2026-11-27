@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const MAP = { hit: 'hit', vault: 'vault', stage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak' };
+const MAP = { hit: 'hit', reveal: 'reveal', hunterVault: 'hunterVault', stage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak' };
 
 export function beatInterval(d) {
   if (d > CONFIG.TERROR_RADIUS) return null;
@@ -15,7 +15,7 @@ export function createSound(synth) {
     tick(s) {
       if (s !== seen) { seen = s; nextBeat = 0; } // restart = new state object
       for (const e of s.events.splice(0)) {
-        const n = e.type === 'moan' ? (e.quiet ? 'moanQuiet' : 'moan') : MAP[e.type];
+        const n = e.type === 'moan' ? (e.quiet ? 'moanQuiet' : 'moan') : e.type === 'vault' ? 'vault' + e.kind[0].toUpperCase() + e.kind.slice(1) : MAP[e.type];
         if (n) play(n);
       }
       const iv = beatInterval(Math.hypot(s.hunter.x - s.survivor.x, s.hunter.y - s.survivor.y));

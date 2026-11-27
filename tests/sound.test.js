@@ -14,12 +14,18 @@ test('beatInterval: none beyond the terror radius, faster when closer', () => {
   assert.ok(beatInterval(5) < beatInterval(12));
 });
 
+test('each vault kind, reveal, hunterVault and palletDrop play their own sound', () => {
+  const { played, sound } = rig();
+  sound.tick(mk(30, [{ type: 'vault', kind: 'fast' }, { type: 'vault', kind: 'medium' }, { type: 'vault', kind: 'slow' }, { type: 'reveal' }, { type: 'hunterVault' }, { type: 'palletDrop' }]));
+  assert.deepEqual(played, ['vaultFast', 'vaultMedium', 'vaultSlow', 'reveal', 'hunterVault', 'palletDrop']);
+});
+
 test('events map to sounds and are drained', () => {
   const { played, sound } = rig();
-  const s = mk(30, ['hit', 'vault', 'stage', 'chest', 'heal', 'pickup', 'blind'].map((type) => ({ type })));
+  const s = mk(30, ['hit', 'stage', 'chest', 'heal', 'pickup', 'blind'].map((type) => ({ type })));
   s.events.splice(1, 0, { type: 'moan', quiet: false }, { type: 'moan', quiet: true });
   sound.tick(s);
-  assert.deepEqual(played, ['hit', 'moan', 'moanQuiet', 'vault', 'stage', 'chest', 'heal', 'pickup', 'blind']);
+  assert.deepEqual(played, ['hit', 'moan', 'moanQuiet', 'stage', 'chest', 'heal', 'pickup', 'blind']);
   assert.equal(s.events.length, 0);
 });
 

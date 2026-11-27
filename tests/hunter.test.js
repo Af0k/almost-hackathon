@@ -206,6 +206,13 @@ test('hunter vaults a window in 1.7 s', () => {
   assert.ok(h.y > 2.9);
 });
 
+test('hunter vault start pushes exactly one hunterVault event', () => {
+  const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 99, 99, { noises: [{ x: 2.5, y: 3.5, t: 0.01, radius: Infinity }] });
+  world.map.tiles[1][1] = '#'; world.map.tiles[1][3] = '#'; world.map.tiles[3][1] = '#'; world.map.tiles[3][3] = '#';
+  h.dir = { x: 0, y: 1 };
+  assert.equal(run(h, world, 0, 4).ev.filter((e) => e.type === 'hunterVault').length, 1);
+});
+
 test('a noise landing on a window tile does not trap the hunter inside the window', () => {
   // corridor | window | corridor; noise point lies exactly on the window tile
   const { h, world } = mk(['#######', '#.....#', '###W###', '#.....#', '#######'], 3.5, 1.5);

@@ -11,7 +11,7 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
-    exhaustLeft: 0, quietVaultAt: -Infinity, spineChill: false };
+    exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false };
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
     s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, runLockedUntil: 0 });
@@ -171,10 +171,13 @@ export function step(s, input, dt) {
   if (s.survivor.running && !wasRunning && s.perks.has('sprint')) haste(s, true);
   if (prevVault?.kind === 'fast' && !s.survivor.vault && s.perks.has('lightStep')) haste(s, true);
   const v = s.survivor.vault;
-  if (v && v.start === s.now) s.events.push({ type: 'vault' });
+  if (v && v.start === s.now) s.events.push({ type: 'vault', kind: v.kind });
   const hush = v && v.start === s.now && v.kind === 'fast' && s.perks.has('quietVault') && s.now - s.quietVaultAt >= CONFIG.QUIET_VAULT_COOLDOWN;
   if (hush) s.quietVaultAt = s.now;
-  if (v && v.start === s.now && v.kind !== 'slow' && !hush) emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
+  if (v && v.start === s.now && !hush) {
+    if (v.kind === 'fast') { emitNoise(s, s.survivor, 0, Infinity, 'lastFastVaultAt'); s.revealAt = s.now; s.events.push({ type: 'reveal' }); } // loud: the hunter learns the exact spot
+    else if (v.kind === 'medium') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
+  }
 
   if (input.editorGenId != null && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {
     s.quiz = { question: s.questions[Math.floor(s.rng() * s.questions.length)], until: s.now + CONFIG.QUIZ_TIME + (s.perks.has('codeReview') ? CONFIG.QUIZ_EXTRA_TIME : 0) };

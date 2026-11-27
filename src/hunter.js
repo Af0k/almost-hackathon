@@ -132,6 +132,12 @@ export function blindHunter(h, map, from, now, until) {
 }
 
 export function updateHunter(h, world, now, dt, rng) {
+  const had = h.vault, events = update(h, world, now, dt, rng);
+  if (h.vault && !had) events.push({ type: 'hunterVault' });
+  return events;
+}
+
+function update(h, world, now, dt, rng) {
   const { map, survivor: s } = world;
   const events = [];
   h.pvx = h.vx; h.pvy = h.vy; h.vx = h.vy = 0; // standing ticks end at rest; stepToward sets the real velocity
@@ -185,7 +191,7 @@ export function updateHunter(h, world, now, dt, rng) {
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
     else if (sees && dist(h, s) <= CONFIG.LUNGE_RANGE && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
       h.lunge = { until: now + CONFIG.LUNGE_TIME };
-      return updateHunter(h, world, now, dt, rng);
+      return update(h, world, now, dt, rng);
     } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, CONFIG.HUNTER_SPEED, dt);
     else if (advance(h, map, sees ? s : h.lastSeen, now, dt) === 'nopath') toPatrol(h, world, rng);
     return events;

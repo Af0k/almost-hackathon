@@ -73,7 +73,7 @@ test('survivor vaults a dropped pallet: fast 0.5 s at speed and aligned, else sl
   const fast = vaultAt(4);
   assert.equal(fast.survivor.vault.kind, 'fast');
   assert.ok(Math.abs(fast.survivor.vault.until - fast.survivor.vault.start - CONFIG.VAULT_TIME_FAST) < 1e-9);
-  assert.ok(fast.noises.some((n) => n.radius === CONFIG.VAULT_NOISE_RADIUS));
+  assert.ok(fast.noises.some((n) => n.radius === Infinity));
   run(fast, idle, 1);
   assert.ok(fast.survivor.x >= 5.5, 'landed past the pallet (then coasts on the kept velocity)');
   const slow = vaultAt(3.5);
