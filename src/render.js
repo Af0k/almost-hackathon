@@ -79,6 +79,19 @@ function drawHunter(ctx, s, reduced, T) {
   });
 }
 
+// DBD-style exhaustion badge: ring = time left (amber frozen while running, bone recovering), heart filled red in its lower third
+function drawExhaustion(ctx, s, W) {
+  if (s.exhaustLeft <= 0) return;
+  const cx = W / 2, cy = 34, r = 22;
+  ctx.fillStyle = 'rgba(10,12,18,0.8)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = s.survivor.running ? PALETTE.amber : PALETTE.bone;
+  ctx.beginPath(); ctx.arc(cx, cy, r - 1.5, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * s.exhaustLeft / CONFIG.EXHAUSTION_TIME); ctx.stroke();
+  const heart = () => { ctx.beginPath(); ctx.moveTo(cx, cy + 6); ctx.arc(cx - 4, cy - 4, 5, Math.PI * 0.75, 0); ctx.arc(cx + 4, cy - 4, 5, Math.PI, Math.PI * 0.25); ctx.closePath(); };
+  ctx.save(); heart(); ctx.clip(); ctx.fillStyle = PALETTE.blood; ctx.fillRect(cx - 10, cy + 6 - 11 / 3, 20, 11); ctx.restore();
+  ctx.lineWidth = 1.5; ctx.strokeStyle = PALETTE.bone; heart(); ctx.stroke();
+  ctx.fillStyle = PALETTE.bone; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(s.exhaustLeft), cx, cy + 18); ctx.lineWidth = 1;
+}
+
 export function render(ctx, s, view = {}) {
   const { canvas } = ctx, m = s.map, T = CONFIG.TILE_PX;
   const cam = camera(s.survivor, m, canvas.width / T, canvas.height / T);
@@ -219,4 +232,5 @@ export function render(ctx, s, view = {}) {
   ctx.font = `bold 18px ${FONT}`;
   if (s.spineChill) { ctx.fillStyle = '#ff6b6b'; ctx.fillText('Мороз по шкірі: він дивиться на тебе', 220, 24); ctx.fillStyle = PALETTE.bone; }
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
+  drawExhaustion(ctx, s, canvas.width);
 }

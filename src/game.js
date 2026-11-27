@@ -11,7 +11,7 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
-    exhaustedUntil: 0, quietVaultAt: -Infinity, spineChill: false };
+    exhaustLeft: 0, quietVaultAt: -Infinity, spineChill: false };
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
     s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, runLockedUntil: 0 });
@@ -52,9 +52,9 @@ const failNoise = (s) => emitNoise(s, s.survivor, CONFIG.NOISE_ERROR);
 
 // shared exhaustion: Sprint/Light Step need it ready and start it; Adrenaline ignores it and doesn't start it
 function haste(s, exhausts) {
-  if (exhausts && s.now < s.exhaustedUntil) return;
+  if (exhausts && s.exhaustLeft > 0) return;
   s.survivor.hasteUntil = Math.max(s.survivor.hasteUntil, s.now + CONFIG.PERK_HASTE_TIME);
-  if (exhausts) s.exhaustedUntil = s.now + CONFIG.EXHAUSTION_TIME;
+  if (exhausts) s.exhaustLeft = CONFIG.EXHAUSTION_TIME;
 }
 
 export function applyRunResult(s, genId, r) {
@@ -166,6 +166,7 @@ export function step(s, input, dt) {
   if (done) s.events.push({ type: done });
   if (input.vault && !s.survivor.vault && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
+  if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
   if (s.survivor.running && !wasRunning && s.perks.has('sprint')) haste(s, true);
   if (prevVault?.kind === 'fast' && !s.survivor.vault && s.perks.has('lightStep')) haste(s, true);

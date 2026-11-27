@@ -352,8 +352,8 @@ const fixAll = (g) => { for (const x of g.gens) for (let k = 0; k < 3; k++) appl
 test('Спринт: run start gives haste, then exhaustion blocks it for 40 s', () => {
   const g = park(mk({ perks: ['sprint'] }));
   step(g, runIn, 0.05); assert.ok(g.survivor.hasteUntil > g.now);
-  assert.equal(g.exhaustedUntil, g.now + CONFIG.EXHAUSTION_TIME);
-  run2(g, idle, 5); const before = g.survivor.hasteUntil;
+  assert.equal(g.exhaustLeft, CONFIG.EXHAUSTION_TIME);
+  run2(g, idle, 5); assert.ok(Math.abs(g.exhaustLeft - 35) < 1e-6); const before = g.survivor.hasteUntil;
   step(g, runIn, 0.05); assert.equal(g.survivor.hasteUntil, before);
   run2(g, idle, 40); step(g, runIn, 0.05); assert.ok(g.survivor.hasteUntil > before);
 });
@@ -362,15 +362,22 @@ test('Легкий крок: haste after a fast vault only; shares exhaustion wi
   const g = vaultGame(); g.perks = new Set(['lightStep', 'sprint']); g.hunter.recoverUntil = Infinity; g.survivor.vy = 4;
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05); assert.equal(g.survivor.vault.kind, 'fast');
   assert.equal(g.survivor.hasteUntil, 0);
-  run2(g, idle, 0.6); assert.ok(g.survivor.hasteUntil > g.now); assert.ok(g.exhaustedUntil > g.now);
+  run2(g, idle, 0.6); assert.ok(g.survivor.hasteUntil > g.now); assert.ok(g.exhaustLeft > 0);
   const slow = vaultGame(); slow.perks = new Set(['lightStep']);
   step(slow, { ...idle, vault: true }, 0.05); run2(slow, idle, 1.6);
   assert.equal(slow.survivor.hasteUntil, 0);
 });
 
+test('exhaustLeft freezes while running, drops by dt walking, standing', () => {
+  const g = park(mk()); g.exhaustLeft = 10;
+  run2(g, { ...idle, dx: 1, run: true }, 1); assert.equal(g.exhaustLeft, 10);
+  run2(g, { ...idle, dx: -1 }, 1); assert.ok(Math.abs(g.exhaustLeft - 9) < 1e-6);
+  run2(g, idle, 1); assert.ok(Math.abs(g.exhaustLeft - 8) < 1e-6);
+});
+
 test('haste on hit does not cause exhaustion', () => {
   const g = mk({ perks: ['sprint'] }); g.survivor.hasteUntil = 0;
-  step(g, idle, 0.05); assert.equal(g.exhaustedUntil, 0);
+  step(g, idle, 0.05); assert.equal(g.exhaustLeft, 0);
 });
 
 test('Тихо й швидко: fast vault silent once per 30 s', () => {
@@ -401,9 +408,9 @@ test('Мороз по шкірі: facing within 30 deg and 24 tiles, through wal
 });
 
 test('Адреналін: exit opening heals and hastes even while exhausted, no new exhaustion', () => {
-  const g = mk({ perks: ['adrenaline'] }); g.survivor.hits = 1; g.exhaustedUntil = 999;
+  const g = mk({ perks: ['adrenaline'] }); g.survivor.hits = 1; g.exhaustLeft = 999;
   fixAll(g); assert.equal(g.exitOpen, true); assert.equal(g.survivor.hits, 0);
-  assert.equal(g.survivor.hasteUntil, g.now + CONFIG.PERK_HASTE_TIME); assert.equal(g.exhaustedUntil, 999);
+  assert.equal(g.survivor.hasteUntil, g.now + CONFIG.PERK_HASTE_TIME); assert.equal(g.exhaustLeft, 999);
   const n = mk({ perks: [] }); n.survivor.hits = 1; fixAll(n); assert.equal(n.survivor.hits, 1);
 });
 
