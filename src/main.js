@@ -11,7 +11,7 @@ const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
-let state, perk, openGen = null, quizShown = false, last = 0, ended = false, looping = false, vaultPressed = false;
+let state, perk, openGen = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
 const keys = new Set();
 
 const editor = createEditor({
@@ -21,7 +21,12 @@ const editor = createEditor({
     gen.code = code;
     if (!canRun(state, gen.id)) return;
     const task = gen.task;
-    const r = await runner.run(code, task);
+    if (runner.busy()) return;
+    editor.showMessage('Запуск…');
+    let r;
+    try { r = await runner.run(code, task); }
+    catch { r = { passed: 0, total: task.tests.length, firstFail: null, error: 'Python недоступний', timeout: false }; }
+    if (r === null) return;
     if (gen.task !== task || state.gens.indexOf(gen) < 0) return; // broken and reloaded, or new match
     applyRunResult(state, gen.id, r);
     editor.showResult(visibleResult(state, r));
@@ -32,7 +37,7 @@ const editor = createEditor({
 addEventListener('blur', () => keys.clear());
 addEventListener('keydown', (e) => {
   if (editor.hasFocus()) return;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) vaultPressed = true; return; }
+  if (e.code === 'Space') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); if (!e.repeat) vaultPressed = true; return; }
   if (e.code === 'KeyE') {
     if (e.repeat || openGen || state?.status !== 'playing') return;
     const sv = state.survivor, dist = (g) => Math.hypot(g.x - sv.x, g.y - sv.y);
@@ -58,20 +63,29 @@ function readInput() {
 }
 
 async function askQuiz(q) {
-  quizShown = true;
-  const ok = await showQuiz(q.question, Math.max(1, Math.ceil(q.until - state.now)));
+  const h = showQuiz(q.question);
+  shownQuiz = { q, h };
+  const ok = await h.done;
+  if (shownQuiz?.h !== h) return;
+  shownQuiz = null;
   if (state.quiz === q) answerQuiz(state, ok);
-  quizShown = false;
+  if (openGen) editor.focus();
+}
+
+// the overlay follows state.quiz: closes on match end / restart / timeout, timer from game time
+function syncQuiz() {
+  if (shownQuiz && shownQuiz.q !== state.quiz) { shownQuiz.h.cancel(); shownQuiz = null; }
+  if (shownQuiz) shownQuiz.h.setLeft(Math.ceil(state.quiz.until - state.now));
+  else if (state.quiz && state.status === 'playing') askQuiz(state.quiz);
 }
 
 function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   if (state.status === 'playing') {
     step(state, readInput(), dt);
-    if (state.quiz && !quizShown) askQuiz(state.quiz);
     const g = openGen;
     if (g) {
-      editor.setRunEnabled(!g.fixed && canRun(state, g.id));
+      editor.setRunEnabled(!g.fixed && canRun(state, g.id) && !runner.busy());
       if (g.seenBreaks === undefined) g.seenBreaks = g.breaks;
       else if (g.breaks !== g.seenBreaks) { g.seenBreaks = g.breaks; editor.open(g); } // hunter broke it: new task
     }
@@ -79,6 +93,7 @@ function frame(t) {
     ended = true; editor.close();
     showEnd(state.status, start);
   }
+  syncQuiz();
   render(ctx, state, { debug });
   requestAnimationFrame(frame);
 }
@@ -86,10 +101,11 @@ function frame(t) {
 async function start() {
   perk ??= await choosePerk();
   state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perk, rng: Math.random });
-  openGen = null; quizShown = false; ended = false; vaultPressed = false; keys.clear();
+  openGen = null; ended = false; vaultPressed = false; keys.clear();
   last = performance.now();
   if (!looping) { looping = true; requestAnimationFrame(frame); }
 }
 
+if (debug) window.__state = () => state;
 const loading = showLoading();
 runner.ready.then(() => { loading.done(); start(); }, (e) => loading.fail(e.message));

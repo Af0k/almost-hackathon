@@ -85,36 +85,33 @@ export function createEditor({ onRun, onClose }) {
       let t = `Пройдено ${v.passed} з ${v.total}`;
       if (v.firstFail) {
         const f = v.firstFail;
-        t += `\nВхід: ${JSON.stringify(f.args)}\nОчікуване: ${JSON.stringify(f.expected)}\nОтримане: ${JSON.stringify(f.actual)}`;
+        t += `\nВхід: ${f.args}\nОчікуване: ${f.expected}\nОтримане: ${f.actual}`;
       }
       if (v.error) t += `\nПомилка: ${v.error}`;
       result.textContent = t;
     },
+    showMessage: (t) => { result.textContent = t; },
+    focus: () => ta.focus(),
     setRunEnabled: (b) => { run.disabled = !b; },
     isOpen: () => !root.hidden,
     hasFocus: () => root.contains(document.activeElement),
   };
 }
 
-export function showQuiz(q, seconds) {
-  return new Promise((resolve) => {
-    const el = overlay(
-      `<h2>Вікторина: <span class="t" role="timer"></span> с</h2><pre>${esc(q.code)}</pre><p>${esc(q.prompt)}</p>
-       <div class="perks">${q.options.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join("")}</div>`,
-      "right"
-    );
-    let left = seconds;
-    const t = el.querySelector(".t");
-    const finish = (ok) => { clearInterval(timer); el.remove(); resolve(ok); };
-    const tick = () => { t.textContent = left; if (left-- <= 0) finish(false); };
-    const timer = setInterval(tick, 1000);
-    tick();
-    el.addEventListener("click", (e) => {
-      const b = e.target.closest("button");
-      if (b) finish(Number(b.dataset.i) === q.answer);
-    });
-    el.querySelector("button").focus();
+export function showQuiz(q) {
+  const el = overlay(
+    `<h2>Вікторина: <span class="t" role="timer"></span> с</h2><pre>${esc(q.code)}</pre><p>${esc(q.prompt)}</p>
+     <div class="perks">${q.options.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join("")}</div>`,
+    "right"
+  );
+  let finish;
+  const done = new Promise((resolve) => { finish = resolve; });
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (b) { el.remove(); finish(Number(b.dataset.i) === q.answer); }
   });
+  el.querySelector("button").focus();
+  return { done, setLeft: (sec) => { el.querySelector(".t").textContent = sec; }, cancel: () => el.remove() };
 }
 
 export function showEnd(status, onRestart) {

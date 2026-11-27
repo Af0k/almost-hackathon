@@ -59,3 +59,15 @@ test('worker script error (e.g. importScripts fails) rejects ready instead of ha
   const r = createRunner({ makeWorker, timeoutMs: 50 });
   await assert.rejects(r.ready, /importScripts failed/);
 });
+
+test('second run while one is pending returns null and is not queued', async () => {
+  const { workers, makeWorker } = fakeFactory();
+  const r = createRunner({ makeWorker, timeoutMs: 50 });
+  await r.ready;
+  const p1 = r.run('a', task);
+  assert.equal(r.busy(), true);
+  assert.equal(await r.run('b', task), null);
+  assert.equal(workers[0].sent.length, 1);
+  assert.equal((await p1).timeout, true);
+  assert.equal(r.busy(), false);
+});

@@ -14,3 +14,8 @@ assert r["passed"] == 0 and r["error"] == "Функцію total не знайд�
 r = run_tests("def total(xs):\n    return xs[10]\n", "total", T)  # виняток у тесті
 assert r["passed"] == 0 and r["first_fail"]["actual"].startswith("IndexError")
 print("ok")
+r = run_tests("raise SystemExit", "total", T)
+assert r["passed"] == 0 and r["error"].startswith("SystemExit")
+r = run_tests("def total(xs):\n    exit()\n", "total", T)
+assert r["passed"] == 0 and r["first_fail"]["actual"].startswith("SystemExit")
+print("ok2")

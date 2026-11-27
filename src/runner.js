@@ -39,12 +39,12 @@ export function createRunner({ makeWorker, timeoutMs = CONFIG.RUN_TIMEOUT_MS }) 
     }));
   }
 
-  let queue = Promise.resolve();
+  let pending = false;
   function run(code, task) {
-    const p = queue.then(() => runOnce(code, task));
-    queue = p.catch(() => {}); // one run at a time; a failed run must not block the next
-    return p;
+    if (pending) return Promise.resolve(null); // one run at a time, no queue
+    pending = true;
+    return runOnce(code, task).finally(() => { pending = false; });
   }
 
-  return { ready, run };
+  return { ready, run, busy: () => pending };
 }

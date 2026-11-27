@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseMap } from '../src/map.js';
 import { MAP_ROWS } from '../src/map-data.js';
 import { CONFIG } from '../src/config.js';
+import { isSolid } from '../src/map.js';
 import { createGame, step, canRun, applyRunResult, emitNoise, answerQuiz, breakGenerator, pickTask, visibleResult } from '../src/game.js';
 
 const mulberry32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -123,4 +124,29 @@ test('running noise never suppresses a failed-run noise', () => {
   g.now = 0.3; applyRunResult(g, 'g0', bad);
   assert.equal(g.noises.length, 2);
   assert.equal(g.noises[1].radius, Infinity);
+});
+
+test('noise never lands in a wall', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const g = mk({ perk: 'quietKeys', rng: mulberry32(seed) });
+    applyRunResult(g, 'g0', bad);
+    const n = g.noises[0];
+    assert.ok(!isSolid(map, Math.floor(n.x), Math.floor(n.y)), `${seed}: ${n.x},${n.y}`);
+  }
+});
+
+test('pickTask never repeats the excluded task when another exists', () => {
+  const g = mk({ tasks: tasks.slice(0, 2) });
+  for (let i = 0; i < 50; i++) assert.notEqual(pickTask(g, 1, 't0').id, 't0');
+  const one = mk({ tasks: tasks.slice(0, 1) });
+  assert.equal(pickTask(one, 1, 't0').id, 't0');
+});
+
+test('breakGenerator gives a different task', () => {
+  for (let seed = 0; seed < 50; seed++) {
+    const g = mk({ rng: mulberry32(seed) });
+    const old = g.gens[0].task.id;
+    breakGenerator(g, 'g0');
+    assert.notEqual(g.gens[0].task.id, old);
+  }
 });

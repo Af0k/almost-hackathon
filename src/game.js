@@ -2,6 +2,7 @@ import { CONFIG } from './config.js';
 import { createSurvivor, updateSurvivor, hitSurvivor } from './survivor.js';
 import { createHunter, updateHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
+import { isSolid } from './map.js';
 
 const NOISE_KEEP = 10;
 
@@ -16,12 +17,13 @@ export function createGame({ map, tasks, questions = [], perk, rng = Math.random
   return s;
 }
 
-export function pickTask(s, maxLevel) {
-  const fresh = s.tasks.filter((t) => t.level <= maxLevel && !s.usedTaskIds.has(t.id));
+export function pickTask(s, maxLevel, excludeId) {
+  const allowed = (t) => t.level <= maxLevel && t.id !== excludeId;
+  const fresh = s.tasks.filter((t) => allowed(t) && !s.usedTaskIds.has(t.id));
   // pool exhausted: reuse the least recently used task (Set keeps insertion order)
   const t = fresh.length ? fresh[Math.floor(s.rng() * fresh.length)]
-    : s.tasks.find((t) => s.usedTaskIds.has(t.id) && t.level <= maxLevel)
-      ?? [...s.usedTaskIds].map((id) => s.tasks.find((t) => t.id === id))[0];
+    : [...s.usedTaskIds].map((id) => s.tasks.find((t) => t.id === id)).find(allowed)
+      ?? s.tasks.find((t) => t.level <= maxLevel) ?? s.tasks[0];
   s.usedTaskIds.delete(t.id); s.usedTaskIds.add(t.id); // move to most recent
   return t;
 }
@@ -32,8 +34,13 @@ export function emitNoise(s, pos, errorRadius, hearRadius = Infinity) {
   // separate dedup clocks: a running noise must never suppress a failed-run/quiz noise
   const k = hearRadius === Infinity ? 'lastNoiseAt' : 'lastRunNoiseAt';
   if (s.now - s[k] < CONFIG.NOISE_DEDUP - 1e-9) return false;
-  const a = s.rng() * 2 * Math.PI, r = Math.sqrt(s.rng()) * errorRadius;
-  s.noises.push({ x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r, t: s.now, radius: hearRadius });
+  let p = { x: pos.x, y: pos.y }; // fallback: exact position (never in a wall)
+  for (let i = 0; i < CONFIG.NOISE_TRIES; i++) {
+    const a = s.rng() * 2 * Math.PI, r = Math.sqrt(s.rng()) * errorRadius;
+    const c = { x: pos.x + Math.cos(a) * r, y: pos.y + Math.sin(a) * r };
+    if (!isSolid(s.map, Math.floor(c.x), Math.floor(c.y))) { p = c; break; }
+  }
+  s.noises.push({ x: p.x, y: p.y, t: s.now, radius: hearRadius });
   s[k] = s.now;
   return true;
 }
@@ -61,7 +68,7 @@ export function breakGenerator(s, genId) {
   if (s.exitOpen) return;
   const g = s.gens.find((g) => g.id === genId);
   g.fixed = false; g.breaks++;
-  g.task = pickTask(s, 1); g.code = g.task.buggy;
+  g.task = pickTask(s, 1, g.task.id); g.code = g.task.buggy;
 }
 
 export const visibleResult = (s, r) => {
