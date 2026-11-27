@@ -84,6 +84,7 @@ export function createEditor({ onRun, onClose, onTool }) {
   $("ed-close").onclick = close;
   tool.onclick = () => onTool();
   root.addEventListener("keydown", (e) => {
+    if (e.target !== ta && /^(Key[WASD]|Arrow)/.test(e.code)) { close(); return; } // рух із кнопки панелі: закрити й пустити клавішу в гру
     e.stopPropagation(); // клавіші панелі не керують грою
     if (e.key === "Escape") { e.preventDefault(); close(); }
     else if (e.key === "Tab" && e.target === ta) {
@@ -123,7 +124,7 @@ export function createEditor({ onRun, onClose, onTool }) {
     },
     setRunEnabled: (b) => { run.disabled = !b; },
     isOpen: () => !root.hidden,
-    hasFocus: () => root.contains(document.activeElement),
+    hasFocus: () => !root.hidden && root.contains(document.activeElement), // a just-hidden panel may still hold focus
   };
 }
 
