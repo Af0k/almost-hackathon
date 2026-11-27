@@ -10,20 +10,22 @@ export function createGame({ map, tasks, questions = [], perk, rng = Math.random
   const s = { status: 'playing', now: 0, map, tasks, questions, perk, rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], exitOpen: false,
     quiz: null, usedTaskIds: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity };
-  map.gens.slice(0, 4).forEach((g, i) => {
-    const task = pickTask(s, i === 0 ? 1 : 2);
-    s.gens.push({ id: g.id, x: g.x, y: g.y, task, code: task.buggy, fixed: false, breaks: 0, failedOnce: false, runLockedUntil: 0 });
+  map.gens.slice(0, 4).forEach((g) => {
+    const task = pickTask(s, 1);
+    s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, failedOnce: false, runLockedUntil: 0 });
   });
   return s;
 }
 
-export function pickTask(s, maxLevel, excludeId) {
-  const allowed = (t) => t.level <= maxLevel && t.id !== excludeId;
-  const fresh = s.tasks.filter((t) => allowed(t) && !s.usedTaskIds.has(t.id));
+// level = stage + 1; an empty level falls back to all tasks (content arrives later)
+export function pickTask(s, level, excludeId) {
+  const atLevel = s.tasks.filter((t) => t.level === level);
+  const pool = (atLevel.length ? atLevel : s.tasks).filter((t) => t.id !== excludeId);
+  const fresh = pool.filter((t) => !s.usedTaskIds.has(t.id));
   // pool exhausted: reuse the least recently used task (Set keeps insertion order)
   const t = fresh.length ? fresh[Math.floor(s.rng() * fresh.length)]
-    : [...s.usedTaskIds].map((id) => s.tasks.find((t) => t.id === id)).find(allowed)
-      ?? s.tasks.find((t) => t.level <= maxLevel) ?? s.tasks[0];
+    : [...s.usedTaskIds].map((id) => pool.find((t) => t.id === id)).find(Boolean)
+      ?? pool[0] ?? s.tasks.find((t) => t.id === excludeId);
   s.usedTaskIds.delete(t.id); s.usedTaskIds.add(t.id); // move to most recent
   return t;
 }
@@ -49,8 +51,12 @@ const failNoise = (s, quiet) => emitNoise(s, s.survivor, quiet ? CONFIG.NOISE_ER
 export function applyRunResult(s, genId, r) {
   const g = s.gens.find((g) => g.id === genId);
   if (r.passed === r.total && !r.error && !r.timeout) {
-    g.fixed = true;
-    if (s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) s.exitOpen = true;
+    g.stage++; g.regressing = false;
+    if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
+    else {
+      g.fixed = true;
+      if (s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) s.exitOpen = true;
+    }
     return;
   }
   g.runLockedUntil = s.now + CONFIG.RUN_LOCK;
@@ -63,11 +69,24 @@ export function answerQuiz(s, correct) {
   if (!correct) failNoise(s, false);
 }
 
+const setTask = (s, g, task) => { g.task = task; g.code = task.buggy; };
+
+// a hit only starts the regression; the first stage is lost at the first countdown
 export function breakGenerator(s, genId) {
-  if (s.exitOpen) return;
   const g = s.gens.find((g) => g.id === genId);
-  g.fixed = false; g.breaks++;
-  g.task = pickTask(s, 1, g.task.id); g.code = g.task.buggy;
+  if (s.exitOpen || g.stage < 1 || g.stage >= CONFIG.GEN_STAGES || g.regressing || g.breaks >= CONFIG.MAX_BREAKS) return;
+  g.regressing = true; g.breaks++; g.regressAt = s.now + CONFIG.REGRESS_INTERVAL;
+}
+
+function regress(s, input) {
+  for (const g of s.gens) {
+    if (input.editorGenId === g.id) g.regressing = false; // touch
+    while (g.regressing && s.now >= g.regressAt) {
+      g.stage--; g.regressAt += CONFIG.REGRESS_INTERVAL;
+      setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
+      if (g.stage === 0) g.regressing = false;
+    }
+  }
 }
 
 export const visibleResult = (s, r) => {
@@ -89,6 +108,7 @@ export function step(s, input, dt) {
   }
   if (s.quiz && s.now >= s.quiz.until) answerQuiz(s, false);
 
+  regress(s, input);
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen };
   for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
     if (e.type === 'hit' && hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost';

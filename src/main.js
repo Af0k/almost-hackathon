@@ -5,13 +5,14 @@ import { QUESTIONS } from '../data/questions.js';
 import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult } from './game.js';
 import { createRunner } from './runner.js';
 import { showLoading, choosePerk, createEditor, showQuiz, showEnd } from './ui.js';
+import { CONFIG } from './config.js';
 import { render } from './render.js';
 
 const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
-let state, perk, openGen = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
+let state, perk, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
 const keys = new Set();
 
 const editor = createEditor({
@@ -28,8 +29,12 @@ const editor = createEditor({
     catch { r = { passed: 0, total: task.tests.length, firstFail: null, error: 'Python недоступний', timeout: false }; }
     if (r === null) return;
     if (gen.task !== task || state.gens.indexOf(gen) < 0) return; // broken and reloaded, or new match
+    const stage = gen.stage;
     applyRunResult(state, gen.id, r);
-    editor.showResult(visibleResult(state, r));
+    if (gen.stage > stage && !gen.fixed) { // next stage: new task, new bug
+      shownTask = gen.task; editor.open(gen);
+      editor.showMessage(`Етап ${gen.stage} з ${CONFIG.GEN_STAGES} полагоджено`);
+    } else editor.showResult(visibleResult(state, r));
   },
   onClose: () => { if (openGen) openGen.code = editor.getCode(); openGen = null; },
 });
@@ -42,7 +47,7 @@ addEventListener('keydown', (e) => {
     if (e.repeat || openGen || state?.status !== 'playing') return;
     const sv = state.survivor, dist = (g) => Math.hypot(g.x - sv.x, g.y - sv.y);
     const near = state.gens.filter((g) => !g.fixed && dist(g) <= 1.2).sort((a, b) => dist(a) - dist(b))[0];
-    if (near) { e.preventDefault(); openGen = near; editor.open(near); } // else the "e" lands in the just-focused textarea
+    if (near) { e.preventDefault(); openGen = near; shownTask = near.task; editor.open(near); } // else the "e" lands in the just-focused textarea
     return;
   }
   if (e.key.startsWith('Arrow')) e.preventDefault();
@@ -86,8 +91,7 @@ function frame(t) {
     const g = openGen;
     if (g) {
       editor.setRunEnabled(!g.fixed && canRun(state, g.id) && !runner.busy());
-      if (g.seenBreaks === undefined) g.seenBreaks = g.breaks;
-      else if (g.breaks !== g.seenBreaks) { g.seenBreaks = g.breaks; editor.open(g); } // hunter broke it: new task
+      if (g.task !== shownTask) { shownTask = g.task; editor.open(g); } // regressed: new task
     }
   } else if (!ended) {
     ended = true; editor.close();

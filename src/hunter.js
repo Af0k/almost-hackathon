@@ -9,7 +9,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
-  stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownFixed: new Set(),
+  stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
   dir: { x: 1, y: 0 }, noiseT: -Infinity, lastGen: null, breakUntil: null,
 });
 
@@ -111,7 +111,7 @@ function startSearch(h, map, now) {
   h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null };
 }
 
-const canBreak = (h, g, world) => g && g.fixed && g.breaks < CONFIG.MAX_BREAKS && !world.exitOpen && h.knownFixed.has(g.id);
+const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAGES && !g.regressing && g.breaks < CONFIG.MAX_BREAKS && !world.exitOpen && h.knownGens.has(g.id);
 
 export function updateHunter(h, world, now, dt, rng) {
   const { map, survivor: s } = world;
@@ -133,7 +133,7 @@ export function updateHunter(h, world, now, dt, rng) {
   }
   if (now < h.recoverUntil) return events;
 
-  for (const g of world.gens) if (g.fixed && !h.knownFixed.has(g.id) && seesGen(h, g, map)) h.knownFixed.add(g.id);
+  for (const g of world.gens) if (g.stage >= 1 && !h.knownGens.has(g.id) && seesGen(h, g, map)) h.knownGens.add(g.id);
 
   const sees = canSee(h, s, map);
   if (sees) {

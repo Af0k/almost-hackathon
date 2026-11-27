@@ -25,6 +25,7 @@ export function render(ctx, s, view = {}) {
     ctx.fillStyle = '#000'; ctx.font = `${T * 0.4}px sans-serif`; ctx.textAlign = 'center';
     ctx.fillText(g.fixed ? 'OK' : '!', g.x * T, (g.y + 0.15) * T);
     for (let i = 0; i < g.breaks; i++) dot('#ff6b6b', g.x - 0.3 + i * 0.3, g.y - 0.55, 0.1);
+    for (let i = 0; i < CONFIG.GEN_STAGES; i++) dot(i < g.stage ? (g.regressing ? '#ff3030' : '#6bd68a') : (g.regressing ? '#661818' : '#555'), g.x - 0.3 + i * 0.3, g.y + 0.65, 0.1);
   }
 
   for (const n of s.noises) {

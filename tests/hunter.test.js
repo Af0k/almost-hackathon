@@ -150,21 +150,22 @@ test('search: last seen point, then ahead, then a hidden tile, then patrol', () 
 });
 
 const gmap = ['#######', '#.....#', '#..G..#', '#.....#', '#######'];
-test('breaking: fixed+known -> break event after 1.8 s; blocked at max breaks / exit open / not fixed', () => {
-  const cases = [[true, 0, false, true], [true, 2, false, false], [true, 0, true, false], [false, 0, false, false]];
-  for (const [fixed, breaks, exitOpen, expected] of cases) {
+test('breaking: stage 1–2 known gen -> break event after 1.8 s; blocked at stage 0/3, regressing, max breaks, exit open', () => {
+  const cases = [[1, 0, false, false, true], [2, 0, false, false, true], [0, 0, false, false, false], [3, 0, false, false, false],
+    [2, 0, true, false, false], [2, 2, false, false, false], [2, 0, false, true, false]];
+  for (const [stage, breaks, regressing, exitOpen, expected] of cases) {
     const { h, world } = mk(gmap, 1.5, 1.5, 99, 99, { exitOpen });
-    world.gens = [{ id: 'g0', x: 3.5, y: 2.5, fixed, breaks }];
+    world.gens = [{ id: 'g0', x: 3.5, y: 2.5, stage, fixed: stage === 3, breaks, regressing }];
     const { ev } = run(h, world, 0, 6);
     const b = ev.filter((e) => e.type === 'break');
-    assert.equal(b.length > 0, expected, JSON.stringify([fixed, breaks, exitOpen]));
-    if (expected) { assert.equal(b[0].genId, 'g0'); assert.ok(h.knownFixed.has('g0')); }
+    assert.equal(b.length > 0, expected, JSON.stringify([stage, breaks, regressing, exitOpen]));
+    if (expected) { assert.equal(b[0].genId, 'g0'); assert.ok(h.knownGens.has('g0')); }
   }
 });
 
 test('break only fires after standing 1.8 s', () => {
   const { h, world } = mk(gmap, 1.5, 1.5, 99, 99);
-  world.gens = [{ id: 'g0', x: 3.5, y: 2.5, fixed: true, breaks: 0 }];
+  world.gens = [{ id: 'g0', x: 3.5, y: 2.5, stage: 2, fixed: false, breaks: 0, regressing: false }];
   let arrivedAt = null;
   const { ev } = run(h, world, 0, 4, 0.05, (now) => { if (h.breakUntil !== null && arrivedAt === null) arrivedAt = now; });
   const b = ev.find((e) => e.type === 'break');

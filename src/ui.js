@@ -1,4 +1,5 @@
 // DOM-інтерфейс: оверлеї, вибір перка, редактор, вікторина, кінець гри.
+import { CONFIG } from "./config.js";
 const overlays = () => document.getElementById("overlays");
 
 function overlay(html, cls = "") {
@@ -72,7 +73,7 @@ export function createEditor({ onRun, onClose }) {
 
   return {
     open(gen) {
-      $("ed-title").textContent = gen.task.title;
+      $("ed-title").textContent = `${gen.task.title} · етап ${gen.stage + 1}/${CONFIG.GEN_STAGES}`;
       $("ed-desc").textContent = gen.task.description;
       ta.value = gen.code;
       result.textContent = "";

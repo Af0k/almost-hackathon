@@ -8,23 +8,20 @@ import { createGame, step, canRun, applyRunResult, emitNoise, answerQuiz, breakG
 
 const mulberry32 = (a) => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const map = parseMap(MAP_ROWS);
-const tasks = Array.from({ length: 6 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`, level: i < 3 ? 1 : 2 }));
+const tasks = Array.from({ length: 9 }, (_, i) => ({ id: `t${i}`, buggy: `b${i}`, level: Math.floor(i / 3) + 1 }));
 const mk = (o = {}) => createGame({ map, tasks, questions: [], perk: 'debugger', rng: mulberry32(1), ...o });
 const ok = { passed: 2, total: 2, firstFail: null, error: null, timeout: false };
 const bad = { passed: 1, total: 2, firstFail: { input: 1 }, error: null, timeout: false };
 const idle = { dx: 0, dy: 0, walk: false, vault: false, editorGenId: null };
 
-test('start: 4 gens, own tasks, first level 1', () => {
+test('start: every gen at stage 0 with a level-1 task', () => {
   const g = mk();
-  assert.equal(g.gens.length, 4);
-  assert.equal(new Set(g.gens.map((x) => x.task.id)).size, 4);
-  assert.equal(g.gens[0].task.level, 1);
-  assert.equal(g.gens[0].code, g.gens[0].task.buggy);
+  assert.ok(g.gens.every((x) => x.stage === 0 && x.task.level === 1 && !x.regressing && x.code === x.task.buggy));
 });
 
 test('success fixes silently; third opens exit; standing on E wins', () => {
   const g = mk();
-  for (let i = 0; i < 3; i++) applyRunResult(g, g.gens[i].id, ok);
+  for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) applyRunResult(g, g.gens[i].id, ok);
   assert.equal(g.noises.length, 0);
   assert.equal(g.exitOpen, true);
   g.survivor.x = map.exit.x; g.survivor.y = map.exit.y;
@@ -65,17 +62,52 @@ test('quietKeys: first fail up to 8, second up to 3', () => {
   assert.ok(max2 <= 3 && max2 > 2, `max2 ${max2}`);
 });
 
-test('break: unfixes, breaks++, new task; no-op after exitOpen', () => {
+const noHunter = (g) => { g.hunter.recoverUntil = Infinity; };
+test('three successes: stage 1 → 2 → 3, levels 2 and 3, fixed only at 3', () => {
+  const g = mk(); const gen = g.gens[0];
+  applyRunResult(g, 'g0', ok); assert.equal(gen.stage, 1); assert.equal(gen.task.level, 2); assert.equal(gen.fixed, false);
+  assert.equal(gen.code, gen.task.buggy);
+  applyRunResult(g, 'g0', ok); assert.equal(gen.task.level, 3);
+  applyRunResult(g, 'g0', ok); assert.equal(gen.stage, 3); assert.equal(gen.fixed, true);
+  assert.equal(g.noises.length, 0);
+});
+test('break: only stage 1–2, starts regress, loses a stage every 20 s down to 0', () => {
+  const g = mk(); noHunter(g); const gen = g.gens[0];
+  breakGenerator(g, 'g0'); assert.equal(gen.regressing, false);
+  applyRunResult(g, 'g0', ok); applyRunResult(g, 'g0', ok);
+  breakGenerator(g, 'g0'); assert.equal(gen.regressing, true); assert.equal(gen.breaks, 1); assert.equal(gen.stage, 2);
+  breakGenerator(g, 'g0'); assert.equal(gen.breaks, 1);
+  const t = gen.task;
+  for (let i = 0; i < 390; i++) step(g, idle, 0.05);
+  assert.equal(gen.stage, 2);
+  for (let i = 0; i < 20; i++) step(g, idle, 0.05);
+  assert.equal(gen.stage, 1); assert.notEqual(gen.task, t); assert.equal(gen.task.level, 2); assert.equal(gen.code, gen.task.buggy);
+  for (let i = 0; i < 400; i++) step(g, idle, 0.05);
+  assert.equal(gen.stage, 0); assert.equal(gen.regressing, false); assert.equal(gen.task.level, 1);
+});
+test('opening the editor stops regress and keeps the code', () => {
+  const g = mk(); noHunter(g); const gen = g.gens[0];
+  applyRunResult(g, 'g0', ok); breakGenerator(g, 'g0'); gen.code = 'edited';
+  step(g, { ...idle, editorGenId: 'g0' }, 0.05);
+  assert.equal(gen.regressing, false);
+  for (let i = 0; i < 500; i++) step(g, idle, 0.05);
+  assert.equal(gen.stage, 1); assert.equal(gen.code, 'edited');
+});
+test('fixed gen, open exit and a 3rd hit are never broken', () => {
   const g = mk();
-  applyRunResult(g, 'g0', ok);
-  const old = g.gens[0].task.id;
-  breakGenerator(g, 'g0');
-  assert.equal(g.gens[0].fixed, false); assert.equal(g.gens[0].breaks, 1);
-  assert.notEqual(g.gens[0].task.id, old);
-  assert.equal(g.gens[0].code, g.gens[0].task.buggy);
-  const h = mk(); for (let i = 0; i < 3; i++) applyRunResult(h, h.gens[i].id, ok);
-  breakGenerator(h, 'g0');
-  assert.equal(h.gens[0].fixed, true); assert.equal(h.gens[0].breaks, 0);
+  for (let k = 0; k < 3; k++) applyRunResult(g, 'g0', ok);
+  breakGenerator(g, 'g0'); assert.equal(g.gens[0].breaks, 0); assert.equal(g.gens[0].fixed, true);
+  const h = mk(); applyRunResult(h, 'g0', ok); h.exitOpen = true;
+  breakGenerator(h, 'g0'); assert.equal(h.gens[0].breaks, 0);
+  const m = mk(); applyRunResult(m, 'g0', ok); const gen = m.gens[0];
+  for (let i = 0; i < 3; i++) { breakGenerator(m, 'g0'); gen.regressing = false; }
+  assert.equal(gen.breaks, 2);
+});
+test('pickTask: empty level falls back to any task, single task never crashes', () => {
+  const g = mk({ tasks: tasks.filter((t) => t.level === 1) });
+  assert.ok(pickTask(g, 3));
+  const one = mk({ tasks: tasks.slice(0, 1) });
+  assert.equal(pickTask(one, 2, tasks[0].id).id, tasks[0].id);
 });
 
 test('pickTask repeats when pool exhausted', () => {
@@ -145,8 +177,10 @@ test('pickTask never repeats the excluded task when another exists', () => {
 test('breakGenerator gives a different task', () => {
   for (let seed = 0; seed < 50; seed++) {
     const g = mk({ rng: mulberry32(seed) });
-    const old = g.gens[0].task.id;
+    applyRunResult(g, 'g0', ok); g.hunter.recoverUntil = Infinity;
     breakGenerator(g, 'g0');
+    const old = g.gens[0].task.id;
+    for (let i = 0; i < 405; i++) step(g, idle, 0.05);
     assert.notEqual(g.gens[0].task.id, old);
   }
 });
