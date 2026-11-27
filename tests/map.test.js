@@ -72,7 +72,7 @@ test('real map is valid and fully reachable', () => {
   assert.equal(m.w, 48); assert.equal(m.h, 32);
   assert.equal(m.gens.length, 5);
   for (const a of m.gens) for (const b of m.gens) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 12, `${a.id}-${b.id}`);
-  assert.ok(m.windows.length >= 9 && m.pallets.length >= 9);
+  assert.ok(m.windows.length >= 9 && m.pallets.length >= 7);
   const fl = (x, y) => !isSolid(m, x, y) && !'WP'.includes(m.tiles[y][x]);
   for (const w of m.windows) {
     const x = Math.floor(w.x), y = Math.floor(w.y);

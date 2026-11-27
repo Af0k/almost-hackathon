@@ -154,8 +154,8 @@ export function render(ctx, s, view = {}) {
       ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
       const d = s.survivor.drop, dk = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !view.reducedMotion ? Math.min(1, (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; reduced: switches at half-way
       if (dk < 1) {
-        ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.42 * T, 0.12 * T, 0.84 * T); // post
-        for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.5); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.05 * T, -0.4 * T, 0.1 * T, 0.8 * T); ctx.restore(); }
+        ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.5 * T, 0.12 * T, T); // post spans the whole gap
+        for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.35); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.06 * T, -0.53 * T, 0.12 * T, 1.06 * T); ctx.restore(); }
       }
       if (dk > 0) {
         ctx.globalAlpha = dk; ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); ctx.strokeRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); } // planks across the 0.4 band
