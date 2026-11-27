@@ -215,11 +215,12 @@ test('a noise landing on a window tile does not trap the hunter inside the windo
 });
 
 test('lunge hits a survivor standing behind a window within hit range of the window', () => {
-  const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 3.5);
+  const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 3.3);
   w.world.map.tiles[1][1] = '#'; w.world.map.tiles[1][3] = '#'; w.world.map.tiles[3][1] = '#'; w.world.map.tiles[3][3] = '#';
   w.h.dir = { x: 0, y: 1 };
   w.h.lunge = { until: CONFIG.LUNGE_TIME };
   assert.ok(run(w.h, w.world, 0, 2).ev.some((e) => e.type === 'hit'));
+  assert.ok(w.h.y < 2, 'hunter body stays on its side of the window');
 });
 
 test('investigate with a target on a window tile finishes and leaves investigate', () => {

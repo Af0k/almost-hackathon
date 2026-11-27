@@ -121,4 +121,3 @@ export function step(s, input, dt) {
 }
 
 // A finished run only counts while its generator is still the open one in a running match.
-export const runStillCurrent = (state, gen, openGen) => openGen === gen && state.status === 'playing';

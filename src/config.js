@@ -38,6 +38,7 @@ export const CONFIG = {
   LUNGE_SPEED: 6.9,
   LUNGE_TIME: 0.5,
   ATTACK_HIT_RANGE: 1.0,
+  WINDOW_REACH: 0.7, // extra reach over a 1-tile window: bodies pressed to both sides are 1.6 apart
   PATH_LOOKAHEAD: 8,
   SEARCH_AHEAD: 4,
   SEARCH_COVER_RADIUS: 6,

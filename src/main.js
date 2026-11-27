@@ -2,7 +2,7 @@ import { parseMap } from './map.js';
 import { MAP_ROWS } from './map-data.js';
 import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
-import { step, createGame, canRun, runStillCurrent, applyRunResult, answerQuiz, visibleResult } from './game.js';
+import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult } from './game.js';
 import { createRunner } from './runner.js';
 import { showLoading, choosePerk, createEditor, showQuiz, showEnd } from './ui.js';
 import { CONFIG } from './config.js';
@@ -28,10 +28,11 @@ const editor = createEditor({
     try { r = await runner.run(code, task); }
     catch { r = { passed: 0, total: task.tests.length, firstFail: null, error: 'Python недоступний', timeout: false }; }
     if (r === null) return;
-    if (!runStillCurrent(state, gen, openGen)) return; // editor closed or match over meanwhile
-    if (gen.task !== task || state.gens.indexOf(gen) < 0) return; // broken and reloaded, or new match
+    // a late result still counts for its generator, but only touches the editor if it shows that generator
+    if (state.status !== 'playing' || gen.task !== task || state.gens.indexOf(gen) < 0) return;
     const stage = gen.stage;
     applyRunResult(state, gen.id, r);
+    if (openGen !== gen) return;
     if (gen.stage > stage && !gen.fixed) { // next stage: new task, new bug
       shownTask = gen.task; editor.open(gen);
       editor.showMessage(`Етап ${gen.stage} з ${CONFIG.GEN_STAGES} полагоджено`);

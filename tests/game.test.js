@@ -230,11 +230,3 @@ test('hunter lunging at a mid-vault survivor hits', () => {
   assert.equal(g.survivor.hits, 1);
   assert.ok(g.survivor.vault, 'hit landed while still vaulting');
 });
-
-test('runStillCurrent: only while the editor shows that generator and the match is playing', async () => {
-  const { runStillCurrent } = await import('../src/game.js');
-  const g = {}, st = { status: 'playing' };
-  assert.equal(runStillCurrent(st, g, g), true);
-  assert.equal(runStillCurrent(st, g, null), false);
-  assert.equal(runStillCurrent({ status: 'lost' }, g, g), false);
-});

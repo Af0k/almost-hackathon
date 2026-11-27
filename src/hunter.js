@@ -52,10 +52,13 @@ function advance(h, map, goal, now, dt) {
   return 'moving';
 }
 
-function stepToward(h, map, t, speed, dt, passWindows = false) {
+// the body stops at a window, the blow reaches over its sill
+const overWindow = (map, a, b) => [0.25, 0.5, 0.75].some((t) => map.tiles[Math.floor(a.y + (b.y - a.y) * t)]?.[Math.floor(a.x + (b.x - a.x) * t)] === 'W');
+
+function stepToward(h, map, t, speed, dt) {
   const d = dist(h, t), step = speed * dt, from = { x: h.x, y: h.y };
   if (d <= step) { h.x = t.x; h.y = t.y; }
-  else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS, passWindows));
+  else Object.assign(h, moveWithCollision(map, h, ((t.x - h.x) / d) * step, ((t.y - h.y) / d) * step, CONFIG.ENTITY_RADIUS));
   const m = dist(from, h);
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
 }
@@ -123,8 +126,9 @@ export function updateHunter(h, world, now, dt, rng) {
     return events;
   }
   if (h.lunge) {
-    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, true); // the blow goes through windows
-    const close = dist(h, s) <= CONFIG.ATTACK_HIT_RANGE && hasLineOfSight(map, h, s);
+    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
+    const reach = CONFIG.ATTACK_HIT_RANGE + (overWindow(map, h, s) ? CONFIG.WINDOW_REACH : 0);
+    const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss' });
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
