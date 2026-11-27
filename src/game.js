@@ -64,7 +64,7 @@ export function applyRunResult(s, genId, r) {
     if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
     else {
       g.fixed = true;
-      if (s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
+      if (!s.exitOpen && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
         s.exitOpen = true;
         if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); }
       }

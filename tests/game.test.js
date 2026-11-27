@@ -423,3 +423,11 @@ test("Рев'ю коду: quiz lasts 4 s longer", () => {
     assert.equal(g.quiz.until, g.now + CONFIG.QUIZ_TIME + extra);
   }
 });
+
+test('Адреналін fires once, when the exit opens, not again for extra generators', () => {
+  const g = mk({ perks: ['adrenaline'] });
+  const fix = (x) => { for (let k = 0; k < 3; k++) applyRunResult(g, x.id, ok); };
+  g.gens.slice(0, CONFIG.GENS_REQUIRED).forEach(fix); assert.equal(g.exitOpen, true);
+  g.survivor.hits = 1; fix(g.gens[CONFIG.GENS_REQUIRED]);
+  assert.equal(g.survivor.hits, 1, 'no second heal');
+});

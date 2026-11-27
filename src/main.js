@@ -123,7 +123,7 @@ function frame(t) {
 }
 
 async function start() {
-  perks ??= await choosePerks();
+  perks = await choosePerks(); // every match starts with a fresh pick
   state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random });
   openGen = null; ended = false; vaultPressed = false; keys.clear();
   last = performance.now();
