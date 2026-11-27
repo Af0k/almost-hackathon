@@ -57,7 +57,7 @@ function advance(h, map, goal, now, dt) {
 }
 
 // the body stops at a window, the blow reaches over its sill
-const overWindow = (map, a, b) => [0.25, 0.5, 0.75].some((t) => map.tiles[Math.floor(a.y + (b.y - a.y) * t)]?.[Math.floor(a.x + (b.x - a.x) * t)] === 'W');
+const over = (map, a, b, ch) => [0.25, 0.5, 0.75].some((t) => map.tiles[Math.floor(a.y + (b.y - a.y) * t)]?.[Math.floor(a.x + (b.x - a.x) * t)] === ch);
 
 function stepToward(h, map, t, speed, dt) {
   const d = dist(h, t), step = speed * dt, from = { x: h.x, y: h.y };
@@ -144,7 +144,7 @@ export function updateHunter(h, world, now, dt, rng) {
   }
   if (h.lunge) {
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt);
-    const reach = CONFIG.ATTACK_HIT_RANGE + (overWindow(map, h, s) ? CONFIG.WINDOW_REACH : 0);
+    const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') ? CONFIG.WINDOW_REACH : 0);
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss' });
@@ -178,7 +178,7 @@ export function updateHunter(h, world, now, dt, rng) {
 
   if (h.state === 'chase') {
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (sees && dist(h, s) <= CONFIG.LUNGE_RANGE) {
+    else if (sees && dist(h, s) <= CONFIG.LUNGE_RANGE && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
       h.lunge = { until: now + CONFIG.LUNGE_TIME };
       return updateHunter(h, world, now, dt, rng);
     } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, CONFIG.HUNTER_SPEED, dt);

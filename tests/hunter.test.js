@@ -253,3 +253,10 @@ test('search follows fresh blood, ignores blood older than the lost sight', () =
 });
 
 test('hunter starts with stride 0', () => { assert.equal(createHunter({ x: 1, y: 1 }).stride, 0); });
+
+test('a survivor behind a dropped pallet within lunge range: hunter breaks the pallet instead of lunging forever', () => {
+  const { h, world } = mk(['#######', '#..D..#', '#######'], 2.6, 1.5, 4.4, 1.5);
+  const { ev } = run(h, world, 0, 8);
+  assert.ok(ev.filter((e) => e.type === 'miss').length <= 1, 'no endless lunges');
+  assert.ok(ev.some((e) => e.type === 'palletBreak'), 'pallet broken');
+});
