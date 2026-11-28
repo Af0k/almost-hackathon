@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { parseMap, findPath, hasLineOfSight, canWalk } from '../src/map.js';
 import { CONFIG } from '../src/config.js';
 import { createHunter, canSee, updateHunter, aimPoint } from '../src/hunter.js';
+import { MAP_ROWS } from '../src/map-data.js';
 
 const rng = () => 0.5;
 const surv = (x, y) => ({ x, y, hits: 0, hasteUntil: 0, vault: null, running: false });
@@ -20,6 +21,34 @@ function run(h, world, t0, secs, dt = 0.05, each) {
   return { ev, now };
 }
 const hall = ['####################', '#..................#', '####################'];
+
+const palletRoom = ['#########', '#.......#', '#.......#', '##D#W####', '#.......#', '#.......#', '#.......#', '#########'];
+const chaseAt = (h, s) => Object.assign(h, { state: 'chase', lastSeen: { x: s.x, y: s.y }, lastSeenAt: 0, face: { x: 0, y: 1 } });
+
+test('breaks a dropped pallet beside him rather than walking round through a window', () => {
+  const { h, world } = mk(palletRoom, 2.5, 2.5, 2.5, 6.4);
+  chaseAt(h, world.survivor);
+  const { ev } = run(h, world, 0, 3.5);
+  assert.ok(!ev.some((e) => e.type === 'hunterVault'), JSON.stringify(ev));
+  assert.ok(ev.some((e) => e.type === 'palletBreak' && e.x === 2.5 && e.y === 3.5), JSON.stringify(ev));
+});
+
+test('a survivor hopping the same dropped pallet in a short loop: on the second hop he goes and breaks it', () => {
+  const { h, world, map } = mk(MAP_ROWS, 27.5, 7.5, 26.5, 4.7); // real map: pallet (26,3), loop round the block to its right
+  map.tiles[3][26] = 'D';
+  const s = world.survivor, A = { x: 26.5, y: 2.3 }, B = { x: 26.5, y: 4.7 }, side = (p) => p.y < 3.5;
+  chaseAt(h, s); h.face = { x: 0, y: -1 };
+  let hops = 0, broke = null, now = 0;
+  for (let i = 0; i < 600 && !broke; i++, now += 0.05) {
+    if (s.vault && now >= s.vault.until) { Object.assign(s, s.vault.to); s.vault = null; }
+    if (!s.vault && side(h) === side(s) && Math.hypot(h.x - s.x, h.y - s.y) < 3) { // he comes round: hop back
+      s.vault = { from: { x: s.x, y: s.y }, to: side(s) ? B : A, start: now, sillAt: now, until: now + CONFIG.PALLET_VAULT_TIME_FAST, kind: 'fast', pallet: true, key: '26,3' }; hops++;
+    }
+    if (s.vault) { const k = Math.min(1, (now - s.vault.start) / CONFIG.PALLET_VAULT_TIME_FAST); s.x = s.vault.from.x + (s.vault.to.x - s.vault.from.x) * k; s.y = s.vault.from.y + (s.vault.to.y - s.vault.from.y) * k; }
+    for (const e of updateHunter(h, world, now, 0.05, rng)) if (e.type === 'palletBreak') broke = { ...e, hops };
+  }
+  assert.ok(broke && broke.x === 26.5 && broke.y === 3.5 && broke.hops <= 3, `hops ${hops}, broke ${JSON.stringify(broke)}`);
+});
 
 test('canSee: in view, behind wall, behind back', () => {
   const { map, h } = mk(['#######', '#.....#', '#.###.#', '#.#...#', '#######'], 1.5, 1.5);

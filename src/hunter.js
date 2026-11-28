@@ -159,7 +159,7 @@ function pickPatrol(h, world, rng) {
 }
 
 function toPatrol(h, world, rng) {
-  h.state = 'patrol'; h.stateUntil = null; h.vault = null; h.search = null;
+  h.state = 'patrol'; h.stateUntil = null; h.vault = null; h.search = null; h.hops = 0;
   pickPatrol(h, world, rng);
 }
 
@@ -184,7 +184,7 @@ function startSearch(h, map, now) {
     }
   cand.sort((a, b) => dist(a, from) - dist(b, from));
   points.push(...cand.filter((c) => reachable(map, h, c)).slice(0, CONFIG.SEARCH_COVERS));
-  h.state = 'search'; h.stateUntil = null;
+  h.state = 'search'; h.stateUntil = null; h.hops = 0;
   h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null };
 }
 
@@ -287,12 +287,18 @@ function update(h, world, now, dt, rng) {
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
     const overD = over(map, h, s, 'D'); // his body stops at its near edge
+    if (v?.pallet && h.lastHop !== v) { h.lastHop = v; h.hops = h.hopKey === v.key ? h.hops + 1 : 1; h.hopKey = v.key; }
+    const [hx, hy] = h.hopKey?.split(',').map(Number) ?? [], kill = h.hops >= CONFIG.PALLET_HOPS_TO_BREAK && map.tiles[hy]?.[hx] === 'D' && { x: hx + 0.5, y: hy + 0.5 };
+    const ax = kill && (isHoriz(map, hx, hy) ? 'x' : 'y'), across = kill && (v?.key === h.hopKey || Math.sign(h[ax] - kill[ax]) * Math.sign(s[ax] - kill[ax]) < 0);
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
     else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing)  && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
+    } else if (across) { // a short loop he can't win round: go to the pallet on his side and break it (DBD)
+      if (dist(h, kill) <= 1.05) h.breaking = { ...kill, until: now + CONFIG.PALLET_BREAK_TIME };
+      else advance(h, map, { ...kill, [ax]: kill[ax] + Math.sign(h[ax] - kill[ax] || 1) }, now, dt, speed);
     } else if (!cut && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
     else {
       const r = advance(h, map, goal, now, dt, speed, detour || cut ? avoid : undefined);
