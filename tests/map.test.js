@@ -192,3 +192,18 @@ test('findPath with cost: takes a longer detour when the window is dearer', () =
     assert.ok(has(findPath(m, a, b)), 'BFS goes through the window');
   }
 });
+
+test('lockers: solid for body, BFS and sight; door faces away from the walls', () => {
+  const m = parseMap(['#####', '#LL.#', '#...#', '#####']);
+  assert.deepEqual(m.lockers, [{ id: 'l0', x: 1.5, y: 1.5, face: { x: 1 / Math.hypot(1, 1), y: 1 / Math.hypot(1, 1) } }, { id: 'l1', x: 2.5, y: 1.5, face: { x: 0, y: 1 } }]);
+  assert.equal(isSolid(m, 1, 1), true);
+  assert.equal(hasLineOfSight(m, { x: 1.5, y: 2.5 }, { x: 3.5, y: 2.5 }), true);
+  assert.equal(hasLineOfSight(m, { x: 0.9, y: 1.5 }, { x: 3.5, y: 1.5 }), false);
+});
+test('real map: shack with 1-tile top entry and three lockers, corner one diagonal', () => {
+  const m = parseMap(MAP_ROWS);
+  assert.equal(MAP_ROWS[13].slice(20, 29), '###.#####');
+  assert.deepEqual(m.lockers.map((l) => [l.x, l.y, l.face.x.toFixed(2), l.face.y.toFixed(2)]),
+    [[25.5, 14.5, '0.00', '1.00'], [26.5, 14.5, '0.00', '1.00'], [27.5, 14.5, '-0.71', '0.71']]);
+  for (const l of m.lockers) assert.ok(findPath(m, m.survivorSpawn, { x: l.x + l.face.x, y: l.y + l.face.y }), l.id);
+});

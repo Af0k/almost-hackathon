@@ -1,14 +1,20 @@
 import { CONFIG } from './config.js';
 
-const solidCh = (c) => c === '#' || c === 'G';
+const solidCh = (c) => c === '#' || c === 'G' || c === 'L';
 
 export function parseMap(rows) {
   const map = { w: rows[0].length, h: rows.length, tiles: rows.map((r) => [...r]),
-    gens: [], windows: [], pallets: [], chests: [], exit: null, survivorSpawn: null, hunterSpawn: null };
+    gens: [], windows: [], pallets: [], chests: [], lockers: [], exit: null, survivorSpawn: null, hunterSpawn: null };
   map.tiles.forEach((row, y) => row.forEach((c, x) => {
     const p = { x: x + 0.5, y: y + 0.5 };
     if (c === 'G') map.gens.push({ id: `g${map.gens.length}`, ...p });
     else if (c === 'C') map.chests.push({ id: `c${map.chests.length}`, ...p });
+    else if (c === 'L') { // locker: the door looks away from the '#' it stands against (two walls = a corner: diagonal)
+      let fx = 0, fy = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (rows[y + dy]?.[x + dx] === '#') { fx -= dx; fy -= dy; }
+      const n = Math.hypot(fx, fy) || 1;
+      map.lockers.push({ id: `l${map.lockers.length}`, ...p, face: { x: fx / n + 0, y: fy / n + 0 } });
+    }
     else if (c === 'W') map.windows.push({ key: `${x},${y}`, ...p });
     else if (c === 'P') map.pallets.push({ key: `${x},${y}`, ...p });
     else if (c === 'E') map.exit = p;
@@ -29,6 +35,7 @@ export const isSolid = (map, tx, ty) => {
 // 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G' (body only): whole tile; out of map: whole tile.
 export function solidRects(map, tx, ty, sight = false) {
   const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
+  if (c === 'L') return [[tx + 0.1, ty + 0.05, tx + 0.9, ty + 0.95]]; // a locker blocks bodies and sight
   if (c === 'G') return sight ? [] : [[tx, ty, tx + 1, ty + 1]]; // author: a generator does not block sight
   if (c === undefined) return [[tx, ty, tx + 1, ty + 1]];
   if (c === '#') {
