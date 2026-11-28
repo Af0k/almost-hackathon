@@ -62,14 +62,14 @@ function survivorVaultPose(kind, p, sx) {
   if (kind === 'fast') { // side-on dive: long body along the sill (local y, head to the left), whole figure slides across; drawn in a body frame turned by rot about (cx, 0)
     const s = p < 0.15 ? p / 0.15 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2, rot = -Math.PI / 2 * s, cx = 0; // the game already moves the survivor across the sill
     const toBody = ([x, y]) => { const dx = x - cx, c = Math.cos(rot), n = Math.sin(rot); return [dx * c + y * n, -dx * n + y * c]; };
-    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, w = sm(p / 0.12) * (1 - sm((p - 0.78) / 0.12)) * (1 - sm((Math.abs(sx) - 0.4) / 0.2)); // eases on and off; lets go once the sill is out of reach // hand eases onto the sill and off: no jumps
+    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, w = sm((p - 0.07) / 0.08) * (1 - sm((p - 0.6) / 0.1)) * (1 - sm((Math.abs(sx) - 0.4) / 0.2)); // eases on and off; lets go once the sill is out of reach // hand eases onto the sill and off: no jumps
     const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], hands = [mix([sh - 0.1, -0.28], toBody([sx, 0.08]), w), mix([sh + 0.12, 0.2], toBody([cx + 0.45, 0.15]), s)]; // support hand down on the sill, the other toward the far side
     return { s, look: -rot, hip, sh, head: sh + 0.14 - 0.12 * s, hands, feet: [[hip - 0.05 - 0.2 * s, -0.1 + 0.04 * s], [hip - 0.05 - 0.2 * s, 0.1 - 0.04 * s]],
       hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx }; // side-on: feet..head about 0.7 (0.82 with the lift scale), fits the 0.85 opening
   }
   const s = 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // crouch-hop: slight lean 0 = upright
   const hip = -0.02, sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
-  const w = sm(p / 0.1) * (1 - sm((p - 0.8) / 0.15)) * (1 - sm((Math.abs(sx) - 0.4) / 0.2)), hands = [-1, 1].map((y) => [lerp(sh - 0.1, sx, w), y * lerp(0.28, 0.22, w)]); // both hands ease onto the sill and off
+  const w = sm(p / 0.1) * (1 - sm((p - 0.55) / 0.1)) * (1 - sm((Math.abs(sx) - 0.4) / 0.2)), hands = [-1, 1].map((y) => [lerp(sh - 0.1, sx, w), y * lerp(0.28, 0.22, w)]); // both hands ease onto the sill and off
   const tuck = Math.sin(Math.PI * p); // knees bent out to the sides while hopping
   const feet = [[hip - 0.05 - 0.15 * tuck, -0.12 - 0.12 * tuck], [hip - 0.05 - 0.15 * tuck, 0.12 + 0.12 * tuck]];
   return { hip, sh, head, hands, feet, hop: 0.12 * Math.sin(Math.PI * p) };
@@ -159,7 +159,7 @@ function hunterVaultPose(p, D) {
   const sill = D * (0.5 - p), k = (a, b) => sm((p - a) / (b - a));
   const tx = 0; // torso stays on the real position: the game glides him over the sill
   const a0 = lerp(tx + 0.15, sill + 0.35, k(0, 0.35)), b0 = Math.min(tx + 0.15, sill - 0.35); // legs <= ~0.75 tile
-  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.75, 1)), lerp(b0, tx + 0.25, k(0.65, 1))], sill, hands: 1 - sm((p - 0.7) / 0.15) };
+  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.75, 1)), lerp(b0, tx + 0.25, k(0.65, 1))], sill, hands: 1 - sm((p - 0.6) / 0.12) }; // planted on the frame ~0-.6
 }
 
 export function drawHunter(ctx, s, reduced, T) {
