@@ -1,12 +1,17 @@
 import { CONFIG } from './config.js';
-import { isHoriz, tileNear } from './map.js';
+import { isHoriz, tileNear, moveWithCollision } from './map.js';
 
 // Space next to a standing pallet starts the drop (PALLET_DROP_TIME, the survivor is busy). Returns true if it started.
 export function dropPallet(s) {
   const p = tileNear(s.map, s.survivor, 'P', CONFIG.PALLET_REACH);
   if (!p) return false;
-  const k = isHoriz(s.map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y';
-  s.survivor.drop = { x: p.x, y: p.y, side: Math.sign(s.survivor[k] - p[k]), start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
+  const sv = s.survivor, k = isHoriz(s.map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y', o = k === 'x' ? 'y' : 'x';
+  const vk = k === 'x' ? sv.vx ?? 0 : sv.vy ?? 0, clear = 0.5 + CONFIG.ENTITY_RADIUS + 0.01;
+  // running through the gap: pulled across to the side of motion, the pallet falls behind (never in front)
+  const side = Math.abs(vk) > 0.25 * CONFIG.SURVIVOR_WALK_SPEED ? Math.sign(vk) : Math.sign(sv[k] - p[k]);
+  const to = side * (sv[k] - p[k]) >= clear ? { x: sv.x, y: sv.y } // already clear on that side: stays put
+    : { [k]: p[k] + side * clear, [o]: Math.min(p[o] + 0.5 - CONFIG.ENTITY_RADIUS, Math.max(p[o] - 0.5 + CONFIG.ENTITY_RADIUS, sv[o])) }; // fits the gap: no wall clip
+  sv.drop = { x: p.x, y: p.y, side, from: { x: sv.x, y: sv.y }, to, start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
   return true;
 }
 
@@ -15,6 +20,8 @@ export function updateDrop(s) {
   checkLinger(s);
   const d = s.survivor.drop;
   if (!d) return;
+  const t = Math.min(1, (s.now - d.start) / (CONFIG.PALLET_DROP_TIME / 2)); // the pull is done by landing
+  if (d.to) { s.survivor.x = d.from.x + (d.to.x - d.from.x) * t; s.survivor.y = d.from.y + (d.to.y - d.from.y) * t; }
   if (!d.fell && s.now >= d.start + CONFIG.PALLET_DROP_TIME / 2 - 1e-9) { d.fell = true; landPallet(s, d); }
   if (s.now >= d.until - 1e-9) s.survivor.drop = null;
 }
@@ -46,8 +53,13 @@ export function landPallet(s, p) {
   const horiz = isHoriz(s.map, tx, ty);
   for (const [b, o] of [[h, sv], [sv, h]]) {
     if (Math.abs(b.x - p.x) >= 0.5 + r || Math.abs(b.y - p.y) >= 0.5 + r) continue;
-    const k = horiz ? 'x' : 'y', side = o[k] !== b[k] ? Math.sign(b[k] - o[k]) : Math.sign(b[k] - p[k]) || 1;
+    const k = horiz ? 'x' : 'y', side = Math.sign(b[k] - p[k]) || Math.sign(b[k] - o[k]) || 1; // a body keeps its own side
     b[k] = p[k] + side * (0.5 + r + 0.01);
+  }
+  const k = horiz ? 'x' : 'y', gap = Math.hypot(h.x - sv.x, h.y - sv.y);
+  if (gap < 2 * r) { // a hunter on the dropper's side steps off the survivor pulled onto him
+    const side = Math.sign(h[k] - sv[k]) || Math.sign(h[k] - p[k]) || 1, d = sv[k] + side * (2 * r + 0.01) - h[k];
+    Object.assign(h, moveWithCollision(s.map, h, k === 'x' ? d : 0, k === 'y' ? d : 0, r));
   }
   s.events.push({ type: 'palletDrop' });
 }
