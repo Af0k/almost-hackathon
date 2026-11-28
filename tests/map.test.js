@@ -68,6 +68,17 @@ test('moveWithCollision stops and slides', () => {
   assert.ok(Math.abs(b.x - (0.7 + r)) < 1e-6 && Math.abs(b.y - 1.9) < 1e-9);
 });
 
+test('moveWithCollision slides off a wall corner instead of sticking', () => {
+  const r = CONFIG.ENTITY_RADIUS, h = CONFIG.WALL_THICKNESS / 2;
+  const m = parseMap(['.......', '...#...', '.......']); // a lone thin wall post at (3,1)
+  let p = { x: 0.5, y: 1.5 + h + r - 0.05 }; // just clips the post's lower corner
+  for (let i = 0; i < 120; i++) p = moveWithCollision(m, p, 0.05, 0, r);
+  assert.ok(p.x > 4, `stuck at ${p.x.toFixed(2)},${p.y.toFixed(2)}`);
+  let q = { x: 0.5, y: 1.5 }; // dead centre into the flat face: still stops
+  for (let i = 0; i < 120; i++) q = moveWithCollision(m, q, 0.05, 0, r);
+  assert.ok(q.x < 3 && Math.abs(q.y - 1.5) < 1e-6);
+});
+
 test('real map is valid and fully reachable', () => {
   const m = parseMap(MAP_ROWS);
   assert.equal(m.w, 48); assert.equal(m.h, 32);
@@ -145,9 +156,11 @@ test('thin walls: closer approach, sealed L corner, 1-tile pallet gap, sight thr
   assert.equal(solidRects(m, 1, 1).length, 0);
   // L corner (joint at tile (1,2)): a body pushed diagonally at the joint from either side cannot reach its centre
   const L = parseMap(['.....', '.#...', '.###.', '.....', '.....']);
-  const push = (p, dx, dy) => { for (let i = 0; i < 100; i++) p = moveWithCollision(L, p, dx * 0.05, dy * 0.05, r); return p; };
-  const out = push({ x: 0.4, y: 3.6 }, 1, -1), inn = push({ x: 2.6, y: 1.4 }, -1, 1);
-  assert.ok(out.x < 1.5 && out.y > 2.5 && Math.hypot(out.x - 1.5, out.y - 2.5) >= r + h * 0.9);
+  let near = Infinity; // closest approach to the joint over the whole push
+  const push = (p, dx, dy) => { for (let i = 0; i < 100; i++) { p = moveWithCollision(L, p, dx * 0.05, dy * 0.05, r); near = Math.min(near, Math.hypot(p.x - 1.5, p.y - 2.5)); } return p; };
+  push({ x: 0.4, y: 3.6 }, 1, -1); // from outside it may slide round the wall's far end, never through the joint
+  assert.ok(near >= r + h * 0.9, String(near));
+  const inn = push({ x: 2.6, y: 1.4 }, -1, 1);
   assert.ok(inn.x > 1.5 && inn.y < 2.5);
   const through = push({ x: 1.5, y: 0.4 }, 0, 1); // straight at the wall tile (1,1)
   assert.ok(through.y <= 1.5 - h - r + 1e-6);

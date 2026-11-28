@@ -146,13 +146,35 @@ function hits(map, x, y, r) {
   return false;
 }
 
+// unit normal from the nearest solid point within `reach` of (x, y) towards (x, y), or null
+function contactNormal(map, x, y, reach) {
+  let best = null;
+  for (let ty = Math.floor(y - reach); ty <= Math.floor(y + reach); ty++)
+    for (let tx = Math.floor(x - reach); tx <= Math.floor(x + reach); tx++)
+      for (const [x0, y0, x1, y1] of solidRects(map, tx, ty)) {
+        const nx = x - Math.max(x0, Math.min(x, x1)), ny = y - Math.max(y0, Math.min(y, y1)), d = Math.hypot(nx, ny);
+        if (d > 1e-9 && d <= reach && (!best || d < best.d)) best = { x: nx / d, y: ny / d, d };
+      }
+  return best;
+}
+
 // a blocked step is halved until it fits, so fast moves (lunge) still reach the wall
 export function moveWithCollision(map, pos, dx, dy, radius) {
   let { x, y } = pos;
+  const [dx0, dy0] = [dx, dy];
   for (let k = 0; k < 6 && dx && hits(map, x + dx, y, radius); k++) dx = k < 5 ? dx / 2 : 0;
   x += dx;
   for (let k = 0; k < 6 && dy && hits(map, x, y + dy, radius); k++) dy = k < 5 ? dy / 2 : 0;
   y += dy;
+  // what the walls ate slides along the tangent of the touched surface: zero on a flat face, round a corner
+  let rx = dx0 - dx, ry = dy0 - dy;
+  const n = (rx || ry) && contactNormal(map, x, y, radius + 0.01);
+  if (n) {
+    const into = rx * n.x + ry * n.y;
+    rx -= into * n.x; ry -= into * n.y;
+    for (let k = 0; k < 6 && Math.hypot(rx, ry) > 1e-9 && hits(map, x + rx, y + ry, radius); k++) [rx, ry] = k < 5 ? [rx / 2, ry / 2] : [0, 0];
+    x += rx; y += ry;
+  }
   return { x, y };
 }
 
