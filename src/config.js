@@ -31,7 +31,7 @@ export const CONFIG = {
   PALLET_STUN_TIME: 2,
   PALLET_LINGER: 0.3, // after landing the stun zone stays live this long (once per drop)
   PALLET_BREAK_TIME: 2.34, // DBD
-  PALLET_BREAK_KICKS: 3, // strikes (sound + chop) spread over the break
+  PALLET_BREAK_KICKS: 3, // kicks (sound + animation) spread over the break, as in DBD
   PALLET_VAULT_TIME_FAST: 0.8, // survivor climbs a dropped pallet: slower than a window so a swing can land mid-vault; DBD 1.1 s is over a much wider pallet
   PALLET_VAULT_TIME_SLOW: 1.4,
   HUNTER_REACTION: 0.2, // s: he acts on the survivor as seen this long ago, like a human; hits use the real position

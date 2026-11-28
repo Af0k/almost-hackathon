@@ -205,7 +205,7 @@ export function step(s, input, dt) {
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'palletBreak') { s.map.tiles[Math.floor(e.y)][Math.floor(e.x)] = '.'; s.events.push({ type: 'palletBreak' }); s.breakFx = { x: e.x, y: e.y, t: s.now }; }
   }
-  const b = s.hunter.breaking, N = CONFIG.PALLET_BREAK_KICKS; // breaking: a chop sound on each strike
+  const b = s.hunter.breaking, N = CONFIG.PALLET_BREAK_KICKS; // breaking: a kick sound on each strike
   if (b) { const k = Math.min(N - 1, Math.floor((s.now - b.until + CONFIG.PALLET_BREAK_TIME) / (CONFIG.PALLET_BREAK_TIME / N) + 1e-9)); if (k > (b.kicks ?? -1)) { b.kicks = k; s.events.push({ type: 'palletKick' }); } }
   if (!hadLunge && s.hunter.lunge) s.events.push({ type: 'swing' });
   s.noises = s.noises.filter((n) => n.t > s.now - NOISE_KEEP);

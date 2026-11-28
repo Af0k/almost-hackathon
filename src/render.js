@@ -76,12 +76,20 @@ function drawHunter(ctx, s, reduced, T) {
   const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.3 : 0;
   body(ctx, { x: h.x, y: h.y, dir: h.face }, T, hop, () => { // the body turns with the light
     ctx.save();
+    const f = h.breaking && breakPhase(h.breaking, s.now).f, kick = !h.breaking ? 0 : reduced ? 0.5 : f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85; // breaking a pallet: a fast kick on each strike (DBD), a slow pull back
+    ctx.translate(0.08 * kick, 0); // the body lurches with the kick
     if (lunge) ctx.scale(1.45, 0.8); // stretched along h.face (= dir in a lunge)
     ctx.lineWidth = 0.05; ctx.strokeStyle = blind ? '#555' : PALETTE.hunterEdge;
     ctx.fillStyle = blind ? '#4a4545' : PALETTE.hunter;
     ctx.beginPath(); ctx.moveTo(0.3, sway); ctx.lineTo(0.12, sway - 0.5); ctx.lineTo(-0.25, sway - 0.42); ctx.lineTo(-0.42, sway); ctx.lineTo(-0.25, sway + 0.42); ctx.lineTo(0.12, sway + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); // angular torso
     ctx.beginPath(); ctx.moveTo(0.05, sway - 0.5); ctx.lineTo(0.0, sway - 0.7); ctx.lineTo(-0.15, sway - 0.45); ctx.moveTo(0.05, sway + 0.5); ctx.lineTo(0.0, sway + 0.7); ctx.lineTo(-0.15, sway + 0.45); ctx.stroke(); // shoulder spikes
     if (reduced || blind || Math.floor(s.now * 2) % 2 === 0) { ctx.fillStyle = blind ? '#8a7f7f' : PALETTE.cursor; ctx.fillRect(0.12, -0.17, 0.26, 0.34); } // head = text cursor block
+    if (h.breaking) { // leg over the torso, light edge: readable in the dark
+      const L = 0.35 + 0.55 * kick;
+      ctx.fillStyle = PALETTE.hunter; ctx.strokeStyle = PALETTE.hunterEdge; ctx.lineWidth = 0.06;
+      ctx.fillRect(0.05, 0.12, L, 0.18); ctx.strokeRect(0.05, 0.12, L, 0.18);
+      ctx.fillStyle = '#5a4a44'; ctx.fillRect(0.05 + L - 0.04, 0.06, 0.16, 0.3); ctx.strokeRect(0.05 + L - 0.04, 0.06, 0.16, 0.3); // boot
+    }
     ctx.restore();
     // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
     const t = s.now - h.recoverStart, SW = CONFIG.SWING_TIME, UP = -1.22, DOWN = 1.22, R = 0.8; // 70 deg
@@ -89,8 +97,7 @@ function drawHunter(ctx, s, reduced, T) {
     const wiping = !lunge && t >= SW && s.now < h.recoverUntil;
     const clean = !h.bloody || (wiping && !reduced ? Math.min(1, (t - SW) / Math.max(0.01, h.recoverUntil - h.recoverStart - SW)) : s.now >= h.recoverUntil ? 1 : 0);
     let ang = lunge ? UP : DOWN;
-    const f = h.breaking && breakPhase(h.breaking, s.now).f; // breaking a pallet: a fast chop down on each strike, a slow raise between
-    if (!reduced) { if (swinging) ang = UP + (DOWN - UP) * k; else if (wiping) ang = DOWN + Math.sin(s.now * 12) * 0.4; else if (h.breaking) ang = f < 0.2 ? UP + (DOWN - UP) * f / 0.2 : DOWN + (UP - DOWN) * (f - 0.2) / 0.8; }
+    if (!reduced) { if (swinging) ang = UP + (DOWN - UP) * k; else if (wiping) ang = DOWN + Math.sin(s.now * 12) * 0.4; }
     if (swinging && !reduced) { ctx.strokeStyle = `rgba(255,235,220,${0.8 * (1 - k)})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(0.3, 0.35, R, UP, ang); ctx.stroke(); }
     ctx.save(); ctx.translate(0.3, 0.35); ctx.rotate(ang);
     ctx.fillStyle = '#5a3a1e'; ctx.fillRect(0, -0.04, 0.22, 0.08); // handle
