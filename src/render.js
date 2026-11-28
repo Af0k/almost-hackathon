@@ -57,19 +57,21 @@ function seg(c, x0, y0, x1, y1, w, col) { // rounded segment with a dark outline
   c.lineCap = 'round'; c.strokeStyle = '#0a0c12'; c.lineWidth = w + 0.05; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
   c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.lineCap = 'butt';
 }
-// fast: flat horizontal jump, one hand on the sill, hips over the sill mid-vault; medium/slow: one crouch-hop, both hands on the sill, legs tucked
+// fast: side-on flat dive; medium/slow: one crouch-hop, both hands on the sill, legs tucked
 function survivorVaultPose(kind, p, sx) {
-  const fast = kind === 'fast';
-  const s = fast ? (p < 0.15 ? p / 0.15 : p < 0.75 ? 1 : 1 - (p - 0.75) / 0.25) : 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // stretch 0 = upright .. 1 = flat
-  const anchor = fast ? sx + lerp(-0.35, 0.25, clamp01((p - 0.15) / 0.6)) : sx + lerp(-0.3, 0.25, p);
-  const hip = lerp(-0.02, anchor, fast ? s : 0.5), sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
-  const onSill = fast ? p > 0.08 && p < 0.8 : p < 0.85;
-  const hands = fast ? [onSill ? [sx, -0.24] : [sh - 0.1, -0.28], [sh + 0.12 + 0.38 * s, 0.2]] // support hand on the sill, the other reaching to the far floor
-    : onSill ? [[sx, -0.22], [sx, 0.22]] : [[sh - 0.1, -0.28], [sh - 0.1, 0.28]];
-  const tuck = fast ? 0 : Math.sin(Math.PI * p); // knees bent out to the sides while hopping
-  const feet = fast ? [[hip - 0.05 - 0.62 * s, -0.1 + 0.06 * s], [hip - 0.05 - 0.62 * s, 0.1 - 0.06 * s]] : [[hip - 0.05 - 0.15 * tuck, -0.12 - 0.12 * tuck], [hip - 0.05 - 0.15 * tuck, 0.12 + 0.12 * tuck]];
-  const hop = fast ? 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.7)) : 0.12 * Math.sin(Math.PI * p);
-  return { hip, sh, head, hands, feet, hop };
+  if (kind === 'fast') { // side-on dive: long body along the sill (local y, head to the left), whole figure slides across; drawn in a body frame turned by rot about (cx, 0)
+    const s = p < 0.15 ? p / 0.15 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2, rot = -Math.PI / 2 * s, cx = s * (sx + lerp(-0.3, 0.3, clamp01((p - 0.15) / 0.65)));
+    const toBody = ([x, y]) => { const dx = x - cx, c = Math.cos(rot), n = Math.sin(rot); return [dx * c + y * n, -dx * n + y * c]; };
+    const hip = -0.02 - 0.3 * s, sh = hip + 0.02 + 0.5 * s, onSill = p > 0.08 && p < 0.85;
+    const hands = [onSill ? toBody([sx, 0.08]) : [sh - 0.1, -0.28], s > 0.3 ? toBody([cx + 0.5, 0.15]) : [sh + 0.12, 0.2]]; // support hand down on the sill, the other toward the far side
+    return { hip, sh, head: sh + 0.14 + 0.06 * s, hands, feet: [[hip - 0.05 - 0.6 * s, -0.1 + 0.06 * s], [hip - 0.05 - 0.6 * s, 0.1 - 0.06 * s]], hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx };
+  }
+  const s = 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // crouch-hop: slight lean 0 = upright
+  const hip = lerp(-0.02, sx + lerp(-0.3, 0.25, p), 0.5), sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
+  const hands = p < 0.85 ? [[sx, -0.22], [sx, 0.22]] : [[sh - 0.1, -0.28], [sh - 0.1, 0.28]];
+  const tuck = Math.sin(Math.PI * p); // knees bent out to the sides while hopping
+  const feet = [[hip - 0.05 - 0.15 * tuck, -0.12 - 0.12 * tuck], [hip - 0.05 - 0.15 * tuck, 0.12 + 0.12 * tuck]];
+  return { hip, sh, head, hands, feet, hop: 0.12 * Math.sin(Math.PI * p) };
 }
 function drawFigure(c, J, jacket) {
   const pants = '#1d2a38';
@@ -101,7 +103,7 @@ export function drawSurvivor(ctx, s, reduced, T) {
   const vp = vaultP(v, s.now), jacket = hurt ? '#a9786a' : '#3b6f8f';
   const J = vp !== null && survivorVaultPose(v.kind, reduced ? 0.5 : vp, localX(sv, v.sill));
   body(ctx, sv, T, J && !reduced ? J.hop : 0, () => {
-    if (J) { drawFigure(ctx, J, jacket); return; }
+    if (J) { if (J.rot) { ctx.translate(J.cx, 0); ctx.rotate(J.rot); } drawFigure(ctx, J, jacket); return; }
     if (sv.drop) dropArm(ctx, s, reduced, jacket);
     ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0c12';
     ctx.fillStyle = jacket; ctx.beginPath(); ctx.ellipse(-0.02, sway, 0.26, 0.36, 0, 0, 7); ctx.fill(); ctx.stroke(); // jacket + shoulders
