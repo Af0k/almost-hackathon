@@ -205,7 +205,13 @@ function look(h, s, map) {
   h.face = h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
 }
 
+// he acts on the survivor as seen HUNTER_REACTION ago (a human's reaction); world.survivorNow is the real one, for judging hits
 export function updateHunter(h, world, now, dt, rng) {
+  (h.seen ??= []).push({ t: now, s: { ...world.survivor } });
+  while (h.seen.length > 1 && h.seen[1].t <= now - CONFIG.HUNTER_REACTION + 1e-9) h.seen.shift();
+  const p = h.seen[0].s, R = CONFIG.HUNTER_REACTION, q = { x: p.x + (p.vx ?? 0) * R, y: p.y + (p.vy ?? 0) * R }; // he reads the run on: right on a straight line, wrong after a juke
+  const seen = !p.vault && !p.drop && canWalk(world.map, p, q, CONFIG.ENTITY_RADIUS) ? { ...p, ...q } : p;
+  world = { ...world, survivor: seen, survivorNow: world.survivor };
   look(h, world.survivor, world.map);
   const had = h.vault, events = update(h, world, now, dt, rng);
   look(h, world.survivor, world.map);
@@ -230,11 +236,12 @@ function update(h, world, now, dt, rng) {
     return events;
   }
   if (h.lunge) {
+    const r = world.survivorNow ?? s; // aims where he expects the survivor, the blow lands on the real one
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, h.lunge.accel ?? Infinity);
-    const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') || over(map, h, s, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
-    const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
+    const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, r, 'W') || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
+    const close = dist(h, r) <= reach && hasLineOfSight(map, h, r);
     if (close || now >= h.lunge.until) {
-      events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, s, 'W') });
+      events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W') });
       h.recoverStart = now; h.bloody = close;
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
       h.lunge = null;

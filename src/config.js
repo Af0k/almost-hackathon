@@ -33,6 +33,7 @@ export const CONFIG = {
   PALLET_BREAK_TIME: 2.34, // DBD
   PALLET_VAULT_TIME_FAST: 1.1, // survivor climbs a dropped pallet (DBD), slower than a window, so a swing can land mid-vault
   PALLET_VAULT_TIME_SLOW: 2,
+  HUNTER_REACTION: 0.2, // s: he acts on the survivor as seen this long ago, like a human; hits use the real position
   PALLET_HOPS_TO_BREAK: 2, // the survivor hops the same dropped pallet this many times in a chase: he goes and breaks it (no infinite loop)
   PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
   PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour

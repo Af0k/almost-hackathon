@@ -20,6 +20,8 @@ function run(h, world, t0, secs, dt = 0.05, each) {
   }
   return { ev, now };
 }
+// tests written for an instant hunter: teleporting fixtures, one-tick reactions
+const instant = (fn) => () => { const r = CONFIG.HUNTER_REACTION; CONFIG.HUNTER_REACTION = 0; try { fn(); } finally { CONFIG.HUNTER_REACTION = r; } };
 const hall = ['####################', '#..................#', '####################'];
 
 const palletRoom = ['#########', '#.......#', '#.......#', '##D#W####', '#.......#', '#.......#', '#.......#', '#########'];
@@ -130,6 +132,7 @@ test('lunge: hits through a window, not through a wall', () => {
 test('lunge: chasing a survivor who runs straight away at SURVIVOR_SPEED lands a hit', () => {
   const rows = ['#'.repeat(60), '#' + '.'.repeat(58) + '#', '#'.repeat(60)];
   const { h, world } = mk(rows, 1.5, 1.5, 9.5, 1.5);
+  world.survivor.vx = CONFIG.SURVIVOR_SPEED;
   const { ev } = run(h, world, 0, 30, 0.05, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED * 0.05; });
   assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev.slice(0, 3)));
 });
@@ -152,7 +155,7 @@ test('smoothed path reaches a target around a corner in time', () => {
   assert.ok(at !== null && at <= len / CONFIG.HUNTER_SPEED + 1, `${at} vs ${len / CONFIG.HUNTER_SPEED + 1}`);
 });
 
-test('search: last seen point, then ahead, then a hidden tile, then patrol', () => {
+test('search: last seen point, then ahead, then a hidden tile, then patrol', instant(() => {
   const pillar = '#' + '.'.repeat(6) + '###' + '.'.repeat(3) + '#'; // hides the cells behind it
   const open = '#' + '.'.repeat(12) + '#';
   const rows = ['#'.repeat(14), open, pillar, pillar, open, '#'.repeat(14)];
@@ -175,7 +178,7 @@ test('search: last seen point, then ahead, then a hidden tile, then patrol', () 
   assert.ok(tAt && aheadAt && hiddenAt, JSON.stringify([tAt, aheadAt, hiddenAt]));
   assert.equal(h.state, 'patrol');
   assert.ok(back - searchStart <= CONFIG.SEARCH_TIME + 0.1, `${back - searchStart}`);
-});
+}));
 
 const gmap = ['#######', '#.....#', '#..G..#', '#.....#', '#######'];
 test('breaking: stage 1–2 known gen -> break event after 1.8 s; blocked at stage 0/3, regressing, max breaks, exit open', () => {
@@ -427,7 +430,7 @@ test('straight runner from LUNGE_RANGE is still hit', () => {
   assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
 
-test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vault', () => {
+test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vault', instant(() => {
   const d = CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA / 2;
   const go = (r, vault) => {
     const { h, world } = mk(hall, 1.5, 1.5, 1.5 + d, 1.5);
@@ -449,7 +452,7 @@ test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vau
   assert.equal(no.n, 2);
   assert.equal(go(0.1, { pallet: true }).lunged, false);
   assert.equal(go(0.1, null).lunged, false);
-});
+}));
 
 test('aimPoint: leads a runner, clipped at a wall', () => {
   const { map, h } = mk(hall, 13.5, 1.5);
@@ -578,7 +581,7 @@ test('hide: light turned away until the ambush', () => {
 // a square loop: window on the top run, the short side is the left one
 const loop = ['##########', '#.....W..#', '#.######.#', '#........#', '##########'];
 
-test('fake: starts on the long side, turns on the vault', () => {
+test('fake: starts on the long side, turns on the vault', instant(() => {
   const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9;
   const short = findPath(o.map, o.h, s), cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((p) => `${p.x},${p.y}`));
   const alt = findPath(o.map, o.h, s, (x, y) => cut.has(`${x + 0.5},${y + 0.5}`));
@@ -591,9 +594,9 @@ test('fake: starts on the long side, turns on the vault', () => {
   for (const t = now + 0.2; now < t; now += 0.05) tick(o, now, fake);
   assert.equal(o.h.trick.kind, 'plain');
   assert.ok((s.vault.to.x - o.h.x) * o.h.vx + (s.vault.to.y - o.h.y) * o.h.vy > 0, `v ${o.h.vx},${o.h.vy}`);
-});
+}));
 
-test('trick ends when the survivor runs into the open, and on stun', () => {
+test('trick ends when the survivor runs into the open, and on stun', instant(() => {
   const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
   tick(o, 0); assert.equal(o.h.trick.kind, 'hide');
   Object.assign(o.world.survivor, { x: 1.5, y: 1.5 }); // open floor, straight line
@@ -601,7 +604,7 @@ test('trick ends when the survivor runs into the open, and on stun', () => {
   const b = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
   tick(b, 0); assert.equal(b.h.trick.kind, 'hide');
   b.h.stunUntil = 1; tick(b, 0.05); assert.equal(b.h.trick, null); assert.deepEqual(b.h.face, b.h.dir);
-});
+}));
 
 test('cornering: approaches from the window side', () => {
   const room = (win) => ['#'.repeat(22), ...Array.from({ length: 10 }, (_, i) => '#' + '.'.repeat(20).split('').map((c, x) => (win && i === 6 && x === 14 ? 'W' : c)).join('') + '#'), '#'.repeat(22)];
@@ -660,4 +663,30 @@ test('hide: the light turns away only while the survivor cannot see him', () => 
   Object.assign(o.h, { state: 'chase', trick: { kind: 'hide', since: 0 }, dir: { x: 1, y: 0 } });
   tick(o, 0.1);
   assert.ok(o.h.face.x > 0, `in plain view he keeps his light on: ${JSON.stringify(o.h.face)}`);
+});
+
+test('reacts HUNTER_REACTION late: a survivor stepping into view is chased only after it', () => {
+  const { h, world } = mk(hall, 2.5, 1.5);
+  h.face = { x: 1, y: 0 };
+  let now = 0;
+  for (; now < 0.5; now += 0.05) updateHunter(h, world, now, 0.05, rng);
+  const t0 = now; Object.assign(world.survivor, { x: 7.5, y: 1.5 });
+  const stateAt = (t) => { for (; now < t - 1e-9; now += 0.05) updateHunter(h, world, now, 0.05, rng); return h.state; };
+  assert.notEqual(stateAt(t0 + CONFIG.HUNTER_REACTION - 0.05), 'chase');
+  assert.equal(stateAt(t0 + CONFIG.HUNTER_REACTION + 0.1), 'chase');
+});
+
+test('a survivor flashing into reach: he swings HUNTER_REACTION later, and misses the real one', () => {
+  const { h, world } = mk(hall, 2.5, 1.5, 17.5, 1.5);
+  chaseAt(h, world.survivor); h.face = { x: 1, y: 0 };
+  const s = world.survivor, ev = [];
+  let now = 0;
+  for (; now < 0.3; now += 0.05) updateHunter(h, world, now, 0.05, rng);
+  const blip = now; s.x = h.x + 1.2; // one tick in reach
+  ev.push(...updateHunter(h, world, now, 0.05, rng).map((e) => ({ ...e, at: now }))); now += 0.05;
+  s.x = 17.5;
+  for (let i = 0; i < 20; i++, now += 0.05) ev.push(...updateHunter(h, world, now, 0.05, rng).map((e) => ({ ...e, at: now })));
+  const sw = ev.filter((e) => e.type === 'hit' || e.type === 'miss');
+  assert.ok(sw.length && sw[0].type === 'miss' && sw.every((e) => e.at >= blip + CONFIG.HUNTER_REACTION - 1e-6), JSON.stringify(ev));
+  assert.ok(h.recoverUntil > blip + CONFIG.HUNTER_REACTION, 'he did lunge');
 });
