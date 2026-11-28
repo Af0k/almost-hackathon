@@ -67,7 +67,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') {
     if (e.repeat || openGen || state?.status !== 'playing') return;
     const sv = state.survivor, dist = (g) => Math.hypot(g.x - sv.x, g.y - sv.y);
-    const near = state.gens.filter((g) => !g.fixed && dist(g) <= 1.2).sort((a, b) => dist(a) - dist(b))[0];
+    const near = state.gens.filter((g) => !g.fixed && dist(g) <= CONFIG.GEN_REACH).sort((a, b) => dist(a) - dist(b))[0];
     if (near) { e.preventDefault(); openGen = near; shownTask = near.task; editor.open(near); } // else the "e" lands in the just-focused textarea
     else keys.add(e.code); // no generator: E is a hold (chest / pickup)
     return;

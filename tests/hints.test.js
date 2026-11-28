@@ -52,3 +52,13 @@ test('window hint shows from a corner of the vault zone', () => {
   Object.assign(s.survivor, { x: 3.4, y: 1.3, vx: 0, vy: 0 });
   assert.ok(has(s, /повільний перелаз/));
 });
+
+test('generator: E to repair when near an unfixed one, nothing when far or fixed', () => {
+  const s = mk(['#######', '#S.G.H#', '#######']);
+  Object.assign(s.survivor, { x: 2.5, y: 1.5 });
+  assert.ok(has(s, /^E — лагодити генератор$/), hints(s).join('|'));
+  s.survivor.x = 1.2;
+  assert.ok(!has(s, /генератор/));
+  s.survivor.x = 2.5; s.gens[0].fixed = true;
+  assert.ok(!has(s, /генератор/));
+});

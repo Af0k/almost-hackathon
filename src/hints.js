@@ -12,7 +12,8 @@ export function hints(s) {
     else { const v = vaultPlan(sv, s.map, s.windows, s.now); if (v) out.push(`Пробіл — ${VAULT[v.kind]} перелаз`); }
   }
   const reach = (o) => Math.hypot(o.x - sv.x, o.y - sv.y) <= CONFIG.CHEST_REACH;
-  if (s.ground.some(reach)) out.push('E — підняти');
+  if (s.gens.some((g) => !g.fixed && Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.GEN_REACH)) out.push('E — лагодити генератор'); // E opens it first (main.js)
+  else if (s.ground.some(reach)) out.push('E — підняти');
   else if (s.chests.some((c) => !c.opened && reach(c))) out.push('E — відкрити сундук');
   if (sv.hits === 1 && (sv.item?.kind === 'medkit' || s.perks.has('selfHeal'))) out.push('H — лікуватися');
   if (sv.item?.kind === 'flashlight') out.push('F — ліхтар');

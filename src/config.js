@@ -110,6 +110,7 @@ export const CONFIG = {
   MOAN_NOISE_ERROR: 1,
   CHEST_TIME: 3,
   CHEST_REACH: 1.0,
+  GEN_REACH: 1.2, // E opens a generator this near (centre to body)
   HEAL_TIME: 10,
   ITEMS: ['medkit', 'flashlight', 'toolbox'],
   ITEM_CHARGES: { medkit: 1, flashlight: 2, toolbox: 3 }, // flashlight: seconds of light on the hunter = 2 blinds
