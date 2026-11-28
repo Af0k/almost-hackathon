@@ -231,7 +231,7 @@ function update(h, world, now, dt, rng) {
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     const p = livePallet(h, map, s, now, rng), goal = sees ? a : h.lastSeen;
-    const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y };
+    const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
     const detour = p && findPath(map, h, goal, blocked, hunterCost(map)) !== null;
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
