@@ -93,8 +93,11 @@ function advance(h, map, goal, now, dt, speed, blocked) {
 function livePallet(h, map, s, now, rng) {
   const p = map.pallets.filter((q) => map.tiles[Math.floor(q.y)][Math.floor(q.x)] === 'P' && dist(q, s) <= CONFIG.PALLET_THREAT_RADIUS).sort((a, b) => dist(a, s) - dist(b, s))[0];
   if (!p) { h.palletRoll = null; h.respectSince = null; return null; }
-  if (h.palletRoll?.key !== p.key) { h.palletRoll = { key: p.key, pressure: rng() < CONFIG.PALLET_PRESSURE_CHANCE }; h.respectSince = null; }
-  if (h.palletRoll.pressure || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
+  if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
+    const r = rng();
+    h.palletRoll = { key: p.key, kind: r < CONFIG.PALLET_PRESSURE_CHANCE ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
+  }
+  if (h.palletRoll.kind === 'pressure' || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
   return p;
 }
 const crosses = (a, b, p) => { // segment a -> b passes the pallet tile
@@ -318,6 +321,10 @@ function update(h, world, now, dt, rng) {
       Object.assign(h, from); h.vx = h.vy = 0; h.vault = null; h.breaking = null;
       const m = dist(h, s); if (m > 1e-9) h.dir = { x: (s.x - h.x) / m, y: (s.y - h.y) / m };
       h.respectSince ??= now;
+    }
+    if (hold && !h.lunge && h.palletRoll?.kind === 'bait') { // at the edge he steps back, then comes again, hoping for a wasted drop
+      if (h.respectSince !== null && !(now < h.baitBack) && cheb(h, p) < R + 0.2) { h.baitBack = now + CONFIG.BAIT_BACK_TIME; h.pvx = h.pvy = 0; } // turns from a standstill, no drift into the zone
+      if (now < h.baitBack) { Object.assign(h, from); stepToward(h, map, { x: h.x, y: h.y, [k]: p[k] + Math.sign(h[k] - p[k]) * (R + 1.5) }, speed, dt); }
     }
     return events;
   }

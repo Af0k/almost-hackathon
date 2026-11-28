@@ -690,3 +690,22 @@ test('a survivor flashing into reach: he swings HUNTER_REACTION later, and misse
   assert.ok(sw.length && sw[0].type === 'miss' && sw.every((e) => e.at >= blip + CONFIG.HUNTER_REACTION - 1e-6), JSON.stringify(ev));
   assert.ok(h.recoverUntil > blip + CONFIG.HUNTER_REACTION, 'he did lunge');
 });
+
+test('bait: comes to the stun edge, backs off, comes back, never inside; then pressures', () => {
+  const { h, world } = mk(['####################', '#.........P........#', '####################'], 1.5, 1.5, 11.5, 1.5);
+  const P = { x: 10.5, y: 1.5 }, R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;
+  const q = [0.9]; const roll = () => q.shift() ?? 0.5; // 0.9: bait (above pressure and respect)
+  let since = null, tIn = null, edges = 0, wasNear = false, farAfterEdge = false;
+  for (let now = 0; now < 8; now += 0.05) {
+    updateHunter(h, world, now, 0.05, roll);
+    since ??= h.respectSince;
+    const c = cheb(h, P);
+    if (tIn === null && c < R - 1e-9) tIn = now;
+    if (tIn !== null) continue;
+    if (c < R + 0.2 && !wasNear) { edges++; wasNear = true; }
+    if (c > R + 1 && wasNear) { wasNear = false; farAfterEdge = true; }
+  }
+  assert.equal(h.palletRoll?.kind ?? 'bait', 'bait');
+  assert.ok(edges >= 2 && farAfterEdge, `edges ${edges} back ${farAfterEdge}`);
+  assert.ok(tIn !== null && tIn - since >= CONFIG.PALLET_RESPECT_TIME - 0.1, `in at ${tIn}, since ${since}`);
+});
