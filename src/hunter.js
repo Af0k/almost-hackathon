@@ -163,7 +163,7 @@ function update(h, world, now, dt, rng) {
     return events;
   }
   if (h.lunge) {
-    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, (CONFIG.LUNGE_SPEED - CONFIG.HUNTER_SPEED) / CONFIG.LUNGE_RAMP_TIME);
+    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, h.lunge.accel ?? Infinity);
     const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') ? CONFIG.WINDOW_REACH : 0);
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
@@ -203,7 +203,7 @@ function update(h, world, now, dt, rng) {
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
     else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
-      h.lunge = { until: now + CONFIG.LUNGE_TIME };
+      h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.max(0, CONFIG.LUNGE_SPEED - Math.hypot(h.pvx, h.pvy)) / CONFIG.LUNGE_RAMP_TIME }; // full speed in LUNGE_RAMP_TIME from any start, even a standstill
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
     } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, speed, dt);
