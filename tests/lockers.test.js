@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseMap } from '../src/map.js';
+import { CONFIG } from '../src/config.js';
+import { createGame, step } from '../src/game.js';
+import { canSee } from '../src/hunter.js';
+import { render } from '../src/render.js';
+import { MAP_ROWS } from '../src/map-data.js';
+
+const rows = ['############', '#S...L....H#', '#..........#', '#.........E#', '############'];
+const mk = (hunter = false) => {
+  const g = createGame({ map: parseMap(rows), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5 });
+  if (!hunter) g.hunterAt = Infinity;
+  Object.assign(g.survivor, { x: 5.5, y: 2.5 });
+  return g;
+};
+const idle = { dx: 0, dy: 0, run: false, vault: false, interact: false, editorGenId: null };
+const E = { ...idle, interact: true };
+const run = (g, t, input = idle) => { for (let i = 0; i < Math.round(t / 0.05); i++) step(g, input, 0.05); };
+const types = (g) => g.events.map((e) => e.type);
+
+test('locker: E walking in takes 1 s and is quiet; E inside climbs out in 0.5 s in front of the door', () => {
+  const g = mk();
+  step(g, E, 0.05); step(g, idle, 0.05);
+  assert.equal(g.survivor.locker.phase, 'enter');
+  run(g, CONFIG.LOCKER_ENTER_SLOW - 0.15);
+  assert.equal(g.survivor.locker.phase, 'enter');
+  run(g, 0.1);
+  assert.equal(g.survivor.locker.phase, 'in');
+  assert.equal(g.noises.length, 0);
+  assert.ok(types(g).includes('lockerIn'));
+  run(g, 1, { ...idle, dx: 1 }); // can't move inside
+  assert.deepEqual([g.survivor.x, g.survivor.y], [5.5, 2.5]);
+  step(g, E, 0.05); step(g, idle, 0.05);
+  assert.equal(g.survivor.locker.phase, 'exit');
+  run(g, CONFIG.LOCKER_EXIT);
+  assert.equal(g.survivor.locker, null);
+  assert.deepEqual([g.survivor.x, g.survivor.y], [5.5, 2.5]);
+  assert.equal(g.noises.length, 0);
+});
+
+test('locker: E only on the door side, within reach', () => {
+  const g = mk(); Object.assign(g.survivor, { x: 4.5, y: 1.5 }); // beside it, not in front
+  step(g, E, 0.05);
+  assert.equal(g.survivor.locker ?? null, null);
+});
+
+test('locker: running in takes 0.5 s and the hunter hears the exact spot', () => {
+  const g = mk(true);
+  g.survivor.fastV = { vx: 0, vy: -CONFIG.SURVIVOR_SPEED, t: 0 };
+  step(g, E, 0.05);
+  assert.equal(g.survivor.locker.until - g.survivor.locker.start, CONFIG.LOCKER_ENTER_FAST);
+  const n = g.noises.at(-1);
+  assert.deepEqual([n.x, n.y, n.radius, n.lockerId], [5.5, 2.5, Infinity, 'l0']);
+});
+
+test('in a locker: invisible, no scratches, the moan is heard at half radius', () => {
+  const g = mk(true);
+  step(g, E, 0.05); run(g, 1.1);
+  run(g, 1, { ...idle, dx: 1, run: true });
+  assert.equal(g.scratches.length, 0);
+  const h = { x: 5.5, y: 4.5 - 1, face: { x: 0, y: -1 } };
+  assert.equal(canSee(h, g.survivor, g.map), false);
+  g.survivor.hits = 1; g.nextMoanAt = g.now;
+  run(g, 0.05);
+  assert.equal(g.noises.at(-1).radius, CONFIG.MOAN_NOISE_RADIUS * CONFIG.LOCKER_MOAN_MULT);
+});
+
+test('hunter hears a loud locker entry, opens it in 1 s and grabs the survivor: lost', () => {
+  const g = mk(true); g.hunter.state = 'search'; g.hunter.search = { points: [{ x: 10.5, y: 3.5 }], until: 99, lookUntil: null };
+  g.survivor.fastV = { vx: 0, vy: -CONFIG.SURVIVOR_SPEED, t: 0 };
+  step(g, E, 0.05);
+  run(g, 0.1);
+  assert.equal(g.hunter.opening?.lockerId, 'l0');
+  let creak = false;
+  for (let i = 0; i < 200 && g.status === 'playing'; i++) { step(g, idle, 0.05); creak ||= types(g).includes('lockerCreak'); g.events.length = 0; }
+  assert.ok(creak);
+  assert.equal(g.status, 'lost');
+});
+
+test('hunter opens an empty locker: nothing happens, he goes on', () => {
+  const g = mk(true);
+  g.hunter.opening = { lockerId: 'l0', until: null };
+  Object.assign(g.survivor, { x: 1.5, y: 3.5 });
+  g.hunter.face = { x: 1, y: 0 };
+  for (let i = 0; i < 100 && g.hunter.opening; i++) step(g, idle, 0.05);
+  assert.equal(g.hunter.opening, null);
+  assert.equal(g.status, 'playing');
+});
+
+test('hunter right beside a survivor climbing in grabs: lost', () => {
+  const g = mk(true); Object.assign(g.hunter, { x: 6.3, y: 2.5 });
+  step(g, E, 0.05);
+  assert.equal(g.status, 'lost');
+  assert.ok(types(g).includes('grab'));
+});
+
+test('render: lockers, a hidden survivor and an opening door draw without errors', () => {
+  const ctx = new Proxy({ canvas: { width: 960, height: 640 } }, { get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' || k === 'measureText' ? () => ({ addColorStop() {}, width: 10 }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+  const g = createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5 });
+  const l = g.map.lockers[2];
+  Object.assign(g.survivor, { x: l.x + l.face.x, y: l.y + l.face.y, locker: { id: l.id, phase: 'in' } });
+  g.hunter.opening = { lockerId: l.id, until: g.now + 0.5 };
+  assert.doesNotThrow(() => render(ctx, g, {}));
+});

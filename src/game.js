@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { createSurvivor, updateSurvivor, updateAction, hitSurvivor } from './survivor.js';
+import { createSurvivor, updateSurvivor, updateAction, updateLocker, hitSurvivor } from './survivor.js';
 import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
@@ -11,7 +11,7 @@ const NOISE_KEEP = 10;
 export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'normal' }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
-    quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
+    quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity, lastLockerNoiseAt: -Infinity,
     exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
   s.hunterAt = 0;
   if (difficulty === 'easy') { s.hunterAt = CONFIG.EASY_HUNTER_DELAY; s.hunter.speedMult = CONFIG.EASY_SPEED_MULT; s.hunter.tricks = { plain: 1 }; }
@@ -124,7 +124,7 @@ function injury(s) {
   s.nextMoanAt = next();
   if (s.perks.has('ironWill') && s.exhaustLeft <= 0) return; // Iron Will: silent, but not while exhausted (DBD)
   s.events.push({ type: 'moan' });
-  emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS, 'lastMoanNoiseAt');
+  emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS * (sv.locker?.phase === 'in' ? CONFIG.LOCKER_MOAN_MULT : 1), 'lastMoanNoiseAt');
 }
 
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
@@ -168,10 +168,11 @@ export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
   updateDrop(s);
-  const done = updateAction(s.survivor, input, s, s.now);
-  const prevVault = s.survivor.vault, wasRunning = s.survivor.running;
-  if (done) s.events.push({ type: done });
-  if (input.vault && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
+  const done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
+  const prevVault = s.survivor.vault, wasRunning = s.survivor.running, L = s.survivor.locker;
+  if (done) s.events.push({ type: done, loud: !!L?.fast });
+  if (L?.fast && L.start === s.now && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt')) s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault
+  if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   updateScratches(s, dt);
   if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running
@@ -202,8 +203,11 @@ export function step(s, input, dt) {
   if (hunterPresent(s)) hunterTurn(s, dt); else s.noises = []; // noises made before he appears are not remembered
 
   const sv = s.survivor;
+  if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase !== 'in' && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in or out
   if (s.status === 'playing' && s.exitOpen && Math.floor(sv.x) === Math.floor(s.map.exit.x) && Math.floor(sv.y) === Math.floor(s.map.exit.y)) s.status = 'won';
 }
+
+const grab = (s) => { s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
@@ -214,6 +218,8 @@ function hunterTurn(s, dt) {
     if (e.type === 'miss') s.events.push({ type: 'miss' });
     if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
     else if (e.type === 'break') breakGenerator(s, e.genId);
+    else if (e.type === 'lockerCreak') s.events.push(e);
+    else if (e.type === 'lockerOpen' && s.survivor.locker?.id === e.lockerId) grab(s);
     else if (e.type === 'palletBreak') { s.map.tiles[Math.floor(e.y)][Math.floor(e.x)] = '.'; s.events.push({ type: 'palletBreak' }); s.breakFx = { x: e.x, y: e.y, t: s.now }; }
   }
   const b = s.hunter.breaking, N = CONFIG.PALLET_BREAK_KICKS; // breaking: a kick sound on each strike

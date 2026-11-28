@@ -111,6 +111,10 @@ export const CONFIG = {
   MOAN_MAX: 5,
   MOAN_NOISE_RADIUS: 6,
   MOAN_NOISE_ERROR: 1,
+  LOCKER_ENTER_SLOW: 1, LOCKER_ENTER_FAST: 0.5, LOCKER_EXIT: 0.5, // s; a run-in is loud: the hunter hears the exact spot
+  LOCKER_SEARCH_TIME: 1, // s the hunter takes to open a locker
+  LOCKER_SEARCH_RADIUS: 10,
+  LOCKER_MOAN_MULT: 0.5, // a moan from inside is muffled
   CHEST_TIME: 3,
   CHEST_REACH: 1.0,
   GEN_REACH: 1.2, // E opens a generator this near (centre to body)

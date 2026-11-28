@@ -253,6 +253,20 @@ export function drawPallet(ctx, s, x, y, T, reduced) {
   ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
 }
 
+// locker: a 0.8 x 0.9 steel cabinet, local +y = the door side (`face`), so the corner one turns 45°; the hunter opening it swings the door out
+export function drawLocker(ctx, s, l, T) {
+  const o = s.hunter.opening, open = o?.lockerId === l.id && o.until !== null ? Math.max(0, Math.min(1, 1 - (o.until - s.now) / CONFIG.LOCKER_SEARCH_TIME)) : 0;
+  ctx.save(); ctx.translate(l.x * T, l.y * T); ctx.rotate(Math.atan2(l.face.y, l.face.x) - Math.PI / 2);
+  ctx.fillStyle = '#4a5260'; ctx.fillRect(-0.4 * T, -0.45 * T, 0.8 * T, 0.9 * T);
+  ctx.strokeStyle = '#1a1d24'; ctx.lineWidth = 2; ctx.strokeRect(-0.4 * T, -0.45 * T, 0.8 * T, 0.9 * T);
+  ctx.fillStyle = '#2a2f38'; for (let i = 0; i < 3; i++) ctx.fillRect(-0.25 * T, (-0.3 + i * 0.12) * T, 0.5 * T, 0.05 * T); // vents on the roof
+  if (open) { ctx.fillStyle = '#07090c'; ctx.fillRect(-0.36 * T, 0.3 * T, 0.72 * T, 0.15 * T); } // dark inside
+  else if (s.survivor.locker?.id === l.id && s.survivor.locker.phase === 'in') { ctx.fillStyle = '#000'; ctx.fillRect(-0.3 * T, 0.37 * T, 0.6 * T, 0.04 * T); } // someone holds the door ajar: a slit of shadow
+  const a = open * 1.2; // the door: a line along the front edge, hinged at its left end
+  ctx.strokeStyle = '#a8b0bd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-0.4 * T, 0.45 * T); ctx.lineTo((-0.4 + 0.8 * Math.cos(a)) * T, (0.45 + 0.8 * Math.sin(a)) * T); ctx.stroke();
+  ctx.restore(); ctx.lineWidth = 1;
+}
+
 // window in the 0.4 band; local frame: y runs along the wall line
 export function drawWindow(ctx, s, x, y, T) {
   const m = s.map;
@@ -296,6 +310,7 @@ export function render(ctx, s, view = {}) {
     }
     if (c === 'P' || c === 'D') drawPallet(ctx, s, x, y, T, !!view.reducedMotion);
     if (c === 'W') drawWindow(ctx, s, x, y, T);
+    if (c === 'L') drawLocker(ctx, s, m.lockers.find((l) => Math.floor(l.x) === x && Math.floor(l.y) === y), T);
   }));
 
   const e = m.exit;
@@ -378,7 +393,7 @@ export function render(ctx, s, view = {}) {
   ctx.restore();
   if (s.perks.has('treasure')) for (const c of s.chests) if (!c.opened) { ctx.fillStyle = PALETTE.amber; ctx.beginPath(); ctx.arc(c.x * T, c.y * T, 0.3 * T, 0, 7); ctx.fill(); } // seen through the shadow
   if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
-  drawSurvivor(ctx, s, reduced, T);
+  if (sv.locker?.phase !== 'in') drawSurvivor(ctx, s, reduced, T); // hidden in a locker
   ctx.restore();
 
   const hitAge = s.now - sv.lastHitAt;

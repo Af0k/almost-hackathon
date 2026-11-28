@@ -22,6 +22,9 @@ const SOUNDS = {
   palletStun: [['sawtooth', 80, 115, 0, 0.15, 0.5], ['sawtooth', 115, 62, 0.12, 0.8, 0.5], ['square', 172, 92, 0.12, 0.7, 0.12], ['noise', 500, 180, 0, 0.6, 0.35]], // the hunter groans (DBD): low and long, unlike the survivor's moan
   palletKick: [['sine', 95, 40, 0, 0.22, 1], ['noise', 700, 200, 0, 0.15, 0.8], ['noise', 2200, 900, 0.02, 0.05, 0.3]], // a boot into wood: heavy thud, a little crack
   palletBreak: [['noise', 1400, 300, 0, 0.3, 0.8], ['square', 180, 70, 0.05, 0.2, 0.4]],
+  lockerSoft: [['square', 140, 90, 0, 0.08, 0.15], ['noise', 900, 400, 0, 0.08, 0.2]], // a steel door clicks shut
+  lockerLoud: [['square', 160, 70, 0, 0.2, 0.6], ['noise', 1200, 300, 0, 0.25, 0.9], ['sine', 90, 40, 0, 0.3, 0.8]], // slammed on the run
+  creak: [['sawtooth', 320, 520, 0, 0.5, 0.25], ['sawtooth', 480, 300, 0.4, 0.5, 0.2]], // the hunter pulls a locker door
   blind: [['sawtooth', 1200, 300, 0, 0.35, 0.3]],
   failBang: [['noise', 2500, 150, 0, 0.5, 1], ['sine', 75, 30, 0, 0.6, 1], ['square', 400, 80, 0, 0.12, 0.5], ['noise', 4000, 2000, 0.08, 0.15, 0.4]],
 };

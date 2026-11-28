@@ -46,6 +46,7 @@ export function vaultPlan(s, map, ws, now) {
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
   s.running = false; s.shift = !!input.run; // a pallet vault is fast on Shift alone
+  if (s.locker) return; // updateLocker holds the body
   if (s.drop) { s.vx = 0; s.vy = 0; s.spd = 0; return; } // dropping a pallet: input ignored
   if (s.vault) {
     if (now >= s.vault.until) {
@@ -80,6 +81,27 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
   s.runup = s.running ? (turned ? 0 : s.runup ?? 0) + Math.hypot(mx, my) : 0;
   s.vx = mx / dt; s.vy = my / dt;
   if (Math.hypot(s.vx, s.vy) >= CONFIG.VAULT_FAST_SPEED_FRAC * CONFIG.SURVIVOR_SPEED) s.fastV = { vx: s.vx, vy: s.vy, t: now };
+}
+
+// E by a locker's door climbs in (walking: LOCKER_ENTER_SLOW, quiet; running: LOCKER_ENTER_FAST, loud), E inside climbs out in front of the door.
+// Returns 'lockerIn' | 'lockerOut' when that phase ends, else null.
+export function updateLocker(sv, input, map, now) {
+  const press = !!input.interact && !sv.eHeld, L = sv.locker;
+  if (!L) {
+    if (!press || sv.vault || sv.drop || sv.action) return null;
+    const l = map.lockers.find((q) => Math.hypot(q.x - sv.x, q.y - sv.y) <= CONFIG.CHEST_REACH && (sv.x - q.x) * q.face.x + (sv.y - q.y) * q.face.y > 0);
+    if (!l) return null;
+    const fast = !!sv.fastV && now - sv.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME; // a run that just ended at the door still counts, as for a vault
+    sv.locker = { id: l.id, phase: 'enter', start: now, until: now + (fast ? CONFIG.LOCKER_ENTER_FAST : CONFIG.LOCKER_ENTER_SLOW), fast };
+  }
+  const k = sv.locker;
+  sv.eHeld = !!input.interact; sv.vx = sv.vy = sv.spd = 0;
+  if (k.phase === 'in') { if (press) Object.assign(k, { phase: 'exit', start: now, until: now + CONFIG.LOCKER_EXIT }); return null; }
+  if (now < k.until - 1e-6) return null;
+  if (k.phase === 'exit') { sv.locker = null; return 'lockerOut'; }
+  const l = map.lockers.find((q) => q.id === k.id);
+  k.phase = 'in'; sv.x = l.x + l.face.x; sv.y = l.y + l.face.y; // he climbs out right here
+  return 'lockerIn';
 }
 
 // Hold E on a closed chest (CHEST_TIME) or hold H when hurt with a medkit (HEAL_TIME); a fresh E press picks up a ground item.

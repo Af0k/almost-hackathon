@@ -15,6 +15,8 @@ export function hints(s) {
   if (s.gens.some((g) => !g.fixed && Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.GEN_REACH)) out.push('E — лагодити генератор'); // E opens it first (main.js)
   else if (s.ground.some(reach)) out.push('E — підняти');
   else if (s.chests.some((c) => !c.opened && reach(c))) out.push('E — відкрити сундук');
+  if (sv.locker?.phase === 'in') out.push('E — вилізти з шафи');
+  else if (!sv.locker && s.map.lockers.some((l) => reach(l) && (sv.x - l.x) * l.face.x + (sv.y - l.y) * l.face.y > 0)) out.push('E — сховатися в шафу');
   if (sv.hits === 1 && (sv.item?.kind === 'medkit' || s.perks.has('selfHeal'))) out.push('H — лікуватися');
   if (sv.item?.kind === 'flashlight') out.push('F — ліхтар');
   return out;

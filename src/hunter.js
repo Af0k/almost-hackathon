@@ -38,6 +38,7 @@ function cutOff(h, s, a, map, d) {
 }
 
 export function canSee(h, s, map) {
+  if (s.locker?.phase === 'in') return false;
   const d = dist(h, s);
   if (d > CONFIG.VIEW_RANGE) return false;
   if (d > 1e-9 && ((s.x - h.x) * h.face.x + (s.y - h.y) * h.face.y) / d < Math.cos((CONFIG.VIEW_CONE_DEG / 2) * Math.PI / 180)) return false;
@@ -258,7 +259,7 @@ function update(h, world, now, dt, rng) {
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, h.lunge.accel ?? Infinity);
     const sill = over(map, h, r, 'W'), atSill = sill && (r.vault || dist(r, sill) <= 0.55 + CONFIG.ENTITY_RADIUS); // mid-vault or pressed to the sill; the landing spot (1 tile off) is out of reach
     const reach = CONFIG.ATTACK_HIT_RANGE + (atSill || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
-    const close = dist(h, r) <= reach && hasLineOfSight(map, h, r);
+    const close = dist(h, r) <= reach && hasLineOfSight(map, h, r) && r.locker?.phase !== 'in';
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W') });
       h.recoverStart = now; h.bloody = close;
@@ -289,11 +290,23 @@ function update(h, world, now, dt, rng) {
       h.state = 'investigate'; h.target = { x: heard.x, y: heard.y }; h.stateUntil = null; h.breakUntil = null;
     }
     else if (heard && !sees) { h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenAt = now; h.lastSeenDir = null; h.goal = null; } // in chase a noise is where he is now
+    if (heard?.lockerId && !sees) h.opening = { lockerId: heard.lockerId, until: null }; // heard a locker slam: he goes and opens it
+  }
+
+  if (sees && s.locker?.id !== h.opening?.lockerId) h.opening = null; // seeing him climb into that very locker, he keeps going for it
+  if (h.opening) { // walk to the door, then LOCKER_SEARCH_TIME to open it; the game decides if someone is inside
+    const o = h.opening, l = map.lockers.find((q) => q.id === o.lockerId), f = { x: l.x + l.face.x, y: l.y + l.face.y };
+    if (o.until === null) {
+      const r = dist(h, f) <= 0.5 ? 'arrived' : advance(h, map, f, now, dt, speed);
+      if (r === 'nopath') h.opening = null;
+      else if (r === 'arrived') { o.until = now + CONFIG.LOCKER_SEARCH_TIME; h.dir = { x: -l.face.x, y: -l.face.y }; events.push({ type: 'lockerCreak' }); }
+    } else if (now >= o.until) { events.push({ type: 'lockerOpen', lockerId: o.lockerId }); h.opening = null; }
+    return events;
   }
 
   if (h.state === 'chase') {
     const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
-    const heard = !sees && d <= CONFIG.CHASE_HEAR_RADIUS; // hears him behind his back: a turned-away light can still work a loop
+    const heard = !sees && d <= CONFIG.CHASE_HEAR_RADIUS && s.locker?.phase !== 'in'; // hears him behind his back: a turned-away light can still work a loop
     if (heard) {
       const m = h.lastSeen ? dist(h.lastSeen, s) : 0;
       if (m > 0.01) h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m }; // heard moving: the prediction follows the sound, not a stale sighting
