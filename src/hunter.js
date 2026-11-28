@@ -274,6 +274,7 @@ function update(h, world, now, dt, rng) {
     if (heard && h.state !== 'chase') {
       h.state = 'investigate'; h.target = { x: heard.x, y: heard.y }; h.stateUntil = null; h.breakUntil = null;
     }
+    else if (heard && !sees) { h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenAt = now; h.lastSeenDir = null; h.goal = null; } // in chase a noise is where he is now
   }
 
   if (h.state === 'chase') {

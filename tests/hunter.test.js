@@ -790,3 +790,12 @@ test('no loop trick on a survivor seen beyond CHASE_HEAR_RADIUS across a window'
   assert.ok(canSee(o.h, o.world.survivor, o.map));
   assert.equal(o.h.trick, null);
 }));
+
+test('chase without sight: a heard noise (a fast vault, radius Infinity) moves his last seen point there', instant(() => {
+  const o = mk(hall, 10.5, 1.5, 99, 99);
+  Object.assign(o.h, { state: 'chase', lastSeen: { x: 13.5, y: 1.5 }, lastSeenAt: 0, face: { x: 1, y: 0 } });
+  o.world.noises.push({ x: 1.5, y: 1.5, t: 0.01, radius: Infinity, error: 0 });
+  run(o.h, o.world, 0.05, 1);
+  assert.deepEqual(o.h.lastSeen, { x: 1.5, y: 1.5 });
+  assert.ok(o.h.x < 8, o.h.x);
+}));
