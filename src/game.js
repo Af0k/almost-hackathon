@@ -117,10 +117,10 @@ function injury(s) {
   const next = () => s.now + CONFIG.MOAN_MIN + s.rng() * (CONFIG.MOAN_MAX - CONFIG.MOAN_MIN);
   if (s.nextMoanAt === null) s.nextMoanAt = next();
   if (s.now < s.nextMoanAt) return;
-  const quiet = s.perks.has('ironWill');
-  s.events.push({ type: 'moan', quiet });
-  if (!quiet) emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS, 'lastMoanNoiseAt');
   s.nextMoanAt = next();
+  if (s.perks.has('ironWill') && s.exhaustLeft <= 0) return; // Iron Will: silent, but not while exhausted (DBD)
+  s.events.push({ type: 'moan' });
+  emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS, 'lastMoanNoiseAt');
 }
 
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.

@@ -23,9 +23,9 @@ test('each vault kind, reveal, hunterVault and palletDrop play their own sound',
 test('events map to sounds and are drained', () => {
   const { played, sound } = rig();
   const s = mk(30, ['hit', 'hitWindow', 'swing', 'stage', 'chest', 'heal', 'pickup', 'blind'].map((type) => ({ type })));
-  s.events.splice(1, 0, { type: 'moan', quiet: false }, { type: 'moan', quiet: true });
+  s.events.splice(1, 0, { type: 'moan' });
   sound.tick(s);
-  assert.deepEqual(played, ['hit', 'moan', 'moanQuiet', 'hitWindow', 'swing', 'stage', 'chest', 'heal', 'pickup', 'blind']);
+  assert.deepEqual(played, ['hit', 'moan', 'hitWindow', 'swing', 'stage', 'chest', 'heal', 'pickup', 'blind']);
   assert.equal(s.events.length, 0);
 });
 

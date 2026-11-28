@@ -24,9 +24,9 @@ const SOUNDS = {
 
 export function createSynth() {
   let ac = null, out = null, noise = null;
-  const part = ([type, f0, f1, t0, dur, vol], k) => {
+  const part = ([type, f0, f1, t0, dur, vol]) => {
     const t = ac.currentTime + t0, g = ac.createGain();
-    g.gain.setValueAtTime(vol * k, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     let src;
     if (type === 'noise') {
       src = ac.createBufferSource(); src.buffer = noise; src.loop = true;
@@ -49,8 +49,7 @@ export function createSynth() {
     },
     play(name) {
       if (!ac) return;
-      const quiet = name === 'moanQuiet';
-      for (const p of SOUNDS[quiet ? 'moan' : name] ?? []) part(p, quiet ? CONFIG.MOAN_QUIET_GAIN : 1);
+      for (const p of SOUNDS[name] ?? []) part(p);
     },
   };
 }

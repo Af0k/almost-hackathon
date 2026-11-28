@@ -268,16 +268,19 @@ test('healthy survivor leaves no blood and never moans', () => {
   assert.equal(g.blood.length, 0); assert.equal(events(g, 'moan').length, 0);
 });
 
-test('moan every 3-5 s with a radius-6 noise; ironWill moans quietly without noise', () => {
+test('moan every 3-5 s with a radius-6 noise; ironWill silences it, but not while exhausted', () => {
   const g = park(mk({ rng: () => 0.5 })); g.survivor.hits = 1;
   for (let i = 0; i < 250; i++) step(g, idle, 0.05);
   assert.equal(events(g, 'moan').length, 3);
   assert.equal(g.noises.filter((n) => n.radius === CONFIG.MOAN_NOISE_RADIUS).length, 3);
   const q = park(mk({ rng: () => 0.5, perks: ['ironWill'] })); q.survivor.hits = 1;
   for (let i = 0; i < 250; i++) step(q, idle, 0.05);
-  const m = events(q, 'moan');
-  assert.equal(m.length, 3); assert.ok(m.every((e) => e.quiet === true));
+  assert.equal(events(q, 'moan').length, 0);
   assert.equal(q.noises.filter((n) => n.radius === CONFIG.MOAN_NOISE_RADIUS).length, 0);
+  const x = park(mk({ rng: () => 0.5, perks: ['ironWill'] })); x.survivor.hits = 1; x.exhaustLeft = 60;
+  for (let i = 0; i < 250; i++) step(x, idle, 0.05);
+  assert.equal(events(x, 'moan').length, 3);
+  assert.equal(x.noises.filter((n) => n.radius === CONFIG.MOAN_NOISE_RADIUS).length, 3);
 });
 
 test('a hit pushes a hit event and sets lastHitAt', () => {
