@@ -9,7 +9,7 @@ export const CONFIG = {
   VAULT_MOMENTUM_TIME: 0.2, // s after a run stops (e.g. at the sill) that a fast vault still counts
   HUNTER_SPEED: 4.6 * PACE,
   HUNTER_ACCEL_TIME: 0.25,
-  HASTE_MULT: 1.65,
+  HASTE_MULT: 1.5, // 150 % (DBD Sprint Burst); runs and walks
   HASTE_TIME: 1.8,
   HIT_RECOVERY: 2.7,
   MISS_RECOVERY: 1.5,
