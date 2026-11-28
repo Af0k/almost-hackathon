@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- dev only: vault and pallet poses at fixed p, for review. Serve with `py tools/serve.py`, open /tools/poses.html -->
+<html><head><meta charset="utf-8"><title>Pose review</title>
+<style>body{margin:0;background:#0b0d12;color:#ddd;font:14px system-ui,sans-serif}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script type="module">
+import { drawSurvivor, drawHunter, drawPallet, drawWindow } from '../src/render.js';
+const T = 56, CW = 3 * T, CH = 3 * T, LW = 150, PS = [0, 0.2, 0.4, 0.6, 0.8, 1];
+const map = (g) => { const tiles = ['...', `#${g}#`, '...'].map((r) => [...r]); return { tiles, w: 3, h: 3 }; };
+const survivor = (o) => ({ x: 1.5, y: 1.5, dir: { x: 0, y: 1 }, vault: null, drop: null, hits: 0, lastHitAt: -9, stride: 0, ...o });
+const hunter = (o) => ({ x: 1.5, y: -5, face: { x: 0, y: 1 }, vault: null, blindUntil: 0, lunge: null, breaking: null, recoverStart: -9, recoverUntil: 0, bloody: false, stride: 0, ...o });
+const lerp = (a, b, k) => a + (b - a) * k;
+const rows = [];
+for (const [kind, dur] of [['fast', 0.5], ['medium', 0.9], ['slow', 1.5]]) rows.push([`survivor ${kind} ${dur}s${kind === 'fast' ? '' : ' (crouch-hop)'}`, PS.map((p) => {
+  const sill = { x: 1.5, y: 1.5 }, to = { x: 1.5, y: 2.3 };
+  return [`p=${p}`, { map: map('W'), now: p * dur, survivor: survivor({ x: 1.5, y: lerp(sill.y, to.y, p), vault: { kind, sillAt: 0, until: dur, sill, to } }), hunter: hunter() }, 'S'];
+})]);
+rows.push(['hunter 1.7s', PS.map((p) => [`p=${p}`, { map: map('W'), now: p * 1.7, survivor: survivor({ y: -5 }), hunter: hunter({ y: lerp(0.5, 2.5, p), vault: { from: { x: 1.5, y: 0.5 }, to: { x: 1.5, y: 2.5 }, start: 0, until: 1.7 } }) }, 'H'])]);
+rows.push(['pallet 0.5s', [['standing', null], ['drop p=.1', 0.1], ['drop p=.25', 0.25], ['drop p=.4', 0.4], ['dropped', 1]].map(([l, p]) => [l, {
+  map: map(p !== null && p >= 0.5 ? 'D' : 'P'), now: p === null ? 0 : p * 0.5,
+  survivor: survivor({ y: 0.7, drop: p !== null && p < 1 ? { x: 1.5, y: 1.5, start: 0, until: 0.5 } : null }), hunter: hunter() }, 'P'])]);
+rows.push(['reducedMotion', [['fast', 'fast'], ['medium', 'medium'], ['hunter', 'H'], ['pallet drop', 'P']].map(([l, k]) => k === 'H'
+  ? [l, { map: map('W'), now: 0.85, survivor: survivor({ y: -5 }), hunter: hunter({ y: 1.5, vault: { from: { x: 1.5, y: 0.5 }, to: { x: 1.5, y: 2.5 }, start: 0, until: 1.7 } }) }, 'H', true]
+  : k === 'P' ? [l, { map: map('P'), now: 0.1, survivor: survivor({ y: 0.7, drop: { x: 1.5, y: 1.5, start: 0, until: 0.5 } }), hunter: hunter() }, 'P', true]
+  : [l, { map: map('W'), now: 0.3, survivor: survivor({ y: 1.8, vault: { kind: k, sillAt: 0, until: 0.9, sill: { x: 1.5, y: 1.5 }, to: { x: 1.5, y: 2.3 } } }), hunter: hunter() }, 'S', true])]);
+
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), pad = 24;
+cv.width = LW + 6 * (CW + 10); cv.height = rows.length * (CH + pad + 10) + 10;
+ctx.fillStyle = '#0b0d12'; ctx.fillRect(0, 0, cv.width, cv.height);
+rows.forEach(([name, cells], r) => {
+  const y0 = 10 + r * (CH + pad + 10);
+  ctx.fillStyle = '#ddd'; ctx.font = 'bold 14px system-ui'; ctx.fillText(name, 8, y0 + CH / 2 + pad);
+  cells.forEach(([label, s, who, reduced], i) => {
+    const x0 = LW + i * (CW + 10);
+    ctx.fillStyle = '#aaa'; ctx.font = '13px system-ui'; ctx.fillText(label, x0, y0 + 16);
+    ctx.save(); ctx.translate(x0, y0 + pad); ctx.beginPath(); ctx.rect(0, 0, CW, CH); ctx.clip();
+    ctx.fillStyle = '#1a1f29'; ctx.fillRect(0, 0, CW, CH);
+    s.windows = new Map(); s.breakFx = null; s.hitFx = null;
+    s.map.tiles.forEach((row, ty) => row.forEach((c, tx) => {
+      ctx.fillStyle = '#222836'; ctx.fillRect(tx * T, ty * T, T, 1); ctx.fillRect(tx * T, ty * T, 1, T);
+      if (c === '#') { ctx.fillStyle = '#2f3646'; ctx.fillRect(tx * T, ty * T, T, T); }
+      if (c === 'W') drawWindow(ctx, s, tx, ty, T);
+      if (c === 'P' || c === 'D') drawPallet(ctx, s, tx, ty, T, !!reduced);
+    }));
+    if (who === 'H') drawHunter(ctx, s, !!reduced, T); else drawSurvivor(ctx, s, !!reduced, T);
+    ctx.restore();
+  });
+});
+</script></body></html>

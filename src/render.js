@@ -51,33 +51,58 @@ function limb(ctx, x0, y0, x1, y1, col, hand = PALETTE.bone) {
   ctx.fillStyle = hand; ctx.beginPath(); ctx.arc(x1, y1, 0.06, 0, 7); ctx.fill(); ctx.lineCap = 'butt';
 }
 
-// Survivor vault poses by kind; p = 0..1 over the crossing. hop = lift, rot/sx/sy = body turn and stretch, limbs drawn under the body.
-const VAULT_POSE = {
-  fast: { hop: (p) => 0.3 * Math.sin(Math.PI * Math.sqrt(p)), rot: 0.35, sx: 1.5, sy: 0.85, // side-on dive: long body, legs trail to one side, one arm ahead
-    limbs: (c, col) => { limb(c, -0.1, 0.1, -0.7, 0.4, '#1d2a38', '#2a2018'); limb(c, -0.1, 0.2, -0.75, 0.22, '#1d2a38', '#2a2018'); limb(c, 0.1, -0.1, 0.75, -0.25, col); limb(c, 0.05, 0.15, 0.3, 0.2, col); } },
-  medium: { hop: (p) => 0.18 * Math.sin(Math.PI * p), rot: 0, sx: 0.85, sy: 0.9, // crouch: both hands planted ahead
-    limbs: (c, col) => { limb(c, 0.05, -0.2, 0.5, -0.2, col); limb(c, 0.05, 0.2, 0.5, 0.2, col); } },
-  slow: { hop: () => 0, rot: 0, sx: 0.85, sy: 1.1, // hands and knees, arms and knees alternate
-    limbs: (c, col, p) => { const a = Math.sin(p * 9) * 0.12; limb(c, 0.05, -0.2, 0.45 + a, -0.22, col); limb(c, 0.05, 0.2, 0.45 - a, 0.22, col); limb(c, -0.15, -0.22, -0.3 - a, -0.26, '#1d2a38', '#2a2018'); limb(c, -0.15, 0.22, -0.3 + a, 0.26, '#1d2a38', '#2a2018'); } },
-};
+// Survivor vault: articulated figure in the local frame (+x = facing, unit = tile). sx = sill's local x.
+const lerp = (a, b, k) => a + (b - a) * k, clamp01 = (k) => Math.max(0, Math.min(1, k)), sm = (k) => { k = clamp01(k); return k * k * (3 - 2 * k); };
+function seg(c, x0, y0, x1, y1, w, col) { // rounded segment with a dark outline: readable on the dark floor
+  c.lineCap = 'round'; c.strokeStyle = '#0a0c12'; c.lineWidth = w + 0.05; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+  c.strokeStyle = col; c.lineWidth = w; c.stroke(); c.lineCap = 'butt';
+}
+// fast: flat horizontal jump, one hand on the sill, hips over the sill mid-vault; medium/slow: one crouch-hop, both hands on the sill, legs tucked
+function survivorVaultPose(kind, p, sx) {
+  const fast = kind === 'fast';
+  const s = fast ? (p < 0.15 ? p / 0.15 : p < 0.75 ? 1 : 1 - (p - 0.75) / 0.25) : 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // stretch 0 = upright .. 1 = flat
+  const anchor = fast ? sx + lerp(-0.35, 0.25, clamp01((p - 0.15) / 0.6)) : sx + lerp(-0.3, 0.25, p);
+  const hip = lerp(-0.02, anchor, fast ? s : 0.5), sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
+  const onSill = fast ? p > 0.08 && p < 0.8 : p < 0.85;
+  const hands = fast ? [onSill ? [sx, -0.24] : [sh - 0.1, -0.28], [sh + 0.12 + 0.38 * s, 0.2]] // support hand on the sill, the other reaching to the far floor
+    : onSill ? [[sx, -0.22], [sx, 0.22]] : [[sh - 0.1, -0.28], [sh - 0.1, 0.28]];
+  const tuck = fast ? 0 : Math.sin(Math.PI * p); // knees bent out to the sides while hopping
+  const feet = fast ? [[hip - 0.05 - 0.62 * s, -0.1 + 0.06 * s], [hip - 0.05 - 0.62 * s, 0.1 - 0.06 * s]] : [[hip - 0.05 - 0.15 * tuck, -0.12 - 0.12 * tuck], [hip - 0.05 - 0.15 * tuck, 0.12 + 0.12 * tuck]];
+  const hop = fast ? 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.7)) : 0.12 * Math.sin(Math.PI * p);
+  return { hip, sh, head, hands, feet, hop };
+}
+function drawFigure(c, J, jacket) {
+  const pants = '#1d2a38';
+  for (const [i, [fx, fy]] of J.feet.entries()) { const hy = i ? 0.09 : -0.09; seg(c, J.hip, hy, fx, fy, 0.13, pants); c.fillStyle = '#2a2018'; c.beginPath(); c.arc(fx, fy, 0.07, 0, 7); c.fill(); }
+  for (const [i, [hx, hy]] of J.hands.entries()) {
+    const ys = i ? 0.2 : -0.2; let dx = hx - J.sh, dy = hy - ys; const m = Math.hypot(dx, dy), r = Math.min(1, 0.62 / (m || 1)); dx *= r; dy *= r; // an arm can't stretch past 0.62
+    seg(c, J.sh, ys, J.sh + dx, ys + dy, 0.1, jacket); c.fillStyle = PALETTE.bone; c.beginPath(); c.arc(J.sh + dx, ys + dy, 0.065, 0, 7); c.fill();
+  }
+  seg(c, J.hip, 0, J.sh, 0, 0.4, jacket); // torso, shoulders as wide as the walking body
+  c.fillStyle = PALETTE.teal; c.fillRect(J.sh - 0.06, -0.12, 0.1, 0.24); // scarf at the neck
+  c.lineWidth = 0.05; c.strokeStyle = '#0a0c12'; c.fillStyle = PALETTE.bone; c.beginPath(); c.arc(J.head, 0, 0.15, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(J.head + 0.14, -0.06); c.lineTo(J.head + 0.26, 0); c.lineTo(J.head + 0.14, 0.06); c.closePath(); c.fill(); // nose: facing marker
+}
 const vaultP = (v, now) => v && now >= v.sillAt ? Math.min(1, (now - v.sillAt) / (v.until - v.sillAt)) : null; // null: still running up to the sill
+const localX = (e, q) => (q.x - e.x) * e.dir.x + (q.y - e.y) * e.dir.y; // point's distance ahead of e along its facing
 
-// the pull: an arm reaches toward the standing pallet while the drop runs
+// the pull: an arm reaches up to the standing board, then drags it down as it falls
 function dropArm(ctx, s, reduced, col) {
-  const sv = s.survivor, d = sv.drop, a = Math.atan2(sv.dir.y, sv.dir.x);
-  const dx = Math.floor(d.x) + 0.5 - sv.x, dy = Math.floor(d.y) + 0.5 - sv.y, m = Math.hypot(dx, dy) || 1;
-  const lx = (dx * Math.cos(a) + dy * Math.sin(a)) / m, ly = (dy * Math.cos(a) - dx * Math.sin(a)) / m, e = reduced ? 1 : Math.min(1, (s.now - d.start) / (CONFIG.PALLET_DROP_TIME / 2));
-  limb(ctx, 0.05, 0, 0.05 + lx * 0.6 * e, ly * 0.6 * e, col);
+  const sv = s.survivor, d = sv.drop, a = Math.atan2(sv.dir.y, sv.dir.x), hz = isHoriz(s.map, Math.floor(d.x), Math.floor(d.y));
+  const bx = Math.floor(d.x) + 0.5 + (hz ? 0 : 0.35), by = Math.floor(d.y) + 0.5 - (hz ? 0.35 : 0); // the board leans at the -y end of the gap frame
+  const dx = bx - sv.x, dy = by - sv.y, m = Math.hypot(dx, dy) || 1, k = reduced ? 0.5 : (s.now - d.start) / (d.until - d.start);
+  const lx = (dx * Math.cos(a) + dy * Math.sin(a)) / m, ly = (dy * Math.cos(a) - dx * Math.sin(a)) / m, e = k < 0.4 ? 0.6 * k / 0.4 + 0.15 : 0.75 - 0.5 * clamp01((k - 0.4) / 0.6);
+  limb(ctx, 0.05, 0.12, 0.05 + lx * e, 0.12 + ly * e, col);
 }
 
-function drawSurvivor(ctx, s, reduced, T) {
+export function drawSurvivor(ctx, s, reduced, T) {
   const sv = s.survivor, v = sv.vault, hurt = sv.hits > 0, age = s.now - sv.lastHitAt;
   const walk = !reduced && moving(sv), sway = walk ? Math.sin(sv.stride * 5) * 0.05 : 0;
-  const vp = vaultP(v, s.now), pose = vp !== null && VAULT_POSE[v.kind], pp = reduced ? 0.5 : vp;
-  const hop = !reduced && pose ? pose.hop(vp) : 0, jacket = hurt ? '#a9786a' : '#3b6f8f';
-  body(ctx, sv, T, hop, () => {
-    if (pose) pose.limbs(ctx, jacket, pp); else if (sv.drop) dropArm(ctx, s, reduced, jacket);
-    if (pose) { ctx.rotate(pose.rot); ctx.scale(pose.sx, pose.sy); }
+  const vp = vaultP(v, s.now), jacket = hurt ? '#a9786a' : '#3b6f8f';
+  const J = vp !== null && survivorVaultPose(v.kind, reduced ? 0.5 : vp, localX(sv, v.sill));
+  body(ctx, sv, T, J && !reduced ? J.hop : 0, () => {
+    if (J) { drawFigure(ctx, J, jacket); return; }
+    if (sv.drop) dropArm(ctx, s, reduced, jacket);
     ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0c12';
     ctx.fillStyle = jacket; ctx.beginPath(); ctx.ellipse(-0.02, sway, 0.26, 0.36, 0, 0, 7); ctx.fill(); ctx.stroke(); // jacket + shoulders
     ctx.fillStyle = PALETTE.teal; ctx.fillRect(-0.2, sway - 0.08, 0.1, 0.16); // scarf tail behind
@@ -96,15 +121,16 @@ function drawSurvivor(ctx, s, reduced, T) {
   }
 }
 
-// pallet board in the gap frame (x across the gap, y along the wall): k = 0 standing (0.3 x 1.0), k = 1 fully tipped (0.9 wide)
+// pallet board in the gap frame (x across the gap, y along the wall). k = 0: upright at the -y wall end, 0.9 x 0.3 from above;
+// k -> 1: tips about that end, its footprint sweeps across the gap to the dropped 0.9 x 1.0
 function drawBoard(ctx, T, k) {
-  const w = 0.3 + 0.6 * k, x0 = -w / 2 * T;
-  if (k > 0) { ctx.fillStyle = `rgba(0,0,0,${0.35 * Math.sin(Math.PI * k)})`; ctx.fillRect(w / 2 * T, -0.46 * T, 0.14 * T * (1 - k), 0.92 * T); } // short shadow beside it
-  ctx.fillStyle = k ? '#8a6232' : '#b9873a'; ctx.fillRect(x0, -0.5 * T, w * T, T);
+  const th = (k * k) * Math.PI / 2, len = 0.3 + 0.7 * Math.sin(th), y0 = -0.5 * T, h = len * T, x0 = -0.45 * T, w = 0.9 * T; // gravity: slow start, fast fall
+  ctx.fillStyle = `rgba(0,0,0,${0.4 * Math.cos(th)})`; ctx.fillRect(x0 + 0.06 * T, y0 + h, w, 0.28 * T * Math.cos(th)); // cast shadow beyond the top edge
+  ctx.fillStyle = '#b9873a'; ctx.fillRect(x0, y0, w, h);
   ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2; ctx.beginPath();
-  for (let i = 1; i < 4; i++) { ctx.moveTo(x0, (-0.5 + i * 0.25) * T); ctx.lineTo(-x0, (-0.5 + i * 0.25) * T); } // plank seams
-  ctx.stroke(); ctx.strokeRect(x0, -0.5 * T, w * T, T);
-  ctx.fillStyle = `rgba(240,205,130,${1 - k})`; ctx.fillRect(x0, -0.5 * T, 0.07 * T, T); // lighter top edge: reads in the dark
+  for (let i = 1; i < 5; i++) { ctx.moveTo(x0 + i * w / 5, y0); ctx.lineTo(x0 + i * w / 5, y0 + h); } // plank seams
+  ctx.stroke(); ctx.strokeRect(x0, y0, w, h);
+  ctx.fillStyle = 'rgba(240,205,130,0.9)'; ctx.fillRect(x0, y0 + h - 0.07 * T, w, 0.07 * T); // lighter top edge: reads in the dark
 }
 
 // dust puff where the pallet landed, t = 0..1
@@ -123,23 +149,25 @@ const leg = (ctx, y, L) => { // leg over the torso, light edge: readable in the 
   ctx.fillStyle = '#5a4a44'; ctx.fillRect(0.05 + L - 0.04, y - 0.06, 0.16, 0.3); ctx.strokeRect(0.05 + L - 0.04, y - 0.06, 0.16, 0.3); // boot
 };
 
-// hunter vault, thirds: (a) sits side-on, legs swing over; (b) slides down, torso tilted; (c) stands up facing forward. Returns torso tilt and leg reach.
-function hunterVaultPose(p) {
-  const q = (p % (1 / 3)) * 3;
-  if (p < 1 / 3) return { tilt: 1.3, L: 0.3 + 0.6 * q };
-  if (p < 2 / 3) return { tilt: 1.3 - 0.7 * q, L: 0.9 };
-  return { tilt: 0.6 * (1 - q), L: 0.9 - 0.6 * q };
+// hunter vault (DBD): 0-.35 first leg swings over to the far side, torso stays near, hands on the frame; .35-.65 torso crosses;
+// .65-1 second leg follows and he straightens. D = from..to distance; the sill is at local x = D (0.5 - p). Returns torso x/tilt, feet, hands.
+function hunterVaultPose(p, D) {
+  const sill = D * (0.5 - p), k = (a, b) => sm((p - a) / (b - a));
+  const t = p < 0.35 ? lerp(-D / 2, -0.4, p / 0.35) : p < 0.65 ? lerp(-0.4, 0.4, k(0.35, 0.65)) : lerp(0.4, D / 2, (p - 0.65) / 0.35), tx = sill + t;
+  const a0 = lerp(tx + 0.15, sill + 0.5, k(0, 0.35)), b0 = Math.min(tx + 0.15, sill - 0.45);
+  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.75, 1)), lerp(b0, tx + 0.25, k(0.65, 1))], sill, hands: p < 0.75 };
 }
 
-function drawHunter(ctx, s, reduced, T) {
+export function drawHunter(ctx, s, reduced, T) {
   const h = s.hunter, blind = s.now < h.blindUntil, lunge = !!h.lunge, v = h.vault;
   const walk = !reduced && moving(h), sway = walk ? Math.sin(h.stride * 4) * 0.06 : 0;
-  const vp = v ? Math.min(1, (s.now - v.start) / (v.until - v.start)) : 0, vpose = v && hunterVaultPose(vp), hop = !reduced && v ? Math.sin(Math.PI * vp) * 0.3 : 0;
+  const vp = v ? Math.min(1, (s.now - v.start) / (v.until - v.start)) : 0, vpose = v && hunterVaultPose(reduced ? (vp < 0.35 ? 0.2 : vp < 0.65 ? 0.5 : 0.85) : vp, Math.hypot(v.to.x - v.from.x, v.to.y - v.from.y)), hop = !reduced && v ? Math.sin(Math.PI * vp) * 0.1 : 0; // reduced: key poses only
   body(ctx, { x: h.x, y: h.y, dir: h.face }, T, hop, () => { // the body turns with the light
+    if (v) for (const [i, fx] of vpose.feet.entries()) { const y = i ? -0.22 : 0.22; seg(ctx, vpose.tx - 0.1, y, fx, y, 0.2, PALETTE.hunter); ctx.fillStyle = '#5a4a44'; ctx.beginPath(); ctx.arc(fx, y, 0.12, 0, 7); ctx.fill(); } // legs under the torso, booted
     ctx.save();
     const f = h.breaking && breakPhase(h.breaking, s.now).f, kick = !h.breaking ? 0 : reduced ? 0.5 : f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85; // breaking a pallet: a fast kick on each strike (DBD), a slow pull back
     ctx.translate(0.08 * kick, 0); // the body lurches with the kick
-    if (v) ctx.rotate(vpose.tilt);
+    if (v) { ctx.translate(vpose.tx, 0); ctx.rotate(vpose.tilt); }
     if (lunge) ctx.scale(1.45, 0.8); // stretched along h.face (= dir in a lunge)
     ctx.lineWidth = 0.05; ctx.strokeStyle = blind ? '#555' : PALETTE.hunterEdge;
     ctx.fillStyle = blind ? '#4a4545' : PALETTE.hunter;
@@ -150,9 +178,8 @@ function drawHunter(ctx, s, reduced, T) {
       leg(ctx, 0.12, 0.35 + 0.55 * kick);
     }
     ctx.restore();
-    if (v) { // legs ahead over the sill, both hands on the frame; the cleaver is put away
-      leg(ctx, -0.3, vpose.L); leg(ctx, 0.12, vpose.L);
-      ctx.fillStyle = PALETTE.bone; for (const y of [-0.32, 0.32]) { ctx.beginPath(); ctx.arc(0.5, y, 0.07, 0, 7); ctx.fill(); }
+    if (v) { // both hands on the frame; the cleaver is put away
+      if (vpose.hands) for (const y of [-0.42, 0.42]) { seg(ctx, vpose.tx + 0.05, y * 0.9, vpose.sill, y, 0.13, PALETTE.hunter); ctx.fillStyle = PALETTE.bone; ctx.beginPath(); ctx.arc(vpose.sill, y, 0.08, 0, 7); ctx.fill(); } // hands on the frame
       return;
     }
     // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
@@ -206,6 +233,40 @@ function drawReveal(ctx, s, cam, T, reduced, W) {
   ctx.fillStyle = '#ff6b6b'; ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Тебе засвітило!', W / 2, 92);
 }
 
+// pallet tile: standing = 0.9 x 0.3 upright board at one end of the gap (passable); dropped = 0.9 x 1.0 planks across the gap, cracked
+export function drawPallet(ctx, s, x, y, T, reduced) {
+  const m = s.map, c = m.tiles[y][x];
+  const hz = isHoriz(m, x, y);
+  ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
+  ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
+  const d = s.survivor.drop, mine = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !reduced;
+  const dk = mine ? Math.min(1, 2 * (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; lands at half-time; reduced: switches with the tile
+  if (dk < 1) drawBoard(ctx, T, dk); // upright board, tipping over about its wall end as dk grows
+  const br = s.hunter.breaking, own = br && Math.floor(br.x) === x && Math.floor(br.y) === y && breakPhase(br, s.now);
+  if (own && !reduced) ctx.translate(Math.sin(s.now * 70) * 0.04 * T * (1 - own.f) ** 3, 0); // planks jolt on each strike
+  if (dk >= 1) { // dropped: one 0.9 x 1.0 rectangle of boards running along x
+    ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); ctx.strokeRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); }
+    ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
+    if (own) { ctx.strokeStyle = '#120a04'; ctx.lineWidth = 2; for (let i = 0; i <= own.n; i++) { const y0 = (-0.4 + i * 0.27) * T; ctx.beginPath(); ctx.moveTo(-0.45 * T, y0); ctx.lineTo(-0.2 * T, y0 + 0.06 * T); ctx.lineTo(0.12 * T, y0 - 0.04 * T); ctx.lineTo(0.45 * T, y0 + 0.05 * T); ctx.stroke(); } } // a crack per strike
+  }
+  if (mine && dk >= 1) drawDust(ctx, T, (s.now - d.start - (d.until - d.start) / 2) / ((d.until - d.start) / 2));
+  ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
+}
+
+// window in the 0.4 band; local frame: y runs along the wall line
+export function drawWindow(ctx, s, x, y, T) {
+  const m = s.map;
+  const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now), hz = isHoriz(m, x, y);
+  ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
+  ctx.fillStyle = '#0e1a22'; ctx.fillRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
+  ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 3; ctx.strokeRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
+  if (locked) { // boarded up: two planks and a red X
+    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-0.2 * T, -0.28 * T, 0.4 * T, 0.14 * T); ctx.fillRect(-0.2 * T, 0.14 * T, 0.4 * T, 0.14 * T);
+    ctx.strokeStyle = '#d03030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-0.15 * T, -0.3 * T); ctx.lineTo(0.15 * T, 0.3 * T); ctx.moveTo(0.15 * T, -0.3 * T); ctx.lineTo(-0.15 * T, 0.3 * T); ctx.stroke();
+  } else { ctx.fillStyle = 'rgba(74,163,201,0.35)'; ctx.fillRect(-0.12 * T, -0.38 * T, 0.24 * T, 0.76 * T); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-0.2 * T, 0); ctx.lineTo(0.2 * T, 0); ctx.stroke(); }
+  ctx.restore(); ctx.lineWidth = 1;
+}
+
 export function render(ctx, s, view = {}) {
   const { canvas } = ctx, m = s.map, T = CONFIG.TILE_PX;
   const cam = camera(s.survivor, m, canvas.width / T, canvas.height / T);
@@ -228,34 +289,8 @@ export function render(ctx, s, view = {}) {
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
       else { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); }
     }
-    if (c === 'P' || c === 'D') { // pallet: standing = narrow upright board (passable); dropped = wide flat planks across the gap, cracked
-      const hz = isHoriz(m, x, y);
-      ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
-      ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
-      const d = s.survivor.drop, mine = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !view.reducedMotion;
-      const dk = mine ? Math.min(1, 2 * (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; lands at half-time; reduced: switches with the tile
-      if (dk < 1) drawBoard(ctx, T, dk); // upright board, tipping over about its base as dk grows
-      if (mine && dk >= 1) drawDust(ctx, T, (s.now - d.start - (d.until - d.start) / 2) / ((d.until - d.start) / 2));
-      const br = s.hunter.breaking, own = br && Math.floor(br.x) === x && Math.floor(br.y) === y && breakPhase(br, s.now);
-      if (own && !view.reducedMotion) ctx.translate(Math.sin(s.now * 70) * 0.04 * T * (1 - own.f) ** 3, 0); // planks jolt on each strike
-      if (dk > 0) { // dropped: one 0.9 x 1.0 rectangle of boards running along x
-        ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); ctx.strokeRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); }
-        ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
-        if (own) { ctx.strokeStyle = '#120a04'; ctx.lineWidth = 2; for (let i = 0; i <= own.n; i++) { const y0 = (-0.4 + i * 0.27) * T; ctx.beginPath(); ctx.moveTo(-0.45 * T, y0); ctx.lineTo(-0.2 * T, y0 + 0.06 * T); ctx.lineTo(0.12 * T, y0 - 0.04 * T); ctx.lineTo(0.45 * T, y0 + 0.05 * T); ctx.stroke(); } } // a crack per strike
-      }
-      ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
-    }
-    if (c === 'W') { // window in the 0.4 band; local frame: y runs along the wall line
-      const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now), hz = isHoriz(m, x, y);
-      ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
-      ctx.fillStyle = '#0e1a22'; ctx.fillRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
-      ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 3; ctx.strokeRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
-      if (locked) { // boarded up: two planks and a red X
-        ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-0.2 * T, -0.28 * T, 0.4 * T, 0.14 * T); ctx.fillRect(-0.2 * T, 0.14 * T, 0.4 * T, 0.14 * T);
-        ctx.strokeStyle = '#d03030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-0.15 * T, -0.3 * T); ctx.lineTo(0.15 * T, 0.3 * T); ctx.moveTo(0.15 * T, -0.3 * T); ctx.lineTo(-0.15 * T, 0.3 * T); ctx.stroke();
-      } else { ctx.fillStyle = 'rgba(74,163,201,0.35)'; ctx.fillRect(-0.12 * T, -0.38 * T, 0.24 * T, 0.76 * T); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-0.2 * T, 0); ctx.lineTo(0.2 * T, 0); ctx.stroke(); }
-      ctx.restore(); ctx.lineWidth = 1;
-    }
+    if (c === 'P' || c === 'D') drawPallet(ctx, s, x, y, T, !!view.reducedMotion);
+    if (c === 'W') drawWindow(ctx, s, x, y, T);
   }));
 
   const e = m.exit;
