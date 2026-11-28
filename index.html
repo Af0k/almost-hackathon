@@ -10,7 +10,7 @@
   * { box-sizing: border-box; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:16px/1.45 var(--ui); }
   #app { display:flex; height:100%; }
-  #game { flex:1 1 60%; min-width:0; height:100%; background:#000; display:block; }
+  #game { flex:1 1 60%; min-width:0; height:100%; background:#000; display:block; object-fit:contain; /* keep 3:2, or a wide window stretches x and sideways feels faster */ }
   #editor { flex:0 0 40%; display:flex; flex-direction:column; gap:8px; padding:14px; background:var(--panel); overflow:auto; border-left:3px solid var(--accent); }
   #editor[hidden] { display:none; }
   #editor h2 { margin:0; font-size:18px; letter-spacing:.02em; }
