@@ -62,13 +62,14 @@ function survivorVaultPose(kind, p, sx) {
   if (kind === 'fast') { // side-on dive: long body along the sill (local y, head to the left), whole figure slides across; drawn in a body frame turned by rot about (cx, 0)
     const s = p < 0.15 ? p / 0.15 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2, rot = -Math.PI / 2 * s, cx = s * (sx + lerp(-0.3, 0.3, clamp01((p - 0.15) / 0.65)));
     const toBody = ([x, y]) => { const dx = x - cx, c = Math.cos(rot), n = Math.sin(rot); return [dx * c + y * n, -dx * n + y * c]; };
-    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, onSill = p > 0.08 && p < 0.85;
-    const hands = [onSill ? toBody([sx, 0.08]) : [sh - 0.1, -0.28], s > 0.3 ? toBody([cx + 0.5, 0.15]) : [sh + 0.12, 0.2]]; // support hand down on the sill, the other toward the far side
-    return { s, hip, sh, head: sh + 0.14 - 0.12 * s, hands, feet: [[hip - 0.05 - 0.2 * s, -0.1 + 0.04 * s], [hip - 0.05 - 0.2 * s, 0.1 - 0.04 * s]], // side-on: feet..nose about 0.7 (0.82 with the lift scale), fits the 0.85 opening hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx };
+    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, w = sm(p / 0.12) * (1 - sm((p - 0.78) / 0.12)); // hand eases onto the sill and off: no jumps
+    const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], hands = [mix([sh - 0.1, -0.28], toBody([sx, 0.08]), w), mix([sh + 0.12, 0.2], toBody([cx + 0.45, 0.15]), s)]; // support hand down on the sill, the other toward the far side
+    return { s, look: -rot, hip, sh, head: sh + 0.14 - 0.12 * s, hands, feet: [[hip - 0.05 - 0.2 * s, -0.1 + 0.04 * s], [hip - 0.05 - 0.2 * s, 0.1 - 0.04 * s]],
+      hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx }; // side-on: feet..head about 0.7 (0.82 with the lift scale), fits the 0.85 opening
   }
   const s = 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // crouch-hop: slight lean 0 = upright
   const hip = lerp(-0.02, sx + lerp(-0.3, 0.25, p), 0.5), sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
-  const hands = p < 0.85 ? [[sx, -0.22], [sx, 0.22]] : [[sh - 0.1, -0.28], [sh - 0.1, 0.28]];
+  const w = sm(p / 0.1) * (1 - sm((p - 0.8) / 0.15)), hands = [-1, 1].map((y) => [lerp(sh - 0.1, sx, w), y * lerp(0.28, 0.22, w)]); // both hands ease onto the sill and off
   const tuck = Math.sin(Math.PI * p); // knees bent out to the sides while hopping
   const feet = [[hip - 0.05 - 0.15 * tuck, -0.12 - 0.12 * tuck], [hip - 0.05 - 0.15 * tuck, 0.12 + 0.12 * tuck]];
   return { hip, sh, head, hands, feet, hop: 0.12 * Math.sin(Math.PI * p) };
@@ -82,8 +83,8 @@ function drawFigure(c, J, jacket) {
   }
   seg(c, J.hip, 0, J.sh, 0, 0.4, jacket); // torso, shoulders as wide as the walking body
   c.fillStyle = PALETTE.teal; c.fillRect(J.sh - 0.06, -0.12, 0.1, 0.24); // scarf at the neck
-  c.lineWidth = 0.05; c.strokeStyle = '#0a0c12'; const hr = 0.15 - 0.03 * (J.s ?? 0), nl = 0.12 - 0.08 * (J.s ?? 0); c.fillStyle = PALETTE.bone; c.beginPath(); c.arc(J.head, 0, hr, 0, 7); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(J.head + hr - 0.01, -0.06); c.lineTo(J.head + hr - 0.01 + nl, 0); c.lineTo(J.head + hr - 0.01, 0.06); c.closePath(); c.fill(); // nose: facing marker
+  c.lineWidth = 0.05; c.strokeStyle = '#0a0c12'; const hr = 0.15 - 0.03 * (J.s ?? 0), nl = 0.12; c.fillStyle = PALETTE.bone; c.beginPath(); c.arc(J.head, 0, hr, 0, 7); c.fill(); c.stroke();
+  c.save(); c.translate(J.head, 0); c.rotate(J.look ?? 0); c.beginPath(); c.moveTo(hr - 0.01, -0.06); c.lineTo(hr - 0.01 + nl, 0); c.lineTo(hr - 0.01, 0.06); c.closePath(); c.fill(); c.restore(); // nose: facing marker
 }
 const vaultP = (v, now) => v && now >= v.sillAt ? Math.min(1, (now - v.sillAt) / (v.until - v.sillAt)) : null; // null: still running up to the sill
 const localX = (e, q) => (q.x - e.x) * e.dir.x + (q.y - e.y) * e.dir.y; // point's distance ahead of e along its facing
@@ -93,7 +94,7 @@ function dropArm(ctx, s, reduced, col) {
   const sv = s.survivor, d = sv.drop, a = Math.atan2(sv.dir.y, sv.dir.x), hz = isHoriz(s.map, Math.floor(d.x), Math.floor(d.y));
   const bx = Math.floor(d.x) + 0.5 + (hz ? 0 : 0.35), by = Math.floor(d.y) + 0.5 - (hz ? 0.35 : 0); // the board leans at the -y end of the gap frame
   const dx = bx - sv.x, dy = by - sv.y, m = Math.hypot(dx, dy) || 1, k = reduced ? 0.5 : (s.now - d.start) / (d.until - d.start);
-  const lx = (dx * Math.cos(a) + dy * Math.sin(a)) / m, ly = (dy * Math.cos(a) - dx * Math.sin(a)) / m, e = k < 0.4 ? 0.6 * k / 0.4 + 0.15 : 0.75 - 0.5 * clamp01((k - 0.4) / 0.6);
+  const lx = (dx * Math.cos(a) + dy * Math.sin(a)) / m, ly = (dy * Math.cos(a) - dx * Math.sin(a)) / m, e = k < 0.4 ? 0.15 + 0.4 * sm(k / 0.4) : 0.55 - 0.3 * sm((k - 0.4) / 0.6); // arm stays within human reach (<= 0.55)
   limb(ctx, 0.05, 0.12, 0.05 + lx * e, 0.12 + ly * e, col);
 }
 
@@ -155,9 +156,9 @@ const leg = (ctx, y, L) => { // leg over the torso, light edge: readable in the 
 // .65-1 second leg follows and he straightens. D = from..to distance; the sill is at local x = D (0.5 - p). Returns torso x/tilt, feet, hands.
 function hunterVaultPose(p, D) {
   const sill = D * (0.5 - p), k = (a, b) => sm((p - a) / (b - a));
-  const t = p < 0.35 ? lerp(-D / 2, -0.4, p / 0.35) : p < 0.65 ? lerp(-0.4, 0.4, k(0.35, 0.65)) : lerp(0.4, D / 2, (p - 0.65) / 0.35), tx = sill + t;
-  const a0 = lerp(tx + 0.15, sill + 0.5, k(0, 0.35)), b0 = Math.min(tx + 0.15, sill - 0.45);
-  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.75, 1)), lerp(b0, tx + 0.25, k(0.65, 1))], sill, hands: p < 0.75 };
+  const t = p < 0.35 ? lerp(-D / 2, -0.3, p / 0.35) : p < 0.65 ? lerp(-0.3, 0.3, k(0.35, 0.65)) : lerp(0.3, D / 2, (p - 0.65) / 0.35), tx = sill + t;
+  const a0 = lerp(tx + 0.15, sill + 0.35, k(0, 0.35)), b0 = Math.min(tx + 0.15, sill - 0.35); // legs <= ~0.75 tile
+  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.75, 1)), lerp(b0, tx + 0.25, k(0.65, 1))], sill, hands: 1 - sm((p - 0.7) / 0.15) };
 }
 
 export function drawHunter(ctx, s, reduced, T) {
@@ -181,7 +182,7 @@ export function drawHunter(ctx, s, reduced, T) {
     }
     ctx.restore();
     if (v) { // both hands on the frame; the cleaver is put away
-      if (vpose.hands) for (const y of [-0.42, 0.42]) { seg(ctx, vpose.tx + 0.05, y * 0.9, vpose.sill, y, 0.13, PALETTE.hunter); ctx.fillStyle = PALETTE.bone; ctx.beginPath(); ctx.arc(vpose.sill, y, 0.08, 0, 7); ctx.fill(); } // hands on the frame
+      if (vpose.hands > 0) for (const y of [-0.42, 0.42]) { const hx = vpose.tx + 0.05 + Math.max(-0.6, Math.min(0.6, vpose.sill - vpose.tx - 0.05)) * vpose.hands; seg(ctx, vpose.tx + 0.05, y * 0.9, hx, y, 0.13, PALETTE.hunter); ctx.fillStyle = PALETTE.bone; ctx.beginPath(); ctx.arc(hx, y, 0.08, 0, 7); ctx.fill(); } // hands on the frame
       return;
     }
     // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
