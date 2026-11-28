@@ -62,14 +62,14 @@ function survivorVaultPose(kind, p, sx) {
   if (kind === 'fast') { // side-on dive: long body along the sill (local y, head to the left), whole figure slides across; drawn in a body frame turned by rot about (cx, 0)
     const s = p < 0.15 ? p / 0.15 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2, rot = -Math.PI / 2 * s, cx = 0; // the game already moves the survivor across the sill
     const toBody = ([x, y]) => { const dx = x - cx, c = Math.cos(rot), n = Math.sin(rot); return [dx * c + y * n, -dx * n + y * c]; };
-    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, w = sm(p / 0.12) * (1 - sm((p - 0.78) / 0.12)); // hand eases onto the sill and off: no jumps
+    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, w = sm(p / 0.12) * (1 - sm((p - 0.78) / 0.12)) * (1 - sm((Math.abs(sx) - 0.4) / 0.2)); // eases on and off; lets go once the sill is out of reach // hand eases onto the sill and off: no jumps
     const mix = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)], hands = [mix([sh - 0.1, -0.28], toBody([sx, 0.08]), w), mix([sh + 0.12, 0.2], toBody([cx + 0.45, 0.15]), s)]; // support hand down on the sill, the other toward the far side
     return { s, look: -rot, hip, sh, head: sh + 0.14 - 0.12 * s, hands, feet: [[hip - 0.05 - 0.2 * s, -0.1 + 0.04 * s], [hip - 0.05 - 0.2 * s, 0.1 - 0.04 * s]],
       hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx }; // side-on: feet..head about 0.7 (0.82 with the lift scale), fits the 0.85 opening
   }
   const s = 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // crouch-hop: slight lean 0 = upright
   const hip = -0.02, sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
-  const w = sm(p / 0.1) * (1 - sm((p - 0.8) / 0.15)), hands = [-1, 1].map((y) => [lerp(sh - 0.1, sx, w), y * lerp(0.28, 0.22, w)]); // both hands ease onto the sill and off
+  const w = sm(p / 0.1) * (1 - sm((p - 0.8) / 0.15)) * (1 - sm((Math.abs(sx) - 0.4) / 0.2)), hands = [-1, 1].map((y) => [lerp(sh - 0.1, sx, w), y * lerp(0.28, 0.22, w)]); // both hands ease onto the sill and off
   const tuck = Math.sin(Math.PI * p); // knees bent out to the sides while hopping
   const feet = [[hip - 0.05 - 0.15 * tuck, -0.12 - 0.12 * tuck], [hip - 0.05 - 0.15 * tuck, 0.12 + 0.12 * tuck]];
   return { hip, sh, head, hands, feet, hop: 0.12 * Math.sin(Math.PI * p) };
@@ -87,6 +87,7 @@ function drawFigure(c, J, jacket) {
   c.save(); c.translate(J.head, 0); c.rotate(J.look ?? 0); c.beginPath(); c.moveTo(hr - 0.01, -0.06); c.lineTo(hr - 0.01 + nl, 0); c.lineTo(hr - 0.01, 0.06); c.closePath(); c.fill(); c.restore(); // nose: facing marker
 }
 const vaultP = (v, now) => v && now >= v.sillAt ? Math.min(1, (now - v.sillAt) / (v.until - v.sillAt)) : null; // null: still running up to the sill
+const sillBeam = (v) => { const [x, y] = v.key.split(',').map(Number); return { x: x + 0.5, y: y + 0.5 }; }; // the sill beam runs along the window tile centre line
 const localX = (e, q) => (q.x - e.x) * e.dir.x + (q.y - e.y) * e.dir.y; // point's distance ahead of e along its facing
 
 // the pull: an arm reaches up to the standing board, then drags it down as it falls
@@ -102,7 +103,7 @@ export function drawSurvivor(ctx, s, reduced, T) {
   const sv = s.survivor, v = sv.vault, hurt = sv.hits > 0, age = s.now - sv.lastHitAt;
   const walk = !reduced && moving(sv), sway = walk ? Math.sin(sv.stride * 5) * 0.05 : 0;
   const vp = vaultP(v, s.now), jacket = hurt ? '#a9786a' : '#3b6f8f';
-  const J = vp !== null && survivorVaultPose(v.kind, reduced ? 0.5 : vp, localX(sv, v.sill));
+  const J = vp !== null && survivorVaultPose(v.kind, reduced ? 0.5 : vp, localX(sv, sillBeam(v)));
   body(ctx, sv, T, J && !reduced ? J.hop : 0, () => {
     if (J) { if (J.rot) { ctx.translate(J.cx, 0); ctx.rotate(J.rot); } drawFigure(ctx, J, jacket); return; }
     if (sv.drop) dropArm(ctx, s, reduced, jacket);
@@ -261,12 +262,17 @@ export function drawWindow(ctx, s, x, y, T) {
   const m = s.map;
   const locked = isLockedForSurvivor(s.windows, `${x},${y}`, s.now), hz = isHoriz(m, x, y);
   ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
-  ctx.fillStyle = '#0e1a22'; ctx.fillRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
-  ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 3; ctx.strokeRect(-0.2 * T, -0.5 * T, 0.4 * T, T);
+  ctx.fillStyle = '#07090c'; ctx.fillRect(-0.2 * T, -0.5 * T, 0.4 * T, T); // open gap in the plank wall, no glass
+  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(-0.08 * T, -0.4 * T, 0.24 * T, 0.8 * T); // beam's shadow
+  ctx.fillStyle = '#8a6232'; ctx.fillRect(-0.13 * T, -0.4 * T, 0.26 * T, 0.8 * T); // waist-high sill beam along the wall line
+  ctx.fillStyle = '#b48a52'; ctx.fillRect(-0.13 * T, -0.4 * T, 0.13 * T, 0.8 * T); // lit top face
+  ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1; ctx.beginPath(); for (const gx of [-0.07, 0.05]) { ctx.moveTo(gx * T, -0.38 * T); ctx.lineTo(gx * T, 0.38 * T); } ctx.stroke(); // grain
+  ctx.lineWidth = 2; ctx.strokeRect(-0.13 * T, -0.4 * T, 0.26 * T, 0.8 * T); // dark edge
+  ctx.fillStyle = '#5a3d22'; for (const py of [-0.5, 0.38]) { ctx.fillRect(-0.2 * T, py * T, 0.4 * T, 0.12 * T); ctx.strokeRect(-0.2 * T, py * T, 0.4 * T, 0.12 * T); } // posts at the wall ends
   if (locked) { // boarded up: two planks and a red X
-    ctx.fillStyle = '#6b4a2a'; ctx.fillRect(-0.2 * T, -0.28 * T, 0.4 * T, 0.14 * T); ctx.fillRect(-0.2 * T, 0.14 * T, 0.4 * T, 0.14 * T);
+    ctx.fillStyle = '#a07a48'; ctx.fillRect(-0.2 * T, -0.28 * T, 0.4 * T, 0.14 * T); ctx.fillRect(-0.2 * T, 0.14 * T, 0.4 * T, 0.14 * T);
     ctx.strokeStyle = '#d03030'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-0.15 * T, -0.3 * T); ctx.lineTo(0.15 * T, 0.3 * T); ctx.moveTo(0.15 * T, -0.3 * T); ctx.lineTo(-0.15 * T, 0.3 * T); ctx.stroke();
-  } else { ctx.fillStyle = 'rgba(74,163,201,0.35)'; ctx.fillRect(-0.12 * T, -0.38 * T, 0.24 * T, 0.76 * T); ctx.strokeStyle = '#8a94a8'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-0.2 * T, 0); ctx.lineTo(0.2 * T, 0); ctx.stroke(); }
+  }
   ctx.restore(); ctx.lineWidth = 1;
 }
 
