@@ -767,3 +767,18 @@ test('speedMult scales his walking speed and tricks weights are per hunter', () 
   const r = dist(0.85) / dist(1);
   assert.ok(r > 0.8 && r < 0.9, r);
 });
+
+test('chase: a survivor dancing on the CHASE_HEAR_RADIUS edge behind a wall does not freeze him (keeps the goal for HUNTER_REACTION)', () => {
+  const rows = ['#'.repeat(31), '#' + '.'.repeat(29) + '#', '#.' + '#'.repeat(27) + '.#', '#' + '.'.repeat(29) + '#', '#'.repeat(31)];
+  const o = chasing(mk(rows, 15.5, 3.5, 15.5 + Math.sqrt(21), 1.5)), s = o.world.survivor, dx0 = Math.sqrt(21);
+  const xs = [];
+  for (let i = 0, now = 0; i < 160; i++, now += 0.05) {
+    const off = dx0 + (Math.floor(i / 2) % 2 ? 0.4 : -0.4); // in and out of hearing every 0.1 s
+    s.vx = (o.h.x + off - s.x) / 0.05; s.vy = 0; s.x = Math.min(28.5, Math.max(1.5, o.h.x + off));
+    tick(o, now); xs.push({ x: o.h.x, y: o.h.y });
+  }
+  for (let i = 0; i + 32 <= xs.length; i++) {
+    const net = Math.hypot(xs[i + 31].x - xs[i].x, xs[i + 31].y - xs[i].y); // net: dithering on the spot is standing still
+    assert.ok(net > 0.3, `stood still from tick ${i}: ${net.toFixed(2)}`);
+  }
+});

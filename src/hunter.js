@@ -299,6 +299,8 @@ function update(h, world, now, dt, rng) {
       const L = h.lastSeen, D = h.lastSeenDir, far = Math.min(CONFIG.SURVIVOR_SPEED * (now - h.lastSeenAt), CONFIG.SEARCH_AHEAD);
       for (let t = 0.25; t <= far; t += 0.25) { const q = { x: L.x + D.x * t, y: L.y + D.y * t }; if (!canWalk(map, L, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
+    if (known) h.goal = goal;
+    else if (h.goal && now - h.lastSeenAt < CONFIG.HUNTER_REACTION) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
     if (!h.trick && known && !walk) trick(h, map, goal, now, rng);
     if (h.trick?.kind === 'plain' && known && !walk) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;
