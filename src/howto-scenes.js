@@ -30,8 +30,8 @@ const STAGE = {
     sv.running = false; sv.vx = 0; s.now += 0.5;
     put(s.hunter, 4.4, 5, 1, 0.1);
   },
-  chase: (s) => { // вижилий біжить униз до палети, мисливець за ним по тій самій петлі
-    put(s.survivor, 11.5, 3.6, 0, 1); s.survivor.running = true; put(s.hunter, 9.8, 1.6, 0.65, 0.76); s.hunter.state = 'chase';
+  chase: (s) => { // вижилий біжить униз до палети, мисливець за ним по тій самій петлі за 3 клітинки, світло на ній, палета попереду
+    put(s.survivor, 11.5, 4.2, 0, 1); s.survivor.running = true; put(s.hunter, 11.5, 1.2, 0, 1); s.hunter.state = 'chase';
   },
   items: (s) => { // поранений (кров), відкритий сундук, предмет на землі й аптечка в руках
     const sv = s.survivor; put(sv, 8, 4.8); sv.hits = 1; sv.item = { kind: 'medkit', charges: 1 };

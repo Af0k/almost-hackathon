@@ -45,13 +45,41 @@ function body(ctx, e, T, hop, fn) {
   ctx.save(); ctx.translate(e.x * T, (e.y - hop) * T); ctx.rotate(a); ctx.scale(T * z, T * z); fn(); ctx.restore();
 }
 
+// limb = sleeve line + hand dot (local frame)
+function limb(ctx, x0, y0, x1, y1, col, hand = PALETTE.bone) {
+  ctx.lineCap = 'round'; ctx.strokeStyle = col; ctx.lineWidth = 0.1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.fillStyle = hand; ctx.beginPath(); ctx.arc(x1, y1, 0.06, 0, 7); ctx.fill(); ctx.lineCap = 'butt';
+}
+
+// Survivor vault poses by kind; p = 0..1 over the crossing. hop = lift, rot/sx/sy = body turn and stretch, limbs drawn under the body.
+const VAULT_POSE = {
+  fast: { hop: (p) => 0.3 * Math.sin(Math.PI * Math.sqrt(p)), rot: 0.35, sx: 1.5, sy: 0.85, // side-on dive: long body, legs trail to one side, one arm ahead
+    limbs: (c, col) => { limb(c, -0.1, 0.1, -0.7, 0.4, '#1d2a38', '#2a2018'); limb(c, -0.1, 0.2, -0.75, 0.22, '#1d2a38', '#2a2018'); limb(c, 0.1, -0.1, 0.75, -0.25, col); limb(c, 0.05, 0.15, 0.3, 0.2, col); } },
+  medium: { hop: (p) => 0.18 * Math.sin(Math.PI * p), rot: 0, sx: 0.85, sy: 0.9, // crouch: both hands planted ahead
+    limbs: (c, col) => { limb(c, 0.05, -0.2, 0.5, -0.2, col); limb(c, 0.05, 0.2, 0.5, 0.2, col); } },
+  slow: { hop: () => 0, rot: 0, sx: 0.85, sy: 1.1, // hands and knees, arms and knees alternate
+    limbs: (c, col, p) => { const a = Math.sin(p * 9) * 0.12; limb(c, 0.05, -0.2, 0.45 + a, -0.22, col); limb(c, 0.05, 0.2, 0.45 - a, 0.22, col); limb(c, -0.15, -0.22, -0.3 - a, -0.26, '#1d2a38', '#2a2018'); limb(c, -0.15, 0.22, -0.3 + a, 0.26, '#1d2a38', '#2a2018'); } },
+};
+const vaultP = (v, now) => v && now >= v.sillAt ? Math.min(1, (now - v.sillAt) / (v.until - v.sillAt)) : null; // null: still running up to the sill
+
+// the pull: an arm reaches toward the standing pallet while the drop runs
+function dropArm(ctx, s, reduced, col) {
+  const sv = s.survivor, d = sv.drop, a = Math.atan2(sv.dir.y, sv.dir.x);
+  const dx = Math.floor(d.x) + 0.5 - sv.x, dy = Math.floor(d.y) + 0.5 - sv.y, m = Math.hypot(dx, dy) || 1;
+  const lx = (dx * Math.cos(a) + dy * Math.sin(a)) / m, ly = (dy * Math.cos(a) - dx * Math.sin(a)) / m, e = reduced ? 1 : Math.min(1, (s.now - d.start) / (CONFIG.PALLET_DROP_TIME / 2));
+  limb(ctx, 0.05, 0, 0.05 + lx * 0.6 * e, ly * 0.6 * e, col);
+}
+
 function drawSurvivor(ctx, s, reduced, T) {
   const sv = s.survivor, v = sv.vault, hurt = sv.hits > 0, age = s.now - sv.lastHitAt;
   const walk = !reduced && moving(sv), sway = walk ? Math.sin(sv.stride * 5) * 0.05 : 0;
-  const hop = !reduced && v ? Math.sin(Math.PI * Math.max(0, Math.min(1, (s.now - (v.sillAt ?? v.start)) / (v.until - (v.sillAt ?? v.start))))) * 0.25 : 0;
+  const vp = vaultP(v, s.now), pose = vp !== null && VAULT_POSE[v.kind], pp = reduced ? 0.5 : vp;
+  const hop = !reduced && pose ? pose.hop(vp) : 0, jacket = hurt ? '#a9786a' : '#3b6f8f';
   body(ctx, sv, T, hop, () => {
+    if (pose) pose.limbs(ctx, jacket, pp); else if (sv.drop) dropArm(ctx, s, reduced, jacket);
+    if (pose) { ctx.rotate(pose.rot); ctx.scale(pose.sx, pose.sy); }
     ctx.lineWidth = 0.05; ctx.strokeStyle = '#0a0c12';
-    ctx.fillStyle = hurt ? '#a9786a' : '#3b6f8f'; ctx.beginPath(); ctx.ellipse(-0.02, sway, 0.26, 0.36, 0, 0, 7); ctx.fill(); ctx.stroke(); // jacket + shoulders
+    ctx.fillStyle = jacket; ctx.beginPath(); ctx.ellipse(-0.02, sway, 0.26, 0.36, 0, 0, 7); ctx.fill(); ctx.stroke(); // jacket + shoulders
     ctx.fillStyle = PALETTE.teal; ctx.fillRect(-0.2, sway - 0.08, 0.1, 0.16); // scarf tail behind
     ctx.fillStyle = PALETTE.bone; ctx.beginPath(); ctx.arc(0.1, 0, 0.17, 0, 7); ctx.fill(); ctx.stroke(); // head
     ctx.beginPath(); ctx.moveTo(0.26, -0.06); ctx.lineTo(0.38, 0); ctx.lineTo(0.26, 0.06); ctx.closePath(); ctx.fill(); // nose: facing marker
@@ -68,17 +96,50 @@ function drawSurvivor(ctx, s, reduced, T) {
   }
 }
 
+// pallet board in the gap frame (x across the gap, y along the wall): k = 0 standing (0.3 x 1.0), k = 1 fully tipped (0.9 wide)
+function drawBoard(ctx, T, k) {
+  const w = 0.3 + 0.6 * k, x0 = -w / 2 * T;
+  if (k > 0) { ctx.fillStyle = `rgba(0,0,0,${0.35 * Math.sin(Math.PI * k)})`; ctx.fillRect(w / 2 * T, -0.46 * T, 0.14 * T * (1 - k), 0.92 * T); } // short shadow beside it
+  ctx.fillStyle = k ? '#8a6232' : '#b9873a'; ctx.fillRect(x0, -0.5 * T, w * T, T);
+  ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2; ctx.beginPath();
+  for (let i = 1; i < 4; i++) { ctx.moveTo(x0, (-0.5 + i * 0.25) * T); ctx.lineTo(-x0, (-0.5 + i * 0.25) * T); } // plank seams
+  ctx.stroke(); ctx.strokeRect(x0, -0.5 * T, w * T, T);
+  ctx.fillStyle = `rgba(240,205,130,${1 - k})`; ctx.fillRect(x0, -0.5 * T, 0.07 * T, T); // lighter top edge: reads in the dark
+}
+
+// dust puff where the pallet landed, t = 0..1
+function drawDust(ctx, T, t) {
+  if (t < 0 || t >= 1) return;
+  ctx.fillStyle = `rgba(190,170,140,${0.5 * (1 - t)})`;
+  for (const [dx, dy] of [[-0.4, -0.35], [0.4, -0.2], [-0.35, 0.3], [0.45, 0.38], [0, 0]]) { ctx.beginPath(); ctx.arc((dx * (0.5 + t)) * T, (dy * (0.5 + t)) * T, (0.1 + 0.2 * t) * T, 0, 7); ctx.fill(); }
+}
+
 // breaking progress: n = strikes landed so far (0-based), f = 0..1 within the current strike
 const breakPhase = (b, now) => { const p = Math.min(0.999, Math.max(0, (now - b.until + CONFIG.PALLET_BREAK_TIME) / CONFIG.PALLET_BREAK_TIME)) * CONFIG.PALLET_BREAK_KICKS; return { n: Math.floor(p), f: p % 1 }; };
+
+const leg = (ctx, y, L) => { // leg over the torso, light edge: readable in the dark
+  ctx.fillStyle = PALETTE.hunter; ctx.strokeStyle = PALETTE.hunterEdge; ctx.lineWidth = 0.06;
+  ctx.fillRect(0.05, y, L, 0.18); ctx.strokeRect(0.05, y, L, 0.18);
+  ctx.fillStyle = '#5a4a44'; ctx.fillRect(0.05 + L - 0.04, y - 0.06, 0.16, 0.3); ctx.strokeRect(0.05 + L - 0.04, y - 0.06, 0.16, 0.3); // boot
+};
+
+// hunter vault, thirds: (a) sits side-on, legs swing over; (b) slides down, torso tilted; (c) stands up facing forward. Returns torso tilt and leg reach.
+function hunterVaultPose(p) {
+  const q = (p % (1 / 3)) * 3;
+  if (p < 1 / 3) return { tilt: 1.3, L: 0.3 + 0.6 * q };
+  if (p < 2 / 3) return { tilt: 1.3 - 0.7 * q, L: 0.9 };
+  return { tilt: 0.6 * (1 - q), L: 0.9 - 0.6 * q };
+}
 
 function drawHunter(ctx, s, reduced, T) {
   const h = s.hunter, blind = s.now < h.blindUntil, lunge = !!h.lunge, v = h.vault;
   const walk = !reduced && moving(h), sway = walk ? Math.sin(h.stride * 4) * 0.06 : 0;
-  const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.3 : 0;
+  const vp = v ? Math.min(1, (s.now - v.start) / (v.until - v.start)) : 0, vpose = v && hunterVaultPose(vp), hop = !reduced && v ? Math.sin(Math.PI * vp) * 0.3 : 0;
   body(ctx, { x: h.x, y: h.y, dir: h.face }, T, hop, () => { // the body turns with the light
     ctx.save();
     const f = h.breaking && breakPhase(h.breaking, s.now).f, kick = !h.breaking ? 0 : reduced ? 0.5 : f < 0.15 ? f / 0.15 : 1 - (f - 0.15) / 0.85; // breaking a pallet: a fast kick on each strike (DBD), a slow pull back
     ctx.translate(0.08 * kick, 0); // the body lurches with the kick
+    if (v) ctx.rotate(vpose.tilt);
     if (lunge) ctx.scale(1.45, 0.8); // stretched along h.face (= dir in a lunge)
     ctx.lineWidth = 0.05; ctx.strokeStyle = blind ? '#555' : PALETTE.hunterEdge;
     ctx.fillStyle = blind ? '#4a4545' : PALETTE.hunter;
@@ -86,12 +147,14 @@ function drawHunter(ctx, s, reduced, T) {
     ctx.beginPath(); ctx.moveTo(0.05, sway - 0.5); ctx.lineTo(0.0, sway - 0.7); ctx.lineTo(-0.15, sway - 0.45); ctx.moveTo(0.05, sway + 0.5); ctx.lineTo(0.0, sway + 0.7); ctx.lineTo(-0.15, sway + 0.45); ctx.stroke(); // shoulder spikes
     if (reduced || blind || Math.floor(s.now * 2) % 2 === 0) { ctx.fillStyle = blind ? '#8a7f7f' : PALETTE.cursor; ctx.fillRect(0.12, -0.17, 0.26, 0.34); } // head = text cursor block
     if (h.breaking) { // leg over the torso, light edge: readable in the dark
-      const L = 0.35 + 0.55 * kick;
-      ctx.fillStyle = PALETTE.hunter; ctx.strokeStyle = PALETTE.hunterEdge; ctx.lineWidth = 0.06;
-      ctx.fillRect(0.05, 0.12, L, 0.18); ctx.strokeRect(0.05, 0.12, L, 0.18);
-      ctx.fillStyle = '#5a4a44'; ctx.fillRect(0.05 + L - 0.04, 0.06, 0.16, 0.3); ctx.strokeRect(0.05 + L - 0.04, 0.06, 0.16, 0.3); // boot
+      leg(ctx, 0.12, 0.35 + 0.55 * kick);
     }
     ctx.restore();
+    if (v) { // legs ahead over the sill, both hands on the frame; the cleaver is put away
+      leg(ctx, -0.3, vpose.L); leg(ctx, 0.12, vpose.L);
+      ctx.fillStyle = PALETTE.bone; for (const y of [-0.32, 0.32]) { ctx.beginPath(); ctx.arc(0.5, y, 0.07, 0, 7); ctx.fill(); }
+      return;
+    }
     // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
     const t = s.now - h.recoverStart, SW = CONFIG.SWING_TIME, UP = -1.22, DOWN = 1.22, R = 0.8; // 70 deg
     const swinging = !lunge && t >= 0 && t < SW && s.now < h.recoverUntil, k = swinging ? t / SW : 0;
@@ -169,16 +232,14 @@ export function render(ctx, s, view = {}) {
       const hz = isHoriz(m, x, y);
       ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
       ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
-      const d = s.survivor.drop, dk = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !view.reducedMotion ? Math.min(1, (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; reduced: switches at half-way
-      if (dk < 1) { // upright pallet seen from above: 0.3 wide, slats across the gap; widens as it tips over
-        ctx.save(); ctx.scale(1 + 2 * dk, 1); ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#b9873a';
-        for (let i = 0; i < 4; i++) { ctx.fillRect(-0.15 * T, (-0.5 + i * 0.25) * T, 0.3 * T, 0.25 * T); ctx.strokeRect(-0.15 * T, (-0.5 + i * 0.25) * T, 0.3 * T, 0.25 * T); }
-        ctx.restore();
-      }
+      const d = s.survivor.drop, mine = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !view.reducedMotion;
+      const dk = mine ? Math.min(1, 2 * (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; lands at half-time; reduced: switches with the tile
+      if (dk < 1) drawBoard(ctx, T, dk); // upright board, tipping over about its base as dk grows
+      if (mine && dk >= 1) drawDust(ctx, T, (s.now - d.start - (d.until - d.start) / 2) / ((d.until - d.start) / 2));
       const br = s.hunter.breaking, own = br && Math.floor(br.x) === x && Math.floor(br.y) === y && breakPhase(br, s.now);
       if (own && !view.reducedMotion) ctx.translate(Math.sin(s.now * 70) * 0.04 * T * (1 - own.f) ** 3, 0); // planks jolt on each strike
       if (dk > 0) { // dropped: one 0.9 x 1.0 rectangle of boards running along x
-        ctx.globalAlpha = dk; ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); ctx.strokeRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); }
+        ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); ctx.strokeRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); }
         ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
         if (own) { ctx.strokeStyle = '#120a04'; ctx.lineWidth = 2; for (let i = 0; i <= own.n; i++) { const y0 = (-0.4 + i * 0.27) * T; ctx.beginPath(); ctx.moveTo(-0.45 * T, y0); ctx.lineTo(-0.2 * T, y0 + 0.06 * T); ctx.lineTo(0.12 * T, y0 - 0.04 * T); ctx.lineTo(0.45 * T, y0 + 0.05 * T); ctx.stroke(); } } // a crack per strike
       }
@@ -219,15 +280,19 @@ export function render(ctx, s, view = {}) {
   const polys = peekPolygons(m, sv, V, CONFIG.VISION_RAYS);
   const trace = (pts) => { ctx.moveTo(pts[0].x * T, pts[0].y * T); for (const p of pts) ctx.lineTo(p.x * T, p.y * T); ctx.closePath(); };
   ctx.fillStyle = PALETTE.shadow;
+  if (!view.bare) { // bare (tutorial): no darkness or vision fog
   ctx.save(); // shadow = outside every polygon: clip to each complement in turn (clips intersect)
   for (const poly of polys) { ctx.beginPath(); ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); trace(poly); ctx.clip('evenodd'); }
   ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);
   ctx.restore();
+  }
   ctx.save();
-  ctx.beginPath(); for (const poly of polys) trace(poly); ctx.clip(); // nonzero: union (all polys wind the same way)
-  const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
-  ctx.fillStyle = vg; ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);
+  ctx.beginPath(); if (view.bare) ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); else for (const poly of polys) trace(poly); ctx.clip(); // nonzero: union (all polys wind the same way)
+  if (!view.bare) {
+    const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    ctx.fillStyle = vg; ctx.fillRect(cam.x * T, cam.y * T, canvas.width, canvas.height);
+  }
   for (const b of s.blood ?? []) {
     const k = 1 - (s.now - b.t) / CONFIG.BLOOD_FADE;
     ctx.fillStyle = `rgba(${Math.round(60 + 80 * k)},0,0,${k})`;
