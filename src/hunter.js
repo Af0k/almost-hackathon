@@ -228,7 +228,7 @@ function update(h, world, now, dt, rng) {
   }
   if (h.lunge) {
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, h.lunge.accel ?? Infinity);
-    const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') ? CONFIG.WINDOW_REACH : 0);
+    const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') || over(map, h, s, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss', viaWindow: over(map, h, s, 'W') });
@@ -284,7 +284,7 @@ function update(h, world, now, dt, rng) {
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D') && !(p && crosses(h, s, p))) { // a dropped pallet must be broken, not swung over
+    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) ) { // in range he swings, over a pallet too (DBD); respect only governs the approach
       h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had

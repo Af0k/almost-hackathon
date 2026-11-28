@@ -485,15 +485,21 @@ test('pallet respect: survivor far from the pallet → walks through it', () => 
   assert.ok(over);
 });
 
-test('pallet respect: no lunge across a live pallet; pressure roll (rng 0.1) lunges, respect roll (rng 0.9) does not', () => {
+test('pallet respect ends at lunge range: he swings across a live pallet whatever the roll', () => {
   const go = (r) => {
     const { h, world } = mk(['####################', '#.........P........#', '####################'], 9.3, 1.5, 11.0, 1.5);
     updateHunter(h, world, 0, 0.05, () => r);
     return !!h.lunge;
   };
   assert.equal(go(0.1), true);
-  assert.equal(go(0.9), false);
-  assert.equal(go(0.5), false);
+  assert.equal(go(0.9), true);
+});
+
+test('hit over a dropped pallet: in lunge range he swings across it instead of walking around', () => {
+  const { h, world } = mk(['#########', '#.......#', '#...D...#', '#.......#', '#########'], 4.5, 1.5, 4.5, 3.1);
+  h.dir = h.face = { x: 0, y: 1 };
+  const { ev } = run(h, world, 0, 0.6);
+  assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
 
 const chasing = (o) => { o.h.state = 'chase'; o.h.lastSeen = { x: o.world.survivor.x, y: o.world.survivor.y }; o.h.lastSeenAt = 0; return o; };
