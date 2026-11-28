@@ -81,8 +81,8 @@ export const CONFIG = {
   RUN_TIMEOUT_MS: 3000,
   VIEW_RANGE: 10,
   VIEW_CONE_DEG: 90,
-  RUN_NOISE_RADIUS: 8,
-  RUN_NOISE_ERROR: 2,
+  RUN_NOISE_RADIUS: 1.6, // DBD: footsteps are heard only right next to you (was 8)
+  RUN_NOISE_ERROR: 0.4,
   QUIZ_CHANCE_PER_SEC: 1 / 30,
   QUIZ_TIME: 8,
   LUNGE_RANGE: 2.3 * PACE, // the lunge closes (LUNGE_SPEED - SURVIVOR_SPEED) * LUNGE_TIME, so its start scales with PACE or a straight runner can never be hit (hit needs <= 1.0)
