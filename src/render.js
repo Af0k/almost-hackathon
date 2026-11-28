@@ -165,21 +165,22 @@ export function render(ctx, s, view = {}) {
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
       else { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); }
     }
-    if (c === 'P' || c === 'D') { // pallet: standing = two slanted boards on a post (passable); dropped = flat planks across the gap, cracked
+    if (c === 'P' || c === 'D') { // pallet: standing = narrow upright board (passable); dropped = wide flat planks across the gap, cracked
       const hz = isHoriz(m, x, y);
       ctx.save(); ctx.translate((x + 0.5) * T, (y + 0.5) * T); if (!hz) ctx.rotate(Math.PI / 2);
       ctx.strokeStyle = '#2a1a0a'; ctx.lineWidth = 2;
       const d = s.survivor.drop, dk = d && Math.floor(d.x) === x && Math.floor(d.y) === y && !view.reducedMotion ? Math.min(1, (s.now - d.start) / (d.until - d.start)) : c === 'D' ? 1 : 0; // fall progress; reduced: switches at half-way
-      if (dk < 1) {
-        ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.5 * T, 0.12 * T, T); // post spans the whole gap
-        for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.35); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.06 * T, -0.53 * T, 0.12 * T, 1.06 * T); ctx.restore(); }
+      if (dk < 1) { // upright pallet seen from above: 0.3 wide, slats across the gap; widens as it tips over
+        ctx.save(); ctx.scale(1 + 2 * dk, 1); ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#b9873a';
+        for (let i = 0; i < 4; i++) { ctx.fillRect(-0.15 * T, (-0.5 + i * 0.25) * T, 0.3 * T, 0.25 * T); ctx.strokeRect(-0.15 * T, (-0.5 + i * 0.25) * T, 0.3 * T, 0.25 * T); }
+        ctx.restore();
       }
       const br = s.hunter.breaking, own = br && Math.floor(br.x) === x && Math.floor(br.y) === y && breakPhase(br, s.now);
       if (own && !view.reducedMotion) ctx.translate(Math.sin(s.now * 70) * 0.04 * T * (1 - own.f) ** 3, 0); // planks jolt on each strike
-      if (dk > 0) {
-        ctx.globalAlpha = dk; ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); ctx.strokeRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); } // planks across the 0.4 band
+      if (dk > 0) { // dropped: one 0.9 x 1.0 rectangle of boards running along x
+        ctx.globalAlpha = dk; ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); ctx.strokeRect(-0.45 * T, (-0.5 + i * 0.2) * T, 0.9 * T, 0.2 * T); }
         ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
-        if (own) { ctx.strokeStyle = '#120a04'; ctx.lineWidth = 2; for (let i = 0; i <= own.n; i++) { const y0 = (-0.4 + i * 0.27) * T; ctx.beginPath(); ctx.moveTo(-0.2 * T, y0); ctx.lineTo(-0.05 * T, y0 + 0.06 * T); ctx.lineTo(0.06 * T, y0 - 0.04 * T); ctx.lineTo(0.2 * T, y0 + 0.05 * T); ctx.stroke(); } } // a crack per strike
+        if (own) { ctx.strokeStyle = '#120a04'; ctx.lineWidth = 2; for (let i = 0; i <= own.n; i++) { const y0 = (-0.4 + i * 0.27) * T; ctx.beginPath(); ctx.moveTo(-0.45 * T, y0); ctx.lineTo(-0.2 * T, y0 + 0.06 * T); ctx.lineTo(0.12 * T, y0 - 0.04 * T); ctx.lineTo(0.45 * T, y0 + 0.05 * T); ctx.stroke(); } } // a crack per strike
       }
       ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
     }
@@ -276,12 +277,12 @@ export function render(ctx, s, view = {}) {
   ctx.restore();
 
   const hitAge = s.now - sv.lastHitAt;
-  if (hitAge >= 0 && hitAge < HIT_FLASH) {
+  if (!view.bare && hitAge >= 0 && hitAge < HIT_FLASH) {
     if (reduced) { ctx.strokeStyle = '#d03030'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, canvas.width - 10, canvas.height - 10); ctx.lineWidth = 1; }
     else { ctx.fillStyle = `rgba(200,0,0,${0.45 * (1 - hitAge / HIT_FLASH)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   }
   const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
-  if (hunterPresent(s) && d < CONFIG.TERROR_RADIUS) {
+  if (!view.bare && hunterPresent(s) && d < CONFIG.TERROR_RADIUS) {
     const a = 0.6 * (1 - d / CONFIG.TERROR_RADIUS), W = canvas.width, H = canvas.height;
     const px = (sv.x - cam.x) * T, py = (sv.y - cam.y) * T;
     const g = ctx.createRadialGradient(px, py, H * 0.35, px, py, W * 0.6);
@@ -295,6 +296,7 @@ export function render(ctx, s, view = {}) {
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#6bd68a'; ctx.beginPath(); ctx.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, k)); ctx.stroke(); ctx.lineWidth = 1;
   }
+  if (!view.bare) {
   ctx.fillStyle = 'rgba(10,12,18,0.72)'; ctx.fillRect(0, 0, 440, 84);
   ctx.fillStyle = PALETTE.amber; ctx.fillRect(0, 0, 3, 84);
   ctx.fillStyle = PALETTE.bone; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
@@ -310,6 +312,7 @@ export function render(ctx, s, view = {}) {
   ctx.font = `bold 18px ${FONT}`;
   if (s.spineChill) { ctx.fillStyle = '#ff6b6b'; ctx.fillText('Мороз по шкірі: він дивиться на тебе', 220, 24); ctx.fillStyle = PALETTE.bone; }
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
+  }
   drawExhaustion(ctx, s, canvas.width);
   drawReveal(ctx, s, cam, T, reduced, canvas.width);
   if (s.now - s.teamAt < CONFIG.TEAM_SHOW_TIME) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 18px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("Хтось полагодив етап генератора", canvas.width / 2, 120); }
