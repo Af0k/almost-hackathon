@@ -204,6 +204,8 @@ function look(h, s, map) {
   if (h.state !== 'chase') h.trick = null;
   const v = h.vault, vm = v && dist(v.from, v.to);
   if (vm > 1e-9) { h.face = { x: (v.to.x - v.from.x) / vm, y: (v.to.y - v.from.y) / vm }; return; }
+  const b = h.breaking, bm = b && dist(h, b);
+  if (bm > 1e-9) { h.face = h.dir = { x: (b.x - h.x) / bm, y: (b.y - h.y) / bm }; return; } // chops facing the pallet
   const m = dist(h, s);
   h.face = h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
 }

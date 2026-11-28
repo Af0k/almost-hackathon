@@ -160,3 +160,16 @@ test('a lunge that enters the zone of a pallet landing this tick is stunned, it 
   assert.equal(g.map.tiles[1][4], 'D');
   assert.ok(!types(g).includes('hit') && types(g).includes('palletStun'), types(g).join(','));
 });
+
+test('breaking a pallet: PALLET_BREAK_KICKS kick sounds spread over the break, then the break', () => {
+  const g = mk(); g.map.tiles[1][4] = 'D';
+  Object.assign(g.hunter, { x: 5.5, stunUntil: -Infinity });
+  g.hunter.breaking = { x: 4.5, y: 1.5, until: g.now + CONFIG.PALLET_BREAK_TIME };
+  const at = [];
+  for (let i = 0; i < 60 && g.map.tiles[1][4] === 'D'; i++) { g.events.length = 0; step(g, idle, 0.05); for (const t of types(g)) if (/^pallet(Kick|Break)$/.test(t)) at.push([t, g.now]); }
+  const kicks = at.filter(([t]) => t === 'palletKick');
+  assert.equal(kicks.length, CONFIG.PALLET_BREAK_KICKS, JSON.stringify(at));
+  assert.equal(at.at(-1)[0], 'palletBreak');
+  assert.ok(kicks[1][1] - kicks[0][1] >= CONFIG.PALLET_BREAK_TIME / CONFIG.PALLET_BREAK_KICKS - 0.06, JSON.stringify(at));
+  assert.ok(g.breakFx && g.breakFx.x === 4.5, 'splinter burst');
+});

@@ -67,6 +67,9 @@ function drawSurvivor(ctx, s, reduced, T) {
   }
 }
 
+// breaking progress: n = strikes landed so far (0-based), f = 0..1 within the current strike
+const breakPhase = (b, now) => { const p = Math.min(0.999, Math.max(0, (now - b.until + CONFIG.PALLET_BREAK_TIME) / CONFIG.PALLET_BREAK_TIME)) * CONFIG.PALLET_BREAK_KICKS; return { n: Math.floor(p), f: p % 1 }; };
+
 function drawHunter(ctx, s, reduced, T) {
   const h = s.hunter, blind = s.now < h.blindUntil, lunge = !!h.lunge, v = h.vault;
   const walk = !reduced && moving(h), sway = walk ? Math.sin(h.stride * 4) * 0.06 : 0;
@@ -86,7 +89,8 @@ function drawHunter(ctx, s, reduced, T) {
     const wiping = !lunge && t >= SW && s.now < h.recoverUntil;
     const clean = !h.bloody || (wiping && !reduced ? Math.min(1, (t - SW) / Math.max(0.01, h.recoverUntil - h.recoverStart - SW)) : s.now >= h.recoverUntil ? 1 : 0);
     let ang = lunge ? UP : DOWN;
-    if (!reduced) { if (swinging) ang = UP + (DOWN - UP) * k; else if (wiping) ang = DOWN + Math.sin(s.now * 12) * 0.4; }
+    const f = h.breaking && breakPhase(h.breaking, s.now).f; // breaking a pallet: a fast chop down on each strike, a slow raise between
+    if (!reduced) { if (swinging) ang = UP + (DOWN - UP) * k; else if (wiping) ang = DOWN + Math.sin(s.now * 12) * 0.4; else if (h.breaking) ang = f < 0.2 ? UP + (DOWN - UP) * f / 0.2 : DOWN + (UP - DOWN) * (f - 0.2) / 0.8; }
     if (swinging && !reduced) { ctx.strokeStyle = `rgba(255,235,220,${0.8 * (1 - k)})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(0.3, 0.35, R, UP, ang); ctx.stroke(); }
     ctx.save(); ctx.translate(0.3, 0.35); ctx.rotate(ang);
     ctx.fillStyle = '#5a3a1e'; ctx.fillRect(0, -0.04, 0.22, 0.08); // handle
@@ -94,6 +98,11 @@ function drawHunter(ctx, s, reduced, T) {
     ctx.fillStyle = '#b8c0cc'; ctx.fill(); // blade, steel
     if (clean < 1) { ctx.fillStyle = `rgba(155,28,28,${1 - clean})`; ctx.fill(); } // blood fades out while wiping
     ctx.restore();
+  });
+  const bf = s.breakFx, bk = bf && !reduced ? (s.now - bf.t) / 0.5 : 1;
+  if (bk >= 0 && bk < 1) SPLAT.forEach((a, i) => { // pallet broken: wood splinters fly
+    ctx.fillStyle = `rgba(${i % 2 ? '185,135,58' : '107,74,42'},${1 - bk})`;
+    const r = (0.2 + 0.9 * bk) * (i % 3 ? 1 : 0.6); ctx.save(); ctx.translate((bf.x + Math.cos(a) * r) * T, (bf.y + Math.sin(a) * r) * T); ctx.rotate(a + bk * 4); ctx.fillRect(-0.12 * T, -0.03 * T, 0.24 * T, 0.06 * T); ctx.restore();
   });
   const f = s.hitFx, fk = f && f.viaWindow ? (s.now - f.t) / 0.4 : 1;
   if (fk >= 0 && fk < 1) SPLAT.forEach((a, i) => { // window hit: glass (blue) and plank (brown) shards
@@ -157,9 +166,12 @@ export function render(ctx, s, view = {}) {
         ctx.globalAlpha = 1 - dk; ctx.fillStyle = '#8a5a2a'; ctx.fillRect(-0.06 * T, -0.5 * T, 0.12 * T, T); // post spans the whole gap
         for (const k of [-1, 1]) { ctx.save(); ctx.rotate(k * 0.35); ctx.fillStyle = '#b9873a'; ctx.fillRect(-0.06 * T, -0.53 * T, 0.12 * T, 1.06 * T); ctx.restore(); }
       }
+      const br = s.hunter.breaking, own = br && Math.floor(br.x) === x && Math.floor(br.y) === y && breakPhase(br, s.now);
+      if (own && !view.reducedMotion) ctx.translate(Math.sin(s.now * 70) * 0.04 * T * (1 - own.f) ** 3, 0); // planks jolt on each strike
       if (dk > 0) {
         ctx.globalAlpha = dk; ctx.fillStyle = '#6b4a2a'; for (let i = 0; i < 5; i++) { ctx.fillRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); ctx.strokeRect(-0.2 * T, (-0.5 + i * 0.2) * T, 0.4 * T, 0.17 * T); } // planks across the 0.4 band
         ctx.fillStyle = '#d03030'; ctx.fillRect(-0.03 * T, -0.46 * T, 0.06 * T, 0.92 * T); // dropped marker: hunter must break it
+        if (own) { ctx.strokeStyle = '#120a04'; ctx.lineWidth = 2; for (let i = 0; i <= own.n; i++) { const y0 = (-0.4 + i * 0.27) * T; ctx.beginPath(); ctx.moveTo(-0.2 * T, y0); ctx.lineTo(-0.05 * T, y0 + 0.06 * T); ctx.lineTo(0.06 * T, y0 - 0.04 * T); ctx.lineTo(0.2 * T, y0 + 0.05 * T); ctx.stroke(); } } // a crack per strike
       }
       ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
     }
