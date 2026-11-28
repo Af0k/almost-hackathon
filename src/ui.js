@@ -49,7 +49,7 @@ function pick(html) {
       const b = e.target.closest("button");
       if (b) { el.remove(); resolve(b.dataset.v || null); }
     });
-    el.querySelector("button").focus();
+    el.querySelector("button").focus({ preventScroll: true }); // a long page (how to play) opens at its top
   });
 }
 
