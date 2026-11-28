@@ -109,7 +109,7 @@ test('lunge: moves during the attack and hits a standing survivor', () => {
 test('lunge: hasted survivor fleeing from lunge range is missed', () => {
   const { h, world } = mk(hall, 1.5, 1.5, 1.5 + CONFIG.LUNGE_RANGE, 1.5);
   const v = CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT;
-  const { ev } = run(h, world, 0, 0.6, 0.05, () => { world.survivor.x += v * 0.05; });
+  const { ev } = run(h, world, 0, CONFIG.LUNGE_TIME + 0.1, 0.05, () => { world.survivor.x += v * 0.05; });
   const miss = ev.find((e) => e.type === 'miss');
   assert.ok(miss && !ev.some((e) => e.type === 'hit'));
   assert.ok(Math.abs(h.recoverUntil - miss.at - CONFIG.MISS_RECOVERY) < 0.06);
@@ -383,13 +383,13 @@ test('recovery: stops at a window or dropped pallet, acts right after', () => {
 test('hit through a window is viaWindow; in the open it is not; recovery fields set', () => {
   const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 2.5);
   w.h.dir = { x: 0, y: 1 };
-  const hw = run(w.h, w.world, 0, 0.6).ev.find((e) => e.type === 'hit');
+  const hw = run(w.h, w.world, 0, CONFIG.LUNGE_TIME + 0.1).ev.find((e) => e.type === 'hit');
   assert.equal(hw.viaWindow, true); assert.equal(w.h.bloody, true); assert.ok(Math.abs(w.h.recoverStart - hw.at) < 1e-9);
   const o = mk(hall, 1.5, 1.5, 3.7, 1.5);
-  assert.equal(run(o.h, o.world, 0, 0.6).ev.find((e) => e.type === 'hit').viaWindow, false);
+  assert.equal(run(o.h, o.world, 0, CONFIG.LUNGE_TIME + 0.1).ev.find((e) => e.type === 'hit').viaWindow, false);
   const m = mk(hall, 1.5, 1.5, 1.5 + CONFIG.LUNGE_RANGE, 1.5);
   const v = CONFIG.SURVIVOR_SPEED * CONFIG.HASTE_MULT;
-  run(m.h, m.world, 0, 0.6, 0.05, () => { m.world.survivor.x += v * 0.05; });
+  run(m.h, m.world, 0, CONFIG.LUNGE_TIME + 0.1, 0.05, () => { m.world.survivor.x += v * 0.05; });
   assert.equal(m.h.bloody, false); assert.ok(m.h.recoverStart > 0);
 });
 
@@ -643,7 +643,7 @@ test('a runner is still hit when the hunter comes in 20° off his line, at 60 fp
   const { h, world } = mk(room, 3.5, 5.5, 3.5 + CONFIG.LUNGE_RANGE, 5.5);
   const a = 20 * Math.PI / 180;
   h.state = 'chase'; h.vx = h.pvx = CONFIG.HUNTER_SPEED * Math.cos(a); h.vy = h.pvy = CONFIG.HUNTER_SPEED * Math.sin(a);
-  const { ev } = run(h, world, 0, 0.6, 1 / 60, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED / 60; });
+  const { ev } = run(h, world, 0, CONFIG.LUNGE_TIME + 0.1, 1 / 60, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED / 60; });
   assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
 
