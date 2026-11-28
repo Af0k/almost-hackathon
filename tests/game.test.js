@@ -546,3 +546,36 @@ test('a missed lunge pushes a miss sound event', () => {
   for (let i = 0; i < 30; i++) { if (g.hunter.lunge) g.survivor.x -= 0.4; step(g, idle, 0.05); misses += events(g, 'miss').length; g.events.length = 0; } // dodges away during the lunge
   assert.equal(misses, 1);
 });
+
+// --- easy difficulty ---
+test('easy: hunter absent for 45 s, then acts', () => {
+  const g = mk({ difficulty: 'easy', perks: ['spineChill'] });
+  assert.equal(g.hunterAt, CONFIG.EASY_HUNTER_DELAY);
+  const h = g.hunter;
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 }; h.face = { x: -1, y: 0 };
+  const p = { x: h.x, y: h.y };
+  while (g.now < CONFIG.EASY_HUNTER_DELAY - 0.1) {
+    step(g, idle, 0.05);
+    assert.equal(g.spineChill, false);
+  }
+  assert.deepEqual({ x: h.x, y: h.y }, p); assert.equal(g.survivor.hits, 0);
+  for (let i = 0; i < 400 && g.status === 'playing'; i++) step(g, idle, 0.05);
+  assert.equal(g.status, 'lost');
+});
+
+test('easy: no flashlight blind and no remembered noise before he appears', () => {
+  const g = mk({ difficulty: 'easy' });
+  const h = g.hunter, sv = g.survivor;
+  h.x = sv.x + 2; h.y = sv.y; sv.dir = { x: 1, y: 0 }; sv.item = { kind: 'flashlight', charges: 2 };
+  for (let i = 0; i < 40; i++) step(g, { ...idle, flash: true }, 0.05);
+  assert.equal(h.blindUntil, -Infinity); assert.equal(sv.item.charges, 2);
+  emitNoise(g, sv, 0, Infinity);
+  step(g, idle, 0.05);
+  assert.equal(g.noises.length, 0);
+});
+
+test('easy: hunter walks 15 % slower, trick is always plain; normal unchanged', () => {
+  const e = mk({ difficulty: 'easy' }).hunter, n = mk().hunter;
+  assert.equal(e.speedMult, CONFIG.EASY_SPEED_MULT); assert.deepEqual(e.tricks, { plain: 1 });
+  assert.equal(n.speedMult ?? 1, 1); assert.equal(mk().hunterAt, 0);
+});

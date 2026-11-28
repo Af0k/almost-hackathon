@@ -61,7 +61,7 @@ export const hunterCost = (map) => (x, y) => {
 
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
 function advance(h, map, goal, now, dt, speed, blocked) {
-  const slow = speed < CONFIG.HUNTER_SPEED; // cleaning the weapon: walk only, wait at a window or pallet
+  const slow = speed < CONFIG.HUNTER_SPEED * (h.speedMult ?? 1); // cleaning the weapon: walk only, wait at a window or pallet
   const path = findPath(map, h, goal, blocked, hunterCost(map));
   if (!path) return 'nopath';
   h.path = path;
@@ -130,7 +130,7 @@ function trick(h, map, goal, now, rng) {
   const short = findPath(map, h, goal, undefined, hunterCost(map));
   if (!short || short.length > CONFIG.LOOP_RADIUS) return;
   let r = rng(), kind;
-  for (const [k, w] of Object.entries(CONFIG.TRICKS)) { kind = k; if ((r -= w) < 0) break; }
+  for (const [k, w] of Object.entries(h.tricks ?? CONFIG.TRICKS)) { kind = k; if ((r -= w) < 0) break; }
   h.trick = { kind, since: now, follow: rng() < CONFIG.GUESS_FOLLOW_CHANCE }; // the side he bets on: where the run goes, or a double-think
   if (kind !== 'fake') return;
   const cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`));
@@ -253,7 +253,7 @@ function update(h, world, now, dt, rng) {
     }
     return events;
   }
-  const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);
+  const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);
 
   for (const g of world.gens) if (g.stage >= 1 && !h.knownGens.has(g.id) && seesGen(h, g, map)) h.knownGens.add(g.id);
 

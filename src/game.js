@@ -8,11 +8,13 @@ import { updateScratches } from './scratches.js';
 
 const NOISE_KEEP = 10;
 
-export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random }) {
+export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'normal' }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity,
     exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
+  s.hunterAt = 0;
+  if (difficulty === 'easy') { s.hunterAt = CONFIG.EASY_HUNTER_DELAY; s.hunter.speedMult = CONFIG.EASY_SPEED_MULT; s.hunter.tricks = { plain: 1 }; }
   if (s.perks.has('pathfinder')) s.survivor.walkSpeed *= CONFIG.PATHFINDER_WALK_MULT;
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
@@ -20,6 +22,8 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
   });
   return s;
 }
+
+export const hunterPresent = (s) => s.now >= (s.hunterAt ?? 0); // easy: he is not on the map for the first seconds
 
 // level = stage + 1; an empty level falls back to all tasks (content arrives later)
 export function pickTask(s, level, excludeId) {
@@ -131,7 +135,7 @@ function flashlight(s, input, dt) {
   if (on !== !!sv.flashOn) s.events.push({ type: 'flash', on });
   sv.flashOn = on;
   const d = Math.hypot(h.x - sv.x, h.y - sv.y);
-  const lit = on && s.now >= h.blindUntil && d <= CONFIG.FLASH_RANGE &&
+  const lit = on && hunterPresent(s) && s.now >= h.blindUntil && d <= CONFIG.FLASH_RANGE &&
     (d < 1e-9 || ((h.x - sv.x) * sv.dir.x + (h.y - sv.y) * sv.dir.y) / d >= Math.cos(CONFIG.FLASH_HALF_ANGLE_DEG * Math.PI / 180)) && hasLineOfSight(s.map, sv, h);
   if (!lit) { s.flashT = 0; return; }
   s.flashT += dt; it.charges -= dt;
@@ -190,11 +194,18 @@ export function step(s, input, dt) {
 
   injury(s);
   const hd = Math.hypot(s.survivor.x - s.hunter.x, s.survivor.y - s.hunter.y);
-  s.spineChill = s.perks.has('spineChill') && hd <= CONFIG.SPINE_RADIUS &&
+  s.spineChill = hunterPresent(s) && s.perks.has('spineChill') && hd <= CONFIG.SPINE_RADIUS &&
     (hd < 1e-9 || ((s.survivor.x - s.hunter.x) * s.hunter.face.x + (s.survivor.y - s.hunter.y) * s.hunter.face.y) / hd >= Math.cos(CONFIG.SPINE_HALF_ANGLE_DEG * Math.PI / 180));
   flashlight(s, input, dt);
   regress(s, input);
   teammates(s, input, dt);
+  if (hunterPresent(s)) hunterTurn(s, dt); else s.noises = []; // noises made before he appears are not remembered
+
+  const sv = s.survivor;
+  if (s.status === 'playing' && s.exitOpen && Math.floor(sv.x) === Math.floor(s.map.exit.x) && Math.floor(sv.y) === Math.floor(s.map.exit.y)) s.status = 'won';
+}
+
+function hunterTurn(s, dt) {
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
@@ -209,9 +220,6 @@ export function step(s, input, dt) {
   if (b) { const k = Math.min(N - 1, Math.floor((s.now - b.until + CONFIG.PALLET_BREAK_TIME) / (CONFIG.PALLET_BREAK_TIME / N) + 1e-9)); if (k > (b.kicks ?? -1)) { b.kicks = k; s.events.push({ type: 'palletKick' }); } }
   if (!hadLunge && s.hunter.lunge) s.events.push({ type: 'swing' });
   s.noises = s.noises.filter((n) => n.t > s.now - NOISE_KEEP);
-
-  const sv = s.survivor;
-  if (s.status === 'playing' && s.exitOpen && Math.floor(sv.x) === Math.floor(s.map.exit.x) && Math.floor(sv.y) === Math.floor(s.map.exit.y)) s.status = 'won';
 }
 
 // A finished run only counts while its generator is still the open one in a running match.

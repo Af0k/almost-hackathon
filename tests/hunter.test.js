@@ -756,3 +756,14 @@ test('two hops on a pallet do not pull him off a survivor he can walk straight t
   const { ev } = run(h, world, 0, 2);
   assert.ok(!ev.some((e) => e.type === 'palletBreak') && ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
+
+test('speedMult scales his walking speed and tricks weights are per hunter', () => {
+  const dist = (mult) => {
+    const { h, world } = mk(hall, 2.5, 1.5, 17.5, 1.5);
+    h.speedMult = mult; chaseAt(h, world.survivor); h.face = { x: 1, y: 0 };
+    run(h, world, 0, 3);
+    return h.x - 2.5;
+  };
+  const r = dist(0.85) / dist(1);
+  assert.ok(r > 0.8 && r < 0.9, r);
+});

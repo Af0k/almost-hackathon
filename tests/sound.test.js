@@ -68,3 +68,9 @@ test('teamStage plays stage', () => {
   sound.tick(mk(30, [{ type: 'teamStage', genId: 'g0' }]));
   assert.deepEqual(played, ['stage']);
 });
+
+test('no heartbeat while the hunter has not appeared yet', () => {
+  const { played, sound } = rig(); const s = mk(2); s.hunterAt = 45;
+  for (let t = 0; t < 4; t += 0.05) { s.now = t; sound.tick(s); }
+  assert.equal(played.filter((p) => p === 'heartbeat').length, 0);
+});

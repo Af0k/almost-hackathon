@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { hunterPresent } from './game.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const MAP = { failBang: 'failBang', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', miss: 'miss', reveal: 'reveal', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak', palletKick: 'palletKick' };
@@ -18,7 +19,7 @@ export function createSound(synth) {
         const n = e.type === 'vault' ? 'vault' + e.kind[0].toUpperCase() + e.kind.slice(1) : MAP[e.type];
         if (n) play(n);
       }
-      const iv = beatInterval(Math.hypot(s.hunter.x - s.survivor.x, s.hunter.y - s.survivor.y));
+      const iv = !hunterPresent(s) ? null : beatInterval(Math.hypot(s.hunter.x - s.survivor.x, s.hunter.y - s.survivor.y));
       if (iv !== null && s.now >= nextBeat) { play('heartbeat'); nextBeat = s.now + iv; }
     },
     setMuted(b) { muted = b; },

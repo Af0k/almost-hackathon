@@ -1,6 +1,7 @@
 import { isLockedForSurvivor } from './windows.js';
 import { isHoriz, solidRects } from './map.js';
 import { CONFIG } from './config.js';
+import { hunterPresent } from './game.js';
 import { hints } from './hints.js';
 import { visibilityPolygon, peekPolygons } from './vision.js';
 
@@ -258,6 +259,7 @@ export function render(ctx, s, view = {}) {
     ctx.beginPath(); ctx.arc(n.x * T, n.y * T, Math.min(n.radius, 1 + age * 4) * T, 0, 7); ctx.stroke();
   }
 
+  if (hunterPresent(s)) {
   const sp = (CONFIG.HUNTER_LIGHT_SPREAD_DEG * Math.PI) / 180, L = CONFIG.LUNGE_RANGE;
   const cone = [h, ...visibilityPolygon(m, h, L, 24, Math.atan2(h.face.y, h.face.x) - sp / 2, sp)];
   const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
@@ -265,6 +267,7 @@ export function render(ctx, s, view = {}) {
   ctx.fillStyle = lg; ctx.beginPath(); trace(cone); ctx.fill();
   drawHunter(ctx, s, reduced, T);
   if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
+  }
 
   ctx.restore();
   if (s.perks.has('treasure')) for (const c of s.chests) if (!c.opened) { ctx.fillStyle = PALETTE.amber; ctx.beginPath(); ctx.arc(c.x * T, c.y * T, 0.3 * T, 0, 7); ctx.fill(); } // seen through the shadow
@@ -278,7 +281,7 @@ export function render(ctx, s, view = {}) {
     else { ctx.fillStyle = `rgba(200,0,0,${0.45 * (1 - hitAge / HIT_FLASH)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
   }
   const d = Math.hypot(s.hunter.x - sv.x, s.hunter.y - sv.y);
-  if (d < CONFIG.TERROR_RADIUS) {
+  if (hunterPresent(s) && d < CONFIG.TERROR_RADIUS) {
     const a = 0.6 * (1 - d / CONFIG.TERROR_RADIUS), W = canvas.width, H = canvas.height;
     const px = (sv.x - cam.x) * T, py = (sv.y - cam.y) * T;
     const g = ctx.createRadialGradient(px, py, H * 0.35, px, py, W * 0.6);
