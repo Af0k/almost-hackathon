@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMap, findPath, hasLineOfSight } from '../src/map.js';
+import { parseMap, findPath, hasLineOfSight, canWalk } from '../src/map.js';
 import { CONFIG } from '../src/config.js';
-import { createHunter, canSee, updateHunter } from '../src/hunter.js';
+import { createHunter, canSee, updateHunter, aimPoint } from '../src/hunter.js';
 
 const rng = () => 0.5;
 const surv = (x, y) => ({ x, y, hits: 0, hasteUntil: 0, vault: null, running: false });
@@ -420,4 +420,35 @@ test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vau
   assert.equal(no.n, 2);
   assert.equal(go(0.1, { pallet: true }).lunged, false);
   assert.equal(go(0.1, null).lunged, false);
+});
+
+test('aimPoint: leads a runner, clipped at a wall', () => {
+  const { map, h } = mk(hall, 13.5, 1.5);
+  const s = { ...surv(5.5, 1.5), vx: CONFIG.SURVIVOR_SPEED, vy: 0 };
+  const a = aimPoint(h, s, map);
+  assert.ok(a.x > 5.5 && a.x <= 5.5 + CONFIG.INTERCEPT_LEAD * CONFIG.SURVIVOR_SPEED + 1e-9, `aim ${a.x}`);
+  const w = { ...surv(18.5, 1.5), vx: CONFIG.SURVIVOR_SPEED, vy: 0 };
+  assert.ok(canWalk(map, w, aimPoint(h, w, map), CONFIG.ENTITY_RADIUS));
+  assert.deepEqual(aimPoint(h, surv(5.5, 1.5), map), { x: 5.5, y: 1.5 }); // no vx/vy -> stands
+});
+
+test('aimPoint: vaulting survivor -> landing spot', () => {
+  const { map, h } = mk(hall, 13.5, 1.5);
+  const s = { ...surv(5.5, 1.5), vault: { to: { x: 7.5, y: 1.5 } } };
+  assert.deepEqual(aimPoint(h, s, map), { x: 7.5, y: 1.5 });
+});
+
+test('chase: cuts ahead of a crossing runner', () => {
+  const room = ['#'.repeat(22), ...Array(10).fill('#' + '.'.repeat(20) + '#'), '#'.repeat(22)];
+  const go = () => {
+    const { h, world } = mk(room, 5.5, 1.5, 5.5, 7.5);
+    h.dir = { x: 0, y: 1 };
+    const s = Object.assign(world.survivor, { vx: CONFIG.SURVIVOR_SPEED, vy: 0 });
+    run(h, world, 1, 0.5, 0.05, () => { s.x += s.vx * 0.05; });
+    return h.x;
+  };
+  const lead = CONFIG.INTERCEPT_LEAD;
+  const withLead = go();
+  CONFIG.INTERCEPT_LEAD = 0;
+  try { assert.ok(withLead > go() + 0.05, `lead ${withLead}`); } finally { CONFIG.INTERCEPT_LEAD = lead; }
 });

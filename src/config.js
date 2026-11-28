@@ -66,6 +66,7 @@ export const CONFIG = {
   LUNGE_SPEED: 6.9 * PACE,
   LUNGE_TIME: 0.5,
   LUNGE_RAMP_TIME: 0.3, // s from the speed he had to LUNGE_SPEED
+  INTERCEPT_LEAD: 0.8, // max s he aims ahead of a running survivor
   WINDOW_SWING_EXTRA: 1.0, // tiles beyond LUNGE_RANGE where he may swing at a vaulting survivor
   WINDOW_SWING_CHANCE: 0.5,
   SWING_TIME: 0.25,

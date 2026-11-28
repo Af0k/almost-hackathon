@@ -13,6 +13,20 @@ export const createHunter = (spawn) => ({
   dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false,
 });
 
+// where to run while he sees the survivor: the landing of a vault, else up to INTERCEPT_LEAD s ahead, clipped to walkable floor
+export function aimPoint(h, s, map) {
+  if (s.vault?.to) return s.vault.to; // some test fixtures fake a vault without a landing
+  const lead = Math.min(CONFIG.INTERCEPT_LEAD, dist(h, s) / CONFIG.HUNTER_SPEED);
+  const dx = (s.vx ?? 0) * lead, dy = (s.vy ?? 0) * lead, n = Math.ceil(Math.hypot(dx, dy) / 0.25);
+  let p = { x: s.x, y: s.y };
+  for (let i = 1; i <= n; i++) {
+    const q = { x: s.x + dx * i / n, y: s.y + dy * i / n };
+    if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break;
+    p = q;
+  }
+  return p;
+}
+
 export function canSee(h, s, map) {
   const d = dist(h, s);
   if (d > CONFIG.VIEW_RANGE) return false;
@@ -198,7 +212,7 @@ function update(h, world, now, dt, rng) {
   }
 
   if (h.state === 'chase') {
-    const d = dist(h, s), v = s.vault;
+    const d = dist(h, s), v = s.vault, a = sees ? aimPoint(h, s, map) : s;
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
@@ -206,9 +220,9 @@ function update(h, world, now, dt, rng) {
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.max(0, CONFIG.LUNGE_SPEED - Math.hypot(h.pvx, h.pvy)) / CONFIG.LUNGE_RAMP_TIME }; // full speed in LUNGE_RAMP_TIME from any start, even a standstill
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
-    } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, speed, dt);
+    } else if (sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS)) stepToward(h, map, a, speed, dt);
     else {
-      const r = advance(h, map, sees ? s : h.lastSeen, now, dt, speed);
+      const r = advance(h, map, sees ? a : h.lastSeen, now, dt, speed);
       if (r === 'nopath') toPatrol(h, world, rng);
       else if (r === 'arrived' && !sees) startSearch(h, map, now); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
     }
