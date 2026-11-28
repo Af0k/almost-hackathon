@@ -366,7 +366,7 @@ export function render(ctx, s, view = {}) {
   }
 
   if (hunterPresent(s)) {
-  const sp = (CONFIG.HUNTER_LIGHT_SPREAD_DEG * Math.PI) / 180, L = CONFIG.LUNGE_RANGE;
+  const sp = (CONFIG.HUNTER_LIGHT_SPREAD_DEG * Math.PI) / 180, L = CONFIG.LUNGE_RANGE * CONFIG.HUNTER_LIGHT_MULT;
   const cone = [h, ...visibilityPolygon(m, h, L, 24, Math.atan2(h.face.y, h.face.x) - sp / 2, sp)];
   const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
   lg.addColorStop(0, PALETTE.light + '0.55)'); lg.addColorStop(1, PALETTE.light + '0)');

@@ -128,5 +128,6 @@ export const CONFIG = {
   HEARTBEAT_SLOW: 1.2,
   HEARTBEAT_FAST: 0.4,
   MASTER_VOLUME: 0.5,
-  HUNTER_LIGHT_SPREAD_DEG: 40, // light length is LUNGE_RANGE, so it never drifts from the lunge
+  HUNTER_LIGHT_SPREAD_DEG: 40,
+  HUNTER_LIGHT_MULT: 1.4, // light length = LUNGE_RANGE x this (author: a bit longer than the lunge, it fades out at the tip)
 };
