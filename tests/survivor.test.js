@@ -130,7 +130,7 @@ test('vault kinds: fast / medium / slow from real speed and angle', () => {
   const cases = [
     [0, V, 'fast', 0.5],
     [0, 0.875 * V, 'medium', 0.9],
-    [0.725 * V, 0.725 * V, 'medium', 0.9],
+    [0.888 * V, 0.513 * V, 'medium', 0.9], // 60 degrees off the normal
     [0, 0.5 * V, 'slow', 1.5],
     [0, 0, 'slow', 1.5],
   ];
@@ -265,9 +265,10 @@ test('vault zone: slides to the sill, then crosses; never inside a wall', () => 
   assert.deepEqual([s.x, s.y], [2.5, 3.5]);
 });
 
-test('vault zone: run from 1.4 away is fast, a 45 degree approach is medium', () => {
+test('vault zone: run from 1.4 away is fast, a keyboard diagonal (45 degrees) too, 60 degrees is medium', () => {
   assert.equal(tryVault(2.5, 1.1, 0, 4).vault.kind, 'fast');
-  assert.equal(tryVault(2.5, 1.1, 2.83, 2.83).vault?.kind, 'medium');
+  assert.equal(tryVault(2.5, 1.1, 2.83, 2.83).vault?.kind, 'fast');
+  assert.equal(tryVault(2.5, 1.1, 3.46, 2).vault?.kind, 'medium');
 });
 
 test('running diagonally into a wall slides along it (DBD), does not stick', () => {
@@ -295,7 +296,7 @@ test('fast vault pressed at the sill keeps VAULT_TIME_FAST', () => {
 });
 
 test('medium and slow vaults add the approach at walking pace to their crossing time', () => {
-  const m = tryVault(2.5, 1.0, 2.83, 2.83).vault, sl = tryVault(2.5, 1.0).vault, w = createSurvivor({ x: 0, y: 0 }).walkSpeed;
+  const m = tryVault(2.5, 1.0, 3.46, 2).vault, sl = tryVault(2.5, 1.0).vault, w = createSurvivor({ x: 0, y: 0 }).walkSpeed;
   near(m.until - m.sillAt, CONFIG.VAULT_TIME_MEDIUM, 1e-9); assert.ok(m.sillAt - m.start <= 0.95 / w + 1e-9);
   near(sl.until - sl.sillAt, CONFIG.VAULT_TIME_SLOW, 1e-9); near(sl.sillAt - sl.start, 0.95 / w, 1e-9);
 });

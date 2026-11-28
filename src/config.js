@@ -17,7 +17,7 @@ export const CONFIG = {
   VAULT_TIME_FAST: 0.5,
   VAULT_TIME_MEDIUM: 0.9,
   VAULT_TIME_SLOW: 1.5,
-  VAULT_FAST_ANGLE_DEG: 30,
+  VAULT_FAST_ANGLE_DEG: 46, // 45 inclusive: a keyboard diagonal into a window is fast
   VAULT_NOISE_RADIUS: 12,
   VAULT_NOISE_ERROR: 1,
   REVEAL_SHOW_TIME: 1.5,
