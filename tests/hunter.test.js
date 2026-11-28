@@ -587,3 +587,21 @@ test('cornering: off within lunge range', () => {
   run(h, world, 1, 0.3);
   assert.ok(h.lunge || Math.abs(h.x - 10.5) <= 0.05, `x ${h.x}`);
 });
+
+test('cornering: a standing survivor with a window on the hunter\'s side still gets swung at', () => {
+  const rows = ['#'.repeat(22), ...Array.from({ length: 10 }, (_, i) => '#' + '.'.repeat(20).split('').map((c, x) => (i === 4 && x === 15 ? 'W' : c)).join('') + '#'), '#'.repeat(22)];
+  const { h, world } = mk(rows, 14.5, 5.5, 10.5, 5.5);
+  h.dir = h.face = { x: -1, y: 0 }; h.state = 'chase';
+  let lunged = false;
+  run(h, world, 1, 3, 0.05, () => { lunged ||= !!h.lunge; });
+  assert.ok(lunged, `stuck at ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
+});
+
+test('a runner is still hit when the hunter comes in 20° off his line, at 60 fps', () => {
+  const room = ['#'.repeat(22), ...Array(10).fill('#' + '.'.repeat(20) + '#'), '#'.repeat(22)];
+  const { h, world } = mk(room, 3.5, 5.5, 3.5 + CONFIG.LUNGE_RANGE, 5.5);
+  const a = 20 * Math.PI / 180;
+  h.state = 'chase'; h.vx = h.pvx = CONFIG.HUNTER_SPEED * Math.cos(a); h.vy = h.pvy = CONFIG.HUNTER_SPEED * Math.sin(a);
+  const { ev } = run(h, world, 0, 0.6, 1 / 60, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED / 60; });
+  assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
+});

@@ -29,11 +29,11 @@ export function aimPoint(h, s, map) {
 }
 
 // in the open he comes in from the side of the nearest window/standing pallet, cutting the survivor off from it
-function cutOff(h, s, a, map) {
+function cutOff(h, s, a, map, d) {
   const R = [...map.windows, ...map.pallets].filter((q) => map.tiles[q.y | 0][q.x | 0] !== 'D' && dist(q, s) >= 2 && dist(q, s) <= CONFIG.CUT_RADIUS)
     .sort((p, q) => dist(p, s) - dist(q, s)).find((q) => reachable(map, h, q));
   if (!R) return a;
-  const k = Math.min(CONFIG.CUT_OFFSET, dist(a, R) / 2) / (dist(a, R) || 1), b = { x: a.x + (R.x - a.x) * k, y: a.y + (R.y - a.y) * k };
+  const k = Math.min(CONFIG.CUT_OFFSET, dist(a, R) / 2, d - CONFIG.LUNGE_RANGE) / (dist(a, R) || 1), b = { x: a.x + (R.x - a.x) * k, y: a.y + (R.y - a.y) * k };
   return canWalk(map, s, b, CONFIG.ENTITY_RADIUS) ? b : a;
 }
 
@@ -129,7 +129,7 @@ function trick(h, map, goal, now, rng) {
   if (kind !== 'fake') return;
   const cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`));
   const alt = findPath(map, h, goal, (x, y) => cut.has(`${x},${y}`), hunterCost(map));
-  if (alt && alt.length <= CONFIG.FAKE_MAX_RATIO * short.length) Object.assign(h.trick, { alt, cut });
+  if (alt && alt.length <= CONFIG.FAKE_MAX_RATIO * short.length) h.trick.cut = cut;
   else h.trick.kind = 'plain';
 }
 
@@ -269,7 +269,7 @@ function update(h, world, now, dt, rng) {
     }
     const known = sees || heard;
     let a = known ? aimPoint(h, s, map) : s;
-    if (sees && walk && !h.trick && !s.vault && d > CONFIG.LUNGE_RANGE) a = cutOff(h, s, a, map);
+    if (sees && walk && !h.trick && !s.vault && d > CONFIG.LUNGE_RANGE) a = cutOff(h, s, a, map, d); // the shift shrinks as he closes in, or he would park out of lunge range
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     const p = livePallet(h, map, s, now, rng), goal = known ? a : h.lastSeen;
@@ -284,7 +284,7 @@ function update(h, world, now, dt, rng) {
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
     else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D') && !(p && crosses(h, s, p))) { // a dropped pallet must be broken, not swung over
       h.trick = null;
-      h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.max(0, CONFIG.LUNGE_SPEED - Math.hypot(h.pvx, h.pvy)) / CONFIG.LUNGE_RAMP_TIME }; // full speed in LUNGE_RAMP_TIME from any start, even a standstill
+      h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
     } else if (!cut && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
