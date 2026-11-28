@@ -369,12 +369,39 @@ test('recovery: walks at 25% speed, no lunge, lunges again afterwards', () => {
   assert.ok(run(b.h, b.world, 1.9, 1).ev.some((e) => e.type === 'hit'));
 });
 
-test('recovery: stops at a window or dropped pallet, acts right after', () => {
+test('recovery: the only way is through a window or dropped pallet: stops at it, acts right after', () => {
   for (const ch of ['W', 'D']) {
     const { h, world } = mk(['#######', '#..' + ch + '..#', '#######'], 1.5, 1.5, 5.5, 1.5);
     h.recoverUntil = 4; h.dir = { x: 1, y: 0 };
     run(h, world, 0, 3.9, 0.05);
     assert.equal(h.vault, null); assert.equal(h.breaking, null); assert.ok(h.x < 3);
+    run(h, world, 3.9, 0.3, 0.05);
+    assert.ok(ch === 'W' ? h.vault : h.breaking, ch);
+  }
+});
+
+// a window/pallet in a wall with a gap `gap` rows below; he investigates a noise on the far side while wiping the weapon
+const wipe = (ch, gap) => {
+  const rows = ['#######', '#..' + ch + '..#', ...Array(gap - 1).fill('#..#..#'), '#.....#', '#######'];
+  const o = mk(rows, 2.5, 1.5);
+  Object.assign(o.h, { state: 'investigate', target: { x: 4.5, y: 1.5 }, stateUntil: null, recoverUntil: 4, dir: { x: 1, y: 0 } });
+  return o;
+};
+
+test('recovery: a short way round beats waiting at the window or pallet: he walks it', () => {
+  for (const [ch, gap] of [['W', 4], ['D', 5]]) { // longer than the vault/break path cost, shorter than wait + vault/break
+    const { h, world } = wipe(ch, gap);
+    let acted = false;
+    run(h, world, 0, 3.9, 0.05, () => { acted ||= !!(h.vault || h.breaking); });
+    assert.ok(!acted, ch); assert.ok(h.y > 2, `${ch} ${h.y}`);
+  }
+});
+
+test('recovery: a long way round: he waits at the window or pallet', () => {
+  for (const ch of ['W', 'D']) {
+    const { h, world } = wipe(ch, 9);
+    run(h, world, 0, 3.9, 0.05);
+    assert.ok(h.y < 2 && h.x < 3, ch);
     run(h, world, 3.9, 0.3, 0.05);
     assert.ok(ch === 'W' ? h.vault : h.breaking, ch);
   }

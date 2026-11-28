@@ -62,8 +62,10 @@ export const hunterCost = (map) => (x, y) => {
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
 function advance(h, map, goal, now, dt, speed, blocked) {
   const slow = speed < CONFIG.HUNTER_SPEED * (h.speedMult ?? 1); // cleaning the weapon: walk only, wait at a window or pallet
-  const path = findPath(map, h, goal, blocked, hunterCost(map));
+  let path = findPath(map, h, goal, blocked, hunterCost(map));
   if (!path) return 'nopath';
+  const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
+  if (slow && path.length && wd(path[0]) && !(path.length === 1 && dist(goal, path[0]) < 0.51)) path = walkRound(h, map, goal, now, speed, blocked, path) ?? path;
   h.path = path;
   if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W') {
     if (path.length === 1 && dist(goal, path[0]) < 0.51) return 'arrived'; // goal is the window tile: stand beside it
@@ -87,6 +89,17 @@ function advance(h, map, goal, now, dt, speed, blocked) {
   if (!path.length && d < 0.1) return 'arrived';
   stepToward(h, map, t, speed, dt);
   return 'moving';
+}
+
+// wiping the weapon with a window/pallet next on the path: a way round on foot if it beats waiting there and acting (DBD), else null
+function walkRound(h, map, goal, now, speed, blocked, path) {
+  const round = findPath(map, h, goal, (x, y) => 'WD'.includes(map.tiles[y][x]) || !!blocked?.(x, y));
+  if (!round) return null;
+  const V = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1), left = h.recoverUntil - now, slowWay = speed * left;
+  const walk = round.length <= slowWay ? round.length / speed : left + (round.length - slowWay) / V;
+  const act = map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W' ? CONFIG.VAULT_TIME_HUNTER : CONFIG.PALLET_BREAK_TIME;
+  const wait = Math.max(left, dist(h, path[0]) / speed) + act + (path.length - 1) / V;
+  return walk < wait ? round : null;
 }
 
 // the standing pallet the survivor could drop on him (DBD): one pressure roll per encounter; null if he may rush it
