@@ -174,36 +174,21 @@ test('breaking a pallet: PALLET_BREAK_KICKS kick sounds spread over the break, t
   assert.ok(g.breakFx && g.breakFx.x === 4.5, 'splinter burst');
 });
 
-// Палета падає позаду: running across the gap pulls the survivor over, the pallet lands behind him
-const B = 4.5 + 0.5 + CONFIG.ENTITY_RADIUS + 0.01;
-const runDrop = (g, vx, vy = 0) => { g.survivor.vx = vx; g.survivor.vy = vy; drop(g); };
-test('behind: running at the pallet from A ends on B, D, side B, a chasing hunter on A is stunned', () => {
-  const g = mk(); g.survivor.x = 4.5 - CONFIG.PALLET_REACH; g.hunter.x = 3.8; // parked: chasing right behind, inside the zone
-  g.survivor.vx = CONFIG.SURVIVOR_SPEED; step(g, SPACE, 0.05);
+// DBD: while running at a standing pallet Space does not drop it in front of you; once past the centre it drops behind, no pull
+const tryDrop = (g, x, vx, vy = 0) => { g.survivor.x = x; g.survivor.vx = vx; g.survivor.vy = vy; return drop(g); };
+test('guard: running at the pallet, Space does not drop it', () => {
+  const g = mk(); tryDrop(g, 4.5 - CONFIG.PALLET_REACH, CONFIG.SURVIVOR_SPEED);
+  assert.equal(g.survivor.drop, null); assert.equal(g.map.tiles[1][4], 'P');
+  const w = mk(); tryDrop(w, 4.4, CONFIG.SURVIVOR_SPEED); assert.equal(w.map.tiles[1][4], 'P', 'still before the centre');
+});
+test('guard: past the centre it drops behind you, you stay where you are', () => {
+  const g = mk(); g.survivor.x = 4.6; g.survivor.vx = CONFIG.SURVIVOR_SPEED; step(g, SPACE, 0.02);
   assert.equal(g.survivor.drop.side, 1);
   run(g, idle, CONFIG.PALLET_DROP_TIME);
-  assert.ok(Math.abs(g.survivor.x - B) < 1e-9, `${g.survivor.x}`); assert.equal(g.survivor.y, 1.5);
-  assert.equal(g.map.tiles[1][4], 'D');
-  assert.ok(types(g).includes('palletStun') && Number.isFinite(g.hunter.stunUntil) && g.hunter.x < 4.5);
+  assert.equal(g.map.tiles[1][4], 'D'); assert.ok(g.survivor.x > 4.5);
 });
-test('behind: a hunter ahead on B is not stunned and is pushed off the survivor, both on B', () => {
-  const g = mk(); g.survivor.x = 3.6; g.hunter.x = 5.25;
-  runDrop(g, CONFIG.SURVIVOR_SPEED);
-  assert.ok(!types(g).includes('palletStun')); assert.equal(g.hunter.stunUntil, Infinity);
-  assert.ok(g.survivor.x >= B - 1e-9 && g.hunter.x > g.survivor.x);
-  assert.ok(Math.hypot(g.hunter.x - g.survivor.x, g.hunter.y - g.survivor.y) >= 2 * CONFIG.ENTITY_RADIUS);
-});
-test('behind: standing still on A stays on A, as before', () => {
-  const g = mk(); runDrop(g, 0);
-  assert.equal(g.survivor.x, 3.5); assert.equal(g.survivor.drop, null);
-});
-test('behind: moving along the wall line stays on the current side', () => {
-  const g = mk(); runDrop(g, 0, CONFIG.SURVIVOR_SPEED);
-  assert.equal(g.survivor.x, 3.5);
-});
-test('behind: already in the gap moving across ends on the side of motion', () => {
-  const g = mk(); g.survivor.x = 4.4; runDrop(g, CONFIG.SURVIVOR_SPEED);
-  assert.ok(Math.abs(g.survivor.x - B) < 1e-9, `${g.survivor.x}`);
-  const w = mk(); w.survivor.x = 4.6; runDrop(w, -CONFIG.SURVIVOR_SPEED);
-  assert.ok(Math.abs(w.survivor.x - (9 - B)) < 1e-9, `${w.survivor.x}`);
+test('guard: standing still or running along the wall drops it, you stay on your side', () => {
+  const g = mk(); tryDrop(g, 3.5, 0); assert.equal(g.map.tiles[1][4], 'D'); assert.equal(g.survivor.x, 3.5);
+  const a = mk(); tryDrop(a, 3.5, 0, CONFIG.SURVIVOR_SPEED); assert.equal(a.map.tiles[1][4], 'D'); assert.equal(a.survivor.x, 3.5);
+  const b = mk(); tryDrop(b, 3.5, -CONFIG.SURVIVOR_SPEED); assert.equal(b.map.tiles[1][4], 'D', 'running away from it');
 });
