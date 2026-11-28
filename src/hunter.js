@@ -256,7 +256,8 @@ function update(h, world, now, dt, rng) {
   if (h.lunge) {
     const r = world.survivorNow ?? s; // aims where he expects the survivor, the blow lands on the real one
     stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, h.lunge.accel ?? Infinity);
-    const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, r, 'W') || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
+    const sill = over(map, h, r, 'W'), atSill = sill && (r.vault || dist(r, sill) <= 0.55 + CONFIG.ENTITY_RADIUS); // mid-vault or pressed to the sill; the landing spot (1 tile off) is out of reach
+    const reach = CONFIG.ATTACK_HIT_RANGE + (atSill || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
     const close = dist(h, r) <= reach && hasLineOfSight(map, h, r);
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W') });

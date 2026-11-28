@@ -485,7 +485,7 @@ test('pathfinder: walk speed x1.2, a vault at walking speed stays slow', () => {
 
 test('hit through a window pushes hitWindow and hitFx; open hit pushes hit', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
-  g.survivor.x = 3.5; g.survivor.y = 1.5; g.hunter.x = 3.5; g.hunter.y = 3.1; g.hunter.dir = { x: 0, y: -1 };
+  g.survivor.x = 3.5; g.survivor.y = 1.7; g.hunter.x = 3.5; g.hunter.y = 3.1; g.hunter.dir = { x: 0, y: -1 };
   g.hunter.lunge = { until: 1 };
   step(g, idle, 0.05);
   assert.ok(events(g, 'hitWindow').length === 1 && !events(g, 'hit').length);

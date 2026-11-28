@@ -826,3 +826,14 @@ test('chase without sight: a heard noise (a fast vault, radius Infinity) moves h
   assert.deepEqual(o.h.lastSeen, { x: 1.5, y: 1.5 });
   assert.ok(o.h.x < 8, o.h.x);
 }));
+
+test('a survivor who has landed beyond a window is out of reach; mid-vault he is not', () => {
+  const rows = ['#####', '#...#', '##W##', '#...#', '#####'];
+  const landed = mk(rows, 2.5, 1.9, 2.5, 3.5); // pressed to the sill vs the landing spot: 1.6 apart
+  landed.h.dir = { x: 0, y: 1 }; landed.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
+  const a = run(landed.h, landed.world, 0, 0.1).ev;
+  assert.ok(!a.some((e) => e.type === 'hit'), 'landed: no hit over the window');
+  const mid = mk(rows, 2.5, 1.9, 2.5, 3.5);
+  mid.world.survivor.vault = { kind: 'fast' }; mid.h.dir = { x: 0, y: 1 }; mid.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
+  assert.ok(run(mid.h, mid.world, 0, 0.1).ev.some((e) => e.type === 'hit'), 'mid-vault: hit');
+});
