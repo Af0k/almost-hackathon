@@ -202,7 +202,7 @@ function startSearch(h, map, now, fromHere = false) { // fromHere: he already ra
   cand.sort((a, b) => dist(a, from) - dist(b, from));
   points.push(...cand.filter((c) => reachable(map, h, c)).slice(0, CONFIG.SEARCH_COVERS));
   h.state = 'search'; h.stateUntil = null; h.hops = {};
-  h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null };
+  h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null, opened: new Set() };
 }
 
 const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAGES && !g.regressing && g.breaks < CONFIG.MAX_BREAKS && !world.exitOpen && h.knownGens.has(g.id);
@@ -293,6 +293,7 @@ function update(h, world, now, dt, rng) {
     if (heard?.lockerId && !sees) h.opening = { lockerId: heard.lockerId, until: null }; // heard a locker slam: he goes and opens it
   }
 
+  if (sees && s.locker?.phase === 'enter') h.opening = { lockerId: s.locker.id, until: h.opening?.lockerId === s.locker.id ? h.opening.until : null }; // saw him climb in, even slowly
   if (sees && s.locker?.id !== h.opening?.lockerId) h.opening = null; // seeing him climb into that very locker, he keeps going for it
   if (h.opening) { // walk to the door, then LOCKER_SEARCH_TIME to open it; the game decides if someone is inside
     const o = h.opening, l = map.lockers.find((q) => q.id === o.lockerId), f = { x: l.x + l.face.x, y: l.y + l.face.y };
@@ -300,7 +301,11 @@ function update(h, world, now, dt, rng) {
       const r = dist(h, f) <= 0.5 ? 'arrived' : advance(h, map, f, now, dt, speed);
       if (r === 'nopath') h.opening = null;
       else if (r === 'arrived') { o.until = now + CONFIG.LOCKER_SEARCH_TIME; h.dir = { x: -l.face.x, y: -l.face.y }; events.push({ type: 'lockerCreak' }); }
-    } else if (now >= o.until) { events.push({ type: 'lockerOpen', lockerId: o.lockerId }); h.opening = null; }
+    } else if (now >= o.until) {
+      events.push({ type: 'lockerOpen', lockerId: o.lockerId }); h.opening = null;
+      if (h.state !== 'search' && h.state !== 'chase') { h.lastSeen = f; h.lastSeenDir = null; startSearch(h, map, now); } // empty: he searches on from here
+      if (h.search) (h.search.opened ??= new Set()).add(o.lockerId);
+    }
     return events;
   }
 
@@ -387,6 +392,12 @@ function update(h, world, now, dt, rng) {
     const t0 = Math.max(h.lastSeenAt, h.bloodT); // smell fresh blood in 360 degrees, no cone
     const drop = [...(world.blood ?? []), ...(world.scratches ?? [])].filter((b) => b.t > t0 && dist(h, b) <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, b)).sort((a, b) => b.t - a.t)[0];
     if (drop) { q.points = [{ x: drop.x, y: drop.y }]; q.lookUntil = null; q.until = now + CONFIG.SEARCH_TIME; h.bloodT = drop.t; }
+    // a sign he is near (fresh scratches that end, a seen half-fixed generator): the lockers round it go on the list, nearest first
+    const clue = drop && world.scratches?.includes(drop) ? drop : world.gens.find((g) => g.stage > 0 && !g.fixed && seesGen(h, g, map));
+    q.opened ??= new Set();
+    if (clue) q.points.push(...map.lockers.filter((l) => dist(l, clue) <= CONFIG.LOCKER_SEARCH_RADIUS && !q.opened.has(l.id) && !q.points.some((p) => p.lockerId === l.id))
+      .sort((a, b) => dist(a, clue) - dist(b, clue)).map((l) => ({ x: l.x + l.face.x, y: l.y + l.face.y, lockerId: l.id })));
+    if (q.points[0]?.lockerId && q.lookUntil === null) { h.opening = { lockerId: q.points.shift().lockerId, until: null }; return events; }
     if (now >= q.until || !q.points.length) { toPatrol(h, world, rng); return events; }
     if (q.lookUntil !== null) {
       if (now >= q.lookUntil) { q.points.shift(); q.lookUntil = null; }

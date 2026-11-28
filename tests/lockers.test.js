@@ -103,3 +103,30 @@ test('render: lockers, a hidden survivor and an opening door draw without errors
   g.hunter.opening = { lockerId: l.id, until: g.now + 0.5 };
   assert.doesNotThrow(() => render(ctx, g, {}));
 });
+
+test('hunter who watched a slow walk-in opens that locker: lost', () => {
+  const g = mk(true); Object.assign(g.hunter, { x: 9.5, y: 2.5, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
+  step(g, E, 0.05);
+  for (let i = 0; i < 200 && g.status === 'playing'; i++) step(g, idle, 0.05);
+  assert.equal(g.status, 'lost');
+  assert.ok(types(g).includes('grab'));
+});
+
+test('after an empty locker he searches on, not idles in investigate', () => {
+  const g = mk(true); Object.assign(g.survivor, { x: 10.5, y: 3.5 });
+  g.hunter.opening = { lockerId: 'l0', until: null }; g.hunter.state = 'investigate'; g.hunter.target = { x: 5.5, y: 2.5 };
+  for (let i = 0; i < 100 && g.hunter.opening; i++) step(g, idle, 0.05);
+  assert.equal(g.hunter.state, 'search');
+  assert.ok(g.hunter.search.opened.has('l0'));
+});
+
+test('search: a seen generator with progress sends him to lockers within LOCKER_SEARCH_RADIUS, nearest first, each once', () => {
+  const r = ['##########', '#L..L....#', '#........#', '#.G.....H#', '#S......E#', '##########'];
+  const g = createGame({ map: parseMap(r), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5 });
+  g.gens[0].stage = 1; Object.assign(g.survivor, { x: 1.5, y: 4.5, locker: { id: 'elsewhere', phase: 'in' } }); // unseen, unheard
+  const h = g.hunter; Object.assign(h, { x: 4.5, y: 3.5, state: 'search', face: { x: 0, y: -1 }, dir: { x: 0, y: -1 }, lastSeenAt: -99 });
+  h.search = { points: [{ x: 7.5, y: 2.5 }], until: 99, lookUntil: null, opened: new Set() };
+  const opened = [];
+  for (let i = 0; i < 400; i++) { step(g, idle, 0.05); for (const e of g.events) if (e.type === 'lockerCreak') opened.push(h.opening.lockerId); g.events.length = 0; }
+  assert.deepEqual(opened, ['l0', 'l1']); // l0 is nearer the generator
+});
