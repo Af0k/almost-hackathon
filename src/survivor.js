@@ -35,7 +35,7 @@ export function vaultPlan(s, map, ws, now) {
     (vx * (to.x - from.x) + vy * (to.y - from.y)) / (sp * nl) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
   // the body stops at the sill a moment before the key press: a run that just ended still counts
   const fast = isFast(s.vx, s.vy) || (s.fastV && now - s.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME && isFast(s.fastV.vx, s.fastV.vy));
-  const kind = pal ? (fast ? 'fast' : 'slow') : fast ? 'fast' : speed <= s.walkSpeed + 1e-6 ? 'slow' : 'medium';
+  const kind = pal ? (s.shift ? 'fast' : 'slow') : fast ? 'fast' : speed <= s.walkSpeed + 1e-6 ? 'slow' : 'medium';
   const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
   // approach to the sill at running (fast) or current/walking pace, then the fixed crossing time
   const sillAt = now + Math.hypot(sill.x - from.x, sill.y - from.y) / (kind === 'fast' ? CONFIG.SURVIVOR_SPEED : Math.max(speed, s.walkSpeed));
@@ -43,7 +43,7 @@ export function vaultPlan(s, map, ws, now) {
 }
 
 export function updateSurvivor(s, input, map, ws, now, dt) {
-  s.running = false;
+  s.running = false; s.shift = !!input.run; // a pallet vault is fast on Shift alone
   if (s.drop) { s.vx = 0; s.vy = 0; s.spd = 0; return; } // dropping a pallet: input ignored
   if (s.vault) {
     if (now >= s.vault.until) {
