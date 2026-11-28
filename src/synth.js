@@ -20,6 +20,7 @@ const SOUNDS = {
   palletStun: [['sine', 90, 45, 0, 0.35, 0.9], ['sawtooth', 300, 120, 0, 0.25, 0.3]],
   palletBreak: [['noise', 1400, 300, 0, 0.3, 0.8], ['square', 180, 70, 0.05, 0.2, 0.4]],
   blind: [['sawtooth', 1200, 300, 0, 0.35, 0.3]],
+  failBang: [['noise', 2500, 150, 0, 0.5, 1], ['sine', 75, 30, 0, 0.6, 1], ['square', 400, 80, 0, 0.12, 0.5], ['noise', 4000, 2000, 0.08, 0.15, 0.4]],
 };
 
 export function createSynth() {

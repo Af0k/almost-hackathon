@@ -50,7 +50,7 @@ export function emitNoise(s, pos, errorRadius, hearRadius = Infinity, k = hearRa
   return true;
 }
 
-const failNoise = (s) => emitNoise(s, s.survivor, CONFIG.NOISE_ERROR);
+const failNoise = (s) => { s.events.push({ type: 'failBang' }); emitNoise(s, s.survivor, CONFIG.NOISE_ERROR); }; // the player hears it too, like a failed skill check
 
 // shared exhaustion: Sprint/Light Step need it ready and start it; Adrenaline ignores it and doesn't start it
 function haste(s, exhausts) {

@@ -142,6 +142,9 @@ test('quiz: starts only with editor open, timeout counts as wrong', () => {
   assert.equal(g.noises.length >= 1, true);
   const h = mk({ questions: q }); h.quiz = { question: q[0], until: 99 };
   answerQuiz(h, true); assert.equal(h.quiz, null); assert.equal(h.noises.length, 0);
+  assert.equal(h.events.filter((e) => e.type === 'failBang').length, 0);
+  h.quiz = { question: q[0], until: 99 }; answerQuiz(h, false);
+  assert.equal(h.events.filter((e) => e.type === 'failBang').length, 1, 'the player hears the failure too');
 });
 
 test('running noise never suppresses a failed-run noise', () => {
