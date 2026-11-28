@@ -53,7 +53,7 @@ function pick(html) {
   });
 }
 
-export const showMenu = () => pick(`<h2>Код-жах</h2><div class="perks"><button data-v="play"><strong>Грати</strong>Матч проти мисливця</button><button data-v="training"><strong>Тренування</strong>Задачі без мисливця й таймерів</button><button data-v="howto"><strong>Як грати</strong>Правила й керування</button></div>`);
+export const showMenu = () => pick(`<h2>Dead By Python</h2><div class="perks"><button data-v="play"><strong>Грати</strong>Матч проти мисливця</button><button data-v="training"><strong>Тренування</strong>Задачі без мисливця й таймерів</button><button data-v="howto"><strong>Як грати</strong>Правила й керування</button></div>`);
 
 export const chooseDifficulty = () => pick(`<h2>Складність</h2><div class="perks"><button data-v="easy"><strong>Легко</strong>Мисливець повільніший на 8 %, на лупах без хитрощів і з'являється лише за 45 с.</button><button data-v="normal"><strong>Нормально</strong>Звичайна гра.</button></div><p><button data-v="">Назад</button></p>`);
 
