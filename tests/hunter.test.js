@@ -709,3 +709,17 @@ test('bait: comes to the stun edge, backs off, comes back, never inside; then pr
   assert.ok(edges >= 2 && farAfterEdge, `edges ${edges} back ${farAfterEdge}`);
   assert.ok(tIn !== null && tIn - since >= CONFIG.PALLET_RESPECT_TIME - 0.1, `in at ${tIn}, since ${since}`);
 });
+
+test('loop guess: he bets on the side the survivor runs to, or double-thinks the other way', () => {
+  const block = ['#########', '#.......#', '#.#####.#', '#.......#', '#########'];
+  const go = (q) => {
+    const { h, world } = mk(block, 4.5, 3.5, 4.5, 1.5);
+    Object.assign(world.survivor, { vx: CONFIG.SURVIVOR_SPEED, vy: 0 }); // seen running east, round the block
+    chaseAt(h, world.survivor); h.face = { x: 0, y: -1 }; h.dir = { x: 0, y: -1 };
+    const roll = () => q.shift() ?? 0.5;
+    for (let now = 0; now < 0.6; now += 0.05) updateHunter(h, world, now, 0.05, roll);
+    return h.x;
+  };
+  assert.ok(go([0.1, 0.1]) > 5, 'follow: east'); // 0.1: plain trick; 0.1 < GUESS_FOLLOW_CHANCE
+  assert.ok(go([0.1, 0.9]) < 4, 'double-think: west');
+});

@@ -131,7 +131,7 @@ function trick(h, map, goal, now, rng) {
   if (!short || short.length > CONFIG.LOOP_RADIUS) return;
   let r = rng(), kind;
   for (const [k, w] of Object.entries(CONFIG.TRICKS)) { kind = k; if ((r -= w) < 0) break; }
-  h.trick = { kind, since: now };
+  h.trick = { kind, since: now, follow: rng() < CONFIG.GUESS_FOLLOW_CHANCE }; // the side he bets on: where the run goes, or a double-think
   if (kind !== 'fake') return;
   const cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`));
   const alt = findPath(map, h, goal, (x, y) => cut.has(`${x},${y}`), hunterCost(map));
@@ -287,8 +287,13 @@ function update(h, world, now, dt, rng) {
     if (sees && walk && !h.trick && !s.vault && d > CONFIG.LUNGE_RANGE) a = cutOff(h, s, a, map, d); // the shift shrinks as he closes in, or he would park out of lunge range
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
-    const p = livePallet(h, map, s, now, rng), goal = known ? a : h.lastSeen;
+    const p = livePallet(h, map, s, now, rng);
+    let goal = known ? a : h.lastSeen;
     if (!h.trick && known && !walk) trick(h, map, goal, now, rng);
+    if (h.trick?.kind === 'plain' && known && !walk) { // round a loop he meets the survivor from the side he bets on
+      const k = (h.trick.follow ? 1 : -1) * CONFIG.GUESS_LEAD, n = Math.ceil(Math.hypot(s.vx ?? 0, s.vy ?? 0) * CONFIG.GUESS_LEAD / 0.25);
+      for (let i = 1; i <= n; i++) { const q = { x: s.x + (s.vx ?? 0) * k * i / n, y: s.y + (s.vy ?? 0) * k * i / n }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
+    }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
