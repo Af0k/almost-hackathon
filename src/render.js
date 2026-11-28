@@ -62,9 +62,9 @@ function survivorVaultPose(kind, p, sx) {
   if (kind === 'fast') { // side-on dive: long body along the sill (local y, head to the left), whole figure slides across; drawn in a body frame turned by rot about (cx, 0)
     const s = p < 0.15 ? p / 0.15 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2, rot = -Math.PI / 2 * s, cx = s * (sx + lerp(-0.3, 0.3, clamp01((p - 0.15) / 0.65)));
     const toBody = ([x, y]) => { const dx = x - cx, c = Math.cos(rot), n = Math.sin(rot); return [dx * c + y * n, -dx * n + y * c]; };
-    const hip = -0.02 - 0.3 * s, sh = hip + 0.02 + 0.5 * s, onSill = p > 0.08 && p < 0.85;
+    const hip = -0.02, sh = hip + 0.02 + 0.18 * s, onSill = p > 0.08 && p < 0.85;
     const hands = [onSill ? toBody([sx, 0.08]) : [sh - 0.1, -0.28], s > 0.3 ? toBody([cx + 0.5, 0.15]) : [sh + 0.12, 0.2]]; // support hand down on the sill, the other toward the far side
-    return { hip, sh, head: sh + 0.14 + 0.06 * s, hands, feet: [[hip - 0.05 - 0.6 * s, -0.1 + 0.06 * s], [hip - 0.05 - 0.6 * s, 0.1 - 0.06 * s]], hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx };
+    return { s, hip, sh, head: sh + 0.14 - 0.12 * s, hands, feet: [[hip - 0.05 - 0.2 * s, -0.1 + 0.04 * s], [hip - 0.05 - 0.2 * s, 0.1 - 0.04 * s]], // side-on: feet..nose about 0.7 (0.82 with the lift scale), fits the 0.85 opening hop: 0.3 * Math.sin(Math.PI * clamp01((p - 0.1) / 0.75)), rot, cx };
   }
   const s = 0.3 * Math.sin(Math.PI * clamp01(p / 0.9)); // crouch-hop: slight lean 0 = upright
   const hip = lerp(-0.02, sx + lerp(-0.3, 0.25, p), 0.5), sh = hip + 0.02 + 0.45 * s, head = sh + 0.14 + 0.06 * s;
@@ -82,8 +82,8 @@ function drawFigure(c, J, jacket) {
   }
   seg(c, J.hip, 0, J.sh, 0, 0.4, jacket); // torso, shoulders as wide as the walking body
   c.fillStyle = PALETTE.teal; c.fillRect(J.sh - 0.06, -0.12, 0.1, 0.24); // scarf at the neck
-  c.lineWidth = 0.05; c.strokeStyle = '#0a0c12'; c.fillStyle = PALETTE.bone; c.beginPath(); c.arc(J.head, 0, 0.15, 0, 7); c.fill(); c.stroke();
-  c.beginPath(); c.moveTo(J.head + 0.14, -0.06); c.lineTo(J.head + 0.26, 0); c.lineTo(J.head + 0.14, 0.06); c.closePath(); c.fill(); // nose: facing marker
+  c.lineWidth = 0.05; c.strokeStyle = '#0a0c12'; const hr = 0.15 - 0.03 * (J.s ?? 0), nl = 0.12 - 0.08 * (J.s ?? 0); c.fillStyle = PALETTE.bone; c.beginPath(); c.arc(J.head, 0, hr, 0, 7); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(J.head + hr - 0.01, -0.06); c.lineTo(J.head + hr - 0.01 + nl, 0); c.lineTo(J.head + hr - 0.01, 0.06); c.closePath(); c.fill(); // nose: facing marker
 }
 const vaultP = (v, now) => v && now >= v.sillAt ? Math.min(1, (now - v.sillAt) / (v.until - v.sillAt)) : null; // null: still running up to the sill
 const localX = (e, q) => (q.x - e.x) * e.dir.x + (q.y - e.y) * e.dir.y; // point's distance ahead of e along its facing
