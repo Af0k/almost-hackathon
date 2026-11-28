@@ -11,6 +11,7 @@ export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, swingVault: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
   dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false, respectSince: null, palletRoll: null,
+  face: { x: 1, y: 0 }, trick: null,
 });
 
 // where to run while he sees the survivor: the landing of a vault, else up to INTERCEPT_LEAD s ahead, clipped to walkable floor
@@ -30,7 +31,7 @@ export function aimPoint(h, s, map) {
 export function canSee(h, s, map) {
   const d = dist(h, s);
   if (d > CONFIG.VIEW_RANGE) return false;
-  if (d > 1e-9 && ((s.x - h.x) * h.dir.x + (s.y - h.y) * h.dir.y) / d < Math.cos((CONFIG.VIEW_CONE_DEG / 2) * Math.PI / 180)) return false;
+  if (d > 1e-9 && ((s.x - h.x) * h.face.x + (s.y - h.y) * h.face.y) / d < Math.cos((CONFIG.VIEW_CONE_DEG / 2) * Math.PI / 180)) return false;
   return hasLineOfSight(map, h, s);
 }
 
@@ -109,6 +110,20 @@ function stepToward(h, map, t, speed, dt, accel = CONFIG.HUNTER_SPEED / CONFIG.H
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
 }
 
+// on entering a loop: one roll of CONFIG.TRICKS; fake = the path to goal with the short side's first half closed
+function trick(h, map, goal, now, rng) {
+  const short = findPath(map, h, goal, undefined, hunterCost(map));
+  if (!short || short.length > CONFIG.LOOP_RADIUS) return;
+  let r = rng(), kind;
+  for (const [k, w] of Object.entries(CONFIG.TRICKS)) { kind = k; if ((r -= w) < 0) break; }
+  h.trick = { kind, since: now };
+  if (kind !== 'fake') return;
+  const cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`));
+  const alt = findPath(map, h, goal, (x, y) => cut.has(`${x},${y}`), hunterCost(map));
+  if (alt && alt.length <= CONFIG.FAKE_MAX_RATIO * short.length) Object.assign(h.trick, { alt, cut });
+  else h.trick.kind = 'plain';
+}
+
 const reachable = (map, h, p) => findPath(map, h, p, undefined, hunterCost(map)) !== null;
 
 function pickPatrol(h, world, rng) {
@@ -165,12 +180,21 @@ const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAG
 
 // Flashlight hit: stand still until `until`, forget the survivor and search where they were.
 export function blindHunter(h, map, from, now, until) {
-  h.blindUntil = until; h.lunge = null; h.breakUntil = null;
+  h.blindUntil = until; h.lunge = null; h.breakUntil = null; h.trick = null;
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
 }
 
+// the light points where he walks, except while he hides it from the survivor on a loop
+function look(h, s) {
+  if (h.state !== 'chase') h.trick = null;
+  const m = dist(h, s);
+  h.face = h.trick?.kind === 'hide' && m > 1e-9 ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
+}
+
 export function updateHunter(h, world, now, dt, rng) {
+  look(h, world.survivor);
   const had = h.vault, events = update(h, world, now, dt, rng);
+  look(h, world.survivor);
   if (h.vault && !had) events.push({ type: 'hunterVault' });
   return events;
 }
@@ -186,7 +210,7 @@ function update(h, world, now, dt, rng) {
     if (now >= v.until) h.vault = null;
     return events;
   }
-  if (now < h.blindUntil || now < h.stunUntil) return events; // blinded or stunned: stands still
+  if (now < h.blindUntil || now < h.stunUntil) { h.trick = null; return events; } // blinded or stunned: stands still
   if (h.breaking) {
     if (now >= h.breaking.until) { events.push({ type: 'palletBreak', x: h.breaking.x, y: h.breaking.y }); h.breaking = null; }
     return events;
@@ -207,7 +231,7 @@ function update(h, world, now, dt, rng) {
 
   for (const g of world.gens) if (g.stage >= 1 && !h.knownGens.has(g.id) && seesGen(h, g, map)) h.knownGens.add(g.id);
 
-  const sees = canSee(h, s, map);
+  let sees = canSee(h, s, map);
   if (sees) {
     if (h.state === 'chase' && h.lastSeen && dist(h.lastSeen, s) > 0.01) {
       const m = dist(h.lastSeen, s);
@@ -227,24 +251,37 @@ function update(h, world, now, dt, rng) {
   }
 
   if (h.state === 'chase') {
-    const d = dist(h, s), v = s.vault, a = sees ? aimPoint(h, s, map) : s;
+    const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
+    const heard = !sees && d <= CONFIG.CHASE_HEAR_RADIUS; // hears him behind his back: a turned-away light can still work a loop
+    if (heard) { h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now; }
+    if (h.trick && (walk || now - h.lastSeenAt > 1)) { // the loop is over
+      if (h.trick.kind === 'hide' && walk && d <= CONFIG.LUNGE_RANGE) { h.face = { x: (s.x - h.x) / d, y: (s.y - h.y) / d }; sees = canSee(h, s, map); } // ambush: light on him at once
+      h.trick = null;
+    }
+    const known = sees || heard, a = known ? aimPoint(h, s, map) : s;
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
-    const p = livePallet(h, map, s, now, rng), goal = sees ? a : h.lastSeen;
+    const p = livePallet(h, map, s, now, rng), goal = known ? a : h.lastSeen;
+    if (!h.trick && known && !walk) trick(h, map, goal, now, rng);
+    if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
+    const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
     const detour = p && findPath(map, h, goal, blocked, hunterCost(map)) !== null;
+    const avoid = (x, y) => (detour && blocked(x, y)) || (cut && cut.has(`${x},${y}`)); // a live pallet and the faked short side
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
     else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D') && !(p && crosses(h, s, p))) { // a dropped pallet must be broken, not swung over
+      h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.max(0, CONFIG.LUNGE_SPEED - Math.hypot(h.pvx, h.pvy)) / CONFIG.LUNGE_RAMP_TIME }; // full speed in LUNGE_RAMP_TIME from any start, even a standstill
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
-    } else if (sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
+    } else if (!cut && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
     else {
-      const r = advance(h, map, goal, now, dt, speed, detour ? blocked : undefined);
-      if (r === 'nopath') toPatrol(h, world, rng);
-      else if (r === 'arrived' && !sees) startSearch(h, map, now); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
+      const r = advance(h, map, goal, now, dt, speed, detour || cut ? avoid : undefined);
+      if (r === 'nopath' && cut) h.trick.kind = 'plain'; // the long side closed: take the short one next tick
+      else if (r === 'nopath') toPatrol(h, world, rng);
+      else if (r === 'arrived' && !known) startSearch(h, map, now); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
     }
     const R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;
     if (hold && !h.lunge && cheb(h, p) < R && cheb(h, p) < cheb(from, p)) { // wait outside the stun zone, facing the survivor

@@ -426,10 +426,11 @@ test('Самолікування: heals without a medkit in 20 s; medkit still 1
 
 test('Мороз по шкірі: facing within 30 deg and 24 tiles, through walls; not behind or far', () => {
   const g = park(mk({ perks: ['spineChill'] })); g.survivor.x = 14.5; g.survivor.y = 11.5;
-  g.hunter.x = 24.5; g.hunter.y = 11.5; g.hunter.dir = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
-  g.hunter.dir = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false);
-  g.hunter.dir = { x: -1, y: 0 }; g.hunter.x = 40.5; step(g, idle, 0.05); assert.equal(g.spineChill, false);
-  const n = park(mk({ perks: [] })); n.survivor.x = 14.5; n.survivor.y = 11.5; n.hunter.x = 24.5; n.hunter.y = 11.5; n.hunter.dir = { x: -1, y: 0 };
+  g.hunter.x = 24.5; g.hunter.y = 11.5; g.hunter.face = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
+  g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false);
+  g.hunter.face = { x: -1, y: 0 }; g.hunter.x = 40.5; step(g, idle, 0.05); assert.equal(g.spineChill, false);
+  g.hunter.x = 24.5; g.hunter.dir = { x: -1, y: 0 }; g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false); // follows face, not dir
+  const n = park(mk({ perks: [] })); n.survivor.x = 14.5; n.survivor.y = 11.5; n.hunter.x = 24.5; n.hunter.y = 11.5; n.hunter.face = { x: -1, y: 0 };
   step(n, idle, 0.05); assert.equal(n.spineChill, false);
 });
 

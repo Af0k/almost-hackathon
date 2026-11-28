@@ -191,7 +191,7 @@ export function step(s, input, dt) {
   injury(s);
   const hd = Math.hypot(s.survivor.x - s.hunter.x, s.survivor.y - s.hunter.y);
   s.spineChill = s.perks.has('spineChill') && hd <= CONFIG.SPINE_RADIUS &&
-    (hd < 1e-9 || ((s.survivor.x - s.hunter.x) * s.hunter.dir.x + (s.survivor.y - s.hunter.y) * s.hunter.dir.y) / hd >= Math.cos(CONFIG.SPINE_HALF_ANGLE_DEG * Math.PI / 180));
+    (hd < 1e-9 || ((s.survivor.x - s.hunter.x) * s.hunter.face.x + (s.survivor.y - s.hunter.y) * s.hunter.face.y) / hd >= Math.cos(CONFIG.SPINE_HALF_ANGLE_DEG * Math.PI / 180));
   flashlight(s, input, dt);
   regress(s, input);
   teammates(s, input, dt);

@@ -28,7 +28,7 @@ test('canSee: in view, behind wall, behind back', () => {
   const b = mk(hall, 10.5, 1.5);
   assert.equal(canSee(b.h, surv(5.5, 1.5), b.map), false); // behind (faces +x)
   const w = mk(['#######', '#.....#', '#.#.#.#', '#.....#', '#######'], 1.5, 1.5);
-  w.h.dir = { x: 0, y: 1 };
+  w.h.face = { x: 0, y: 1 };
   assert.equal(canSee(w.h, surv(1.5, 3.5), w.map), true);
   const wall = mk(['#########', '#..#....#', '#########'], 1.5, 1.5);
   assert.equal(canSee(wall.h, surv(5.5, 1.5), wall.map), false);
@@ -364,7 +364,7 @@ test('hit through a window is viaWindow; in the open it is not; recovery fields 
 test('lost chase: at the last-seen spot the hunter starts searching at once and follows fresh scratches', () => {
   const rows = ['##########', '#........#', '#.######.#', '#........#', '##########'];
   const scratches = [{ x: 8.5, y: 2.5, t: 1 }, { x: 6.5, y: 3.5, t: 2 }];
-  const { h, world } = mk(rows, 3.5, 1.5, 4.5, 3.5, { scratches }); // survivor hidden behind the wall
+  const { h, world } = mk(rows, 3.5, 1.5, 99, 99, { scratches }); // survivor gone: behind the wall he would be heard (CHASE_HEAR_RADIUS)
   h.state = 'chase'; h.lastSeen = { x: 7.5, y: 1.5 }; h.lastSeenAt = 0.5;
   run(h, world, 1, 1.5); // reaches the last-seen spot well before CHASE_LOSE_TIME
   assert.equal(h.state, 'search');
@@ -494,4 +494,76 @@ test('pallet respect: no lunge across a live pallet; pressure roll (rng 0.1) lun
   assert.equal(go(0.1), true);
   assert.equal(go(0.9), false);
   assert.equal(go(0.5), false);
+});
+
+const chasing = (o) => { o.h.state = 'chase'; o.h.lastSeen = { x: o.world.survivor.x, y: o.world.survivor.y }; o.h.lastSeenAt = 0; return o; };
+const tick = (o, now, r = rng, dt = 0.05) => updateHunter(o.h, o.world, now, dt, r);
+const R0 = CONFIG.ENTITY_RADIUS;
+
+test('face follows dir by default; canSee uses face', () => {
+  const { map, h, world } = mk(hall, 1.5, 1.5, 6.5, 1.5);
+  assert.deepEqual(h.face, h.dir);
+  h.face = { x: -1, y: 0 };
+  assert.equal(canSee(h, surv(6.5, 1.5), map), false); // dir still +x, face decides
+  world.survivor.x = 99; tick({ h, world }, 0);
+  assert.deepEqual(h.face, h.dir);
+});
+
+test('hearing: in chase, a survivor behind a wall within CHASE_HEAR_RADIUS stays known; outside it the old CHASE_LOSE_TIME rule applies', () => {
+  const rows = ['#'.repeat(21), '#' + '.'.repeat(19) + '#', '#.' + '#'.repeat(17) + '.#', '#' + '.'.repeat(19) + '#', '#'.repeat(21)];
+  const near = chasing(mk(rows, 5.5, 3.5, 5.5, 1.5));
+  const { now } = run(near.h, near.world, 0, 1);
+  assert.equal(near.h.state, 'chase');
+  assert.ok(near.h.lastSeenAt >= now - 0.1, `heard at ${near.h.lastSeenAt}`);
+  const far = chasing(mk(rows, 15.5, 3.5, 5.5, 1.5));
+  far.h.lastSeen = { x: 15.5, y: 3.5 }; // lost right here: he searches at once
+  tick(far, 0.05);
+  assert.equal(far.h.lastSeenAt, 0);
+  assert.equal(far.h.state, 'search');
+});
+
+const tWall = ['#######', '#.....#', '#.....#', '#..#..#', '#..#..#', '#######'];
+
+test('hide: light turned away until the ambush', () => {
+  const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5)), s = o.world.survivor;
+  let lungeAt = null, openAt = null, now = 0;
+  for (; now < 4 && lungeAt === null; now += 0.05) {
+    tick(o, now);
+    if (o.h.lunge) { lungeAt = now; break; }
+    if (canWalk(o.map, o.h, s, R0) && Math.hypot(s.x - o.h.x, s.y - o.h.y) <= CONFIG.LUNGE_RANGE) openAt ??= now;
+    else if (!canWalk(o.map, o.h, s, R0)) {
+      assert.equal(o.h.trick?.kind, 'hide');
+      assert.ok((s.x - o.h.x) * o.h.face.x + (s.y - o.h.y) * o.h.face.y < 0, `light on him at ${now}`);
+    }
+  }
+  assert.ok(lungeAt !== null, 'no lunge');
+  assert.ok(openAt === null || lungeAt - openAt <= 0.1 + 1e-9, `${openAt} ${lungeAt}`);
+});
+
+// a square loop: window on the top run, the short side is the left one
+const loop = ['##########', '#.....W..#', '#.######.#', '#........#', '##########'];
+
+test('fake: starts on the long side, turns on the vault', () => {
+  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9;
+  const short = findPath(o.map, o.h, s), cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((p) => `${p.x},${p.y}`));
+  const alt = findPath(o.map, o.h, s, (x, y) => cut.has(`${x + 0.5},${y + 0.5}`));
+  const d = (p) => Math.hypot(o.h.x - p.x, o.h.y - p.y), a0 = d(alt[2]), s0 = d(short[2]);
+  let now = 0;
+  for (; now < 0.5; now += 0.05) tick(o, now, fake);
+  assert.equal(o.h.trick.kind, 'fake');
+  assert.ok(d(alt[2]) < a0 && d(short[2]) > s0, `alt ${a0}->${d(alt[2])} short ${s0}->${d(short[2])}`);
+  s.vault = { from: { x: 5.5, y: 1.5 }, to: { x: 7.5, y: 1.5 }, start: now, until: now + 0.5 };
+  for (const t = now + 0.2; now < t; now += 0.05) tick(o, now, fake);
+  assert.equal(o.h.trick.kind, 'plain');
+  assert.ok((s.vault.to.x - o.h.x) * o.h.vx + (s.vault.to.y - o.h.y) * o.h.vy > 0, `v ${o.h.vx},${o.h.vy}`);
+});
+
+test('trick ends when the survivor runs into the open, and on stun', () => {
+  const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
+  tick(o, 0); assert.equal(o.h.trick.kind, 'hide');
+  Object.assign(o.world.survivor, { x: 1.5, y: 1.5 }); // open floor, straight line
+  tick(o, 0.05); assert.equal(o.h.trick, null); assert.deepEqual(o.h.face, o.h.dir);
+  const b = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
+  tick(b, 0); assert.equal(b.h.trick.kind, 'hide');
+  b.h.stunUntil = 1; tick(b, 0.05); assert.equal(b.h.trick, null); assert.deepEqual(b.h.face, b.h.dir);
 });

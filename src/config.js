@@ -53,6 +53,11 @@ export const CONFIG = {
   NOISE_ERROR: 3,
   NOISE_TRIES: 10,
   CHASE_LOSE_TIME: 8,
+  CHASE_HEAR_RADIUS: 5, // in chase he hears the survivor this close, through walls and behind his back
+  LOOP_RADIUS: 8, // chase path length (tiles) to an unreachable-in-line survivor that counts as a loop
+  TRICKS: { plain: 0.4, hide: 0.3, fake: 0.3 }, // loop trick weights, rolled once per loop
+  FAKE_TIME: 2, // max time he shows the light on the long side
+  FAKE_MAX_RATIO: 2.5, // long side longer than this x the short one: no fake
   MAX_BREAKS: 2,
   GEN_STAGES: 3,
   TEAM_STAGE_TIME: 40,

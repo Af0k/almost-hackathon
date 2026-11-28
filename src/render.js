@@ -71,9 +71,9 @@ function drawHunter(ctx, s, reduced, T) {
   const h = s.hunter, blind = s.now < h.blindUntil, lunge = !!h.lunge, v = h.vault;
   const walk = !reduced && moving(h), sway = walk ? Math.sin(h.stride * 4) * 0.06 : 0;
   const hop = !reduced && v ? Math.sin(Math.PI * Math.min(1, (s.now - v.start) / (v.until - v.start))) * 0.3 : 0;
-  body(ctx, h, T, hop, () => {
+  body(ctx, { x: h.x, y: h.y, dir: h.face }, T, hop, () => { // the body turns with the light
     ctx.save();
-    if (lunge) ctx.scale(1.45, 0.8); // stretched along h.dir
+    if (lunge) ctx.scale(1.45, 0.8); // stretched along h.face (= dir in a lunge)
     ctx.lineWidth = 0.05; ctx.strokeStyle = blind ? '#555' : PALETTE.hunterEdge;
     ctx.fillStyle = blind ? '#4a4545' : PALETTE.hunter;
     ctx.beginPath(); ctx.moveTo(0.3, sway); ctx.lineTo(0.12, sway - 0.5); ctx.lineTo(-0.25, sway - 0.42); ctx.lineTo(-0.42, sway); ctx.lineTo(-0.25, sway + 0.42); ctx.lineTo(0.12, sway + 0.5); ctx.closePath(); ctx.fill(); ctx.stroke(); // angular torso
@@ -240,7 +240,7 @@ export function render(ctx, s, view = {}) {
   }
 
   const sp = (CONFIG.HUNTER_LIGHT_SPREAD_DEG * Math.PI) / 180, L = CONFIG.LUNGE_RANGE;
-  const cone = [h, ...visibilityPolygon(m, h, L, 24, Math.atan2(h.dir.y, h.dir.x) - sp / 2, sp)];
+  const cone = [h, ...visibilityPolygon(m, h, L, 24, Math.atan2(h.face.y, h.face.x) - sp / 2, sp)];
   const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
   lg.addColorStop(0, PALETTE.light + '0.55)'); lg.addColorStop(1, PALETTE.light + '0)');
   ctx.fillStyle = lg; ctx.beginPath(); trace(cone); ctx.fill();
