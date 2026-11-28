@@ -567,3 +567,23 @@ test('trick ends when the survivor runs into the open, and on stun', () => {
   tick(b, 0); assert.equal(b.h.trick.kind, 'hide');
   b.h.stunUntil = 1; tick(b, 0.05); assert.equal(b.h.trick, null); assert.deepEqual(b.h.face, b.h.dir);
 });
+
+test('cornering: approaches from the window side', () => {
+  const room = (win) => ['#'.repeat(22), ...Array.from({ length: 10 }, (_, i) => '#' + '.'.repeat(20).split('').map((c, x) => (win && i === 6 && x === 14 ? 'W' : c)).join('') + '#'), '#'.repeat(22)];
+  const go = (win) => {
+    const { h, world } = mk(room(win), 10.5, 1.5, 10.5, 7.5);
+    h.dir = h.face = { x: 0, y: 1 }; h.state = 'chase';
+    run(h, world, 1, 0.5);
+    return h.x;
+  };
+  assert.ok(go(true) > go(false) + 0.05, 'window east: x grows');
+  assert.ok(Math.abs(go(false) - 10.5) <= 0.05);
+});
+
+test('cornering: off within lunge range', () => {
+  const rows = ['#'.repeat(22), ...Array.from({ length: 10 }, (_, i) => '#' + '.'.repeat(20).split('').map((c, x) => (i === 3 && x === 14 ? 'W' : c)).join('') + '#'), '#'.repeat(22)];
+  const { h, world } = mk(rows, 10.5, 3.5, 10.5, 3.5 + CONFIG.LUNGE_RANGE - 0.3);
+  h.dir = h.face = { x: 0, y: 1 }; h.state = 'chase';
+  run(h, world, 1, 0.3);
+  assert.ok(h.lunge || Math.abs(h.x - 10.5) <= 0.05, `x ${h.x}`);
+});

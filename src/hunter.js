@@ -28,6 +28,15 @@ export function aimPoint(h, s, map) {
   return p;
 }
 
+// in the open he comes in from the side of the nearest window/standing pallet, cutting the survivor off from it
+function cutOff(h, s, a, map) {
+  const R = [...map.windows, ...map.pallets].filter((q) => map.tiles[q.y | 0][q.x | 0] !== 'D' && dist(q, s) >= 2 && dist(q, s) <= CONFIG.CUT_RADIUS)
+    .sort((p, q) => dist(p, s) - dist(q, s)).find((q) => reachable(map, h, q));
+  if (!R) return a;
+  const k = Math.min(CONFIG.CUT_OFFSET, dist(a, R) / 2) / (dist(a, R) || 1), b = { x: a.x + (R.x - a.x) * k, y: a.y + (R.y - a.y) * k };
+  return canWalk(map, s, b, CONFIG.ENTITY_RADIUS) ? b : a;
+}
+
 export function canSee(h, s, map) {
   const d = dist(h, s);
   if (d > CONFIG.VIEW_RANGE) return false;
@@ -258,7 +267,9 @@ function update(h, world, now, dt, rng) {
       if (h.trick.kind === 'hide' && walk && d <= CONFIG.LUNGE_RANGE) { h.face = { x: (s.x - h.x) / d, y: (s.y - h.y) / d }; sees = canSee(h, s, map); } // ambush: light on him at once
       h.trick = null;
     }
-    const known = sees || heard, a = known ? aimPoint(h, s, map) : s;
+    const known = sees || heard;
+    let a = known ? aimPoint(h, s, map) : s;
+    if (sees && walk && !h.trick && !s.vault && d > CONFIG.LUNGE_RANGE) a = cutOff(h, s, a, map);
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     const p = livePallet(h, map, s, now, rng), goal = known ? a : h.lastSeen;

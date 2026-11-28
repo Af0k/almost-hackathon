@@ -33,6 +33,8 @@ export const CONFIG = {
   PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
   PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour
   PALLET_PRESSURE_CHANCE: 0.4, // per live pallet encounter: he rushes it anyway
+  CUT_RADIUS: 8, // chase in the open: windows/standing pallets this near the survivor are cut off
+  CUT_OFFSET: 2, // tiles the aim shifts toward that resource
   WINDOW_VAULT_LIMIT: 3,
   WINDOW_VAULT_WINDOW: 60,
   WINDOW_LOCK_TIME: 30,
