@@ -65,13 +65,13 @@ test('noise -> investigate to the noise point, then patrol after 4 s; radius res
 
 test('lunge: moves during the attack and hits a standing survivor', () => {
   const { h, world } = mk(hall, 1.5, 1.5, 3.7, 1.5); // 2.2 < 2.5
-  const { ev } = run(h, world, 0, 0.6);
+  const { ev } = run(h, world, 0, 1.5); // 1.5 s: the recovery creep at 25% speed has ended by then
   const hit = ev.find((e) => e.type === 'hit');
   assert.ok(hit && hit.at <= CONFIG.LUNGE_TIME + 0.05, JSON.stringify(ev));
   assert.ok(h.x > 2.5); // did not stand still
   assert.ok(h.recoverUntil - hit.at > 2.6 && h.recoverUntil - hit.at < 2.8);
   const hx = h.x;
-  const r = run(h, world, 0.6, 2, 0.05);
+  const r = run(h, world, 1.5, 1, 0.05);
   assert.equal(h.x, hx); assert.equal(r.ev.length, 0);
 });
 
@@ -286,11 +286,11 @@ test('inertia: a 90 degree turn costs speed', () => {
   assert.ok(Math.hypot(h.vx, h.vy) < before - 0.3, `before ${before} after ${Math.hypot(h.vx, h.vy)}`);
 });
 
-test('inertia: lunge is instant, standing states keep zero velocity', () => {
+test('inertia: lunge ramps from the current speed, standing states keep zero velocity', () => {
   const a = mk(hall, 1.5, 1.5, 3.2, 1.5);
   a.h.state = 'chase'; a.h.lastSeen = { x: 3.2, y: 1.5 }; a.h.lastSeenAt = 0;
   updateHunter(a.h, a.world, 0, 0.05, rng);
-  assert.ok(a.h.lunge && Math.abs(a.h.vx - CONFIG.LUNGE_SPEED) < 1e-6);
+  assert.ok(a.h.lunge && a.h.vx > 0 && a.h.vx < CONFIG.LUNGE_SPEED - 0.5);
   const b = mk(hall, 1.5, 1.5, 6.5, 1.5);
   run(b.h, b.world, 0, 1);
   b.h.blindUntil = 99; updateHunter(b.h, b.world, 1, 0.05, rng);
@@ -380,4 +380,44 @@ test('chase: walks around a dropped pallet when the detour is shorter than break
   assert.ok(short.h.x > 3, `far side ${short.h.x}`);
   const long = mk(ring(6), 1.5, 1.5, 3.5, 1.5);
   assert.ok(run(long.h, long.world, 0, 8).ev.some((e) => e.type === 'palletBreak'), 'long detour: break');
+});
+
+test('lunge ramps up: speed after 0.1 s < LUNGE_SPEED, after LUNGE_RAMP_TIME about LUNGE_SPEED', () => {
+  const { h, world } = mk(hall, 1.5, 1.5, 1.5 + CONFIG.LUNGE_RANGE, 1.5);
+  h.pvx = h.vx = CONFIG.HUNTER_SPEED; h.state = "chase"; h.lastSeenAt = 0; h.lastSeen = { x: world.survivor.x, y: 1.5 };
+  let now = 0;
+  const speedAt = (t) => { for (; now < t - 1e-9; now += 0.05) { updateHunter(h, world, now, 0.05, rng); world.survivor.x += 8 * 0.05; } return Math.hypot(h.vx, h.vy); };
+  assert.ok(speedAt(0.1) < CONFIG.LUNGE_SPEED - 0.05 && h.lunge);
+  assert.ok(Math.abs(speedAt(CONFIG.LUNGE_RAMP_TIME) - CONFIG.LUNGE_SPEED) < 0.05);
+});
+
+test('straight runner from LUNGE_RANGE is still hit', () => {
+  const { h, world } = mk(hall, 1.5, 1.5, 1.5 + CONFIG.LUNGE_RANGE, 1.5);
+  h.vx = CONFIG.HUNTER_SPEED; // at chase speed, as in a real chase
+  const { ev } = run(h, world, 0, 0.6, 0.05, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED * 0.05; });
+  assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
+});
+
+test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vault', () => {
+  const d = CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA / 2;
+  const go = (r, vault) => {
+    const { h, world } = mk(hall, 1.5, 1.5, 1.5 + d, 1.5);
+    world.survivor.vault = vault;
+    let n = 0; const roll = () => { n++; return r; };
+    updateHunter(h, world, 0, 0.05, roll);
+    return { lunged: !!h.lunge, get n() { return n; }, h, world, roll };
+  };
+  const win = { pallet: false };
+  assert.equal(go(0.1, win).lunged, true);
+  const no = go(0.9, win);
+  assert.equal(no.lunged, false);
+  updateHunter(no.h, no.world, 0.05, 0.05, no.roll);
+  updateHunter(no.h, no.world, 0.1, 0.05, no.roll);
+  assert.equal(no.n, 1); // same vault: no second roll
+  no.world.survivor.vault = { pallet: false }; // new vault: new roll
+  no.h.x = 1.5; no.h.y = 1.5; no.h.dir = { x: 1, y: 0 };
+  updateHunter(no.h, no.world, 0.15, 0.05, no.roll);
+  assert.equal(no.n, 2);
+  assert.equal(go(0.1, { pallet: true }).lunged, false);
+  assert.equal(go(0.1, null).lunged, false);
 });

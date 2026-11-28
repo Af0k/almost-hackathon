@@ -9,7 +9,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
-  stateUntil: null, recoverUntil: 0, lunge: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
+  stateUntil: null, recoverUntil: 0, lunge: null, swingVault: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
   dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false,
 });
 
@@ -163,7 +163,7 @@ function update(h, world, now, dt, rng) {
     return events;
   }
   if (h.lunge) {
-    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, Infinity);
+    stepToward(h, map, s, CONFIG.LUNGE_SPEED, dt, (CONFIG.LUNGE_SPEED - CONFIG.HUNTER_SPEED) / CONFIG.LUNGE_RAMP_TIME);
     const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') ? CONFIG.WINDOW_REACH : 0);
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
@@ -198,9 +198,13 @@ function update(h, world, now, dt, rng) {
   }
 
   if (h.state === 'chase') {
+    const d = dist(h, s), v = s.vault;
+    let swing = false; // one roll per window vault, just beyond lunge range
+    if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && sees && dist(h, s) <= CONFIG.LUNGE_RANGE && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
+    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
       h.lunge = { until: now + CONFIG.LUNGE_TIME };
+      h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
     } else if (sees && canWalk(map, h, s, CONFIG.ENTITY_RADIUS)) stepToward(h, map, s, speed, dt);
     else {

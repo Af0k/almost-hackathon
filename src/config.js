@@ -65,6 +65,9 @@ export const CONFIG = {
   LUNGE_RANGE: 2.3 * PACE, // the lunge closes (LUNGE_SPEED - SURVIVOR_SPEED) * LUNGE_TIME, so its start scales with PACE or a straight runner can never be hit (hit needs <= 1.0)
   LUNGE_SPEED: 6.9 * PACE,
   LUNGE_TIME: 0.5,
+  LUNGE_RAMP_TIME: 0.3, // s from the speed he had to LUNGE_SPEED
+  WINDOW_SWING_EXTRA: 1.0, // tiles beyond LUNGE_RANGE where he may swing at a vaulting survivor
+  WINDOW_SWING_CHANCE: 0.5,
   SWING_TIME: 0.25,
   ATTACK_HIT_RANGE: 1.0,
   WINDOW_REACH: 0.7, // extra reach over a 1-tile window: bodies pressed to both sides of a 0.4 band are 1.0 apart; kept generous
