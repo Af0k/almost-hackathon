@@ -155,7 +155,7 @@ test('smoothed path reaches a target around a corner in time', () => {
   assert.ok(at !== null && at <= len / CONFIG.HUNTER_SPEED + 1, `${at} vs ${len / CONFIG.HUNTER_SPEED + 1}`);
 });
 
-test('search: last seen point, then ahead, then a hidden tile, then patrol', instant(() => {
+test('search: runs on to the point ahead (no walk back to the last seen point), then a hidden tile, then patrol', instant(() => {
   const pillar = '#' + '.'.repeat(6) + '###' + '.'.repeat(3) + '#'; // hides the cells behind it
   const open = '#' + '.'.repeat(12) + '#';
   const rows = ['#'.repeat(14), open, pillar, pillar, open, '#'.repeat(14)];
@@ -170,12 +170,12 @@ test('search: last seen point, then ahead, then a hidden tile, then patrol', ins
     updateHunter(h, world, now, 0.05, rng);
     if (h.state === 'search' && searchStart === null) searchStart = now;
     if (h.state === 'search') {
-      if (tAt === null && Math.hypot(h.x - L.x, h.y - L.y) < 0.3) tAt = now;
-      else if (tAt !== null && aheadAt === null && Math.hypot(h.x - (L.x + CONFIG.SEARCH_AHEAD), h.y - L.y) < 1.0) aheadAt = now;
+      if (Math.hypot(h.x - L.x, h.y - L.y) < 0.3) tAt = now; // must not happen: he already ran past it
+      if (aheadAt === null && Math.hypot(h.x - (L.x + CONFIG.SEARCH_AHEAD), h.y - L.y) < 1.0) aheadAt = now;
       else if (aheadAt !== null && hiddenAt === null && !hasLineOfSight(world.map, L, h)) hiddenAt = now;
     } else if (searchStart !== null) { back = now; break; }
   }
-  assert.ok(tAt && aheadAt && hiddenAt, JSON.stringify([tAt, aheadAt, hiddenAt]));
+  assert.ok(tAt === null && aheadAt && hiddenAt, JSON.stringify([tAt, aheadAt, hiddenAt]));
   assert.equal(h.state, 'patrol');
   assert.ok(back - searchStart <= CONFIG.SEARCH_TIME + 0.1, `${back - searchStart}`);
 }));
@@ -404,12 +404,15 @@ test('lost chase: at the last-seen spot the hunter starts searching at once and 
   assert.ok(h.bloodT >= 2, 'follows the newest scratch');
 });
 
-test('chase: walks around a dropped pallet when the detour is shorter than breaking', () => {
+test('chase: walks around a dropped pallet when the detour is shorter; beside it he breaks it (spec: human hunter p.1)', () => {
   const ring = (n) => ['#####', '#.D.#', ...Array(n).fill('#.#.#'), '#...#', '#####'];
-  const short = mk(ring(1), 1.5, 1.5, 3.5, 1.5);
+  const short = mk(ring(1), 1.5, 3.5, 3.5, 1.5); // not beside the pallet: the short way round wins
+  chaseAt(short.h, short.world.survivor);
   const a = run(short.h, short.world, 0, 8);
   assert.ok(!a.ev.some((e) => e.type === 'palletBreak'), 'no break');
   assert.ok(short.h.x > 3, `far side ${short.h.x}`);
+  const beside = mk(ring(1), 1.5, 1.5, 3.5, 1.5);
+  assert.ok(run(beside.h, beside.world, 0, 4).ev.some((e) => e.type === 'palletBreak'), 'beside: break');
   const long = mk(ring(6), 1.5, 1.5, 3.5, 1.5);
   assert.ok(run(long.h, long.world, 0, 8).ev.some((e) => e.type === 'palletBreak'), 'long detour: break');
 });
@@ -738,4 +741,18 @@ test('lost sight: runs on to where the survivor should be, not to the last seen 
   assert.ok(open.end.x > open.L.x + 1, `goal ${open.end.x} last seen ${open.L.x}`);
   const wall = go(['#'.repeat(12), '#' + '.'.repeat(10) + '#', '#'.repeat(12)], 7.5); // runs into the east wall
   assert.ok(wall.end.x <= 10.5, `goal ${wall.end.x}`);
+});
+
+test('beside a dropped pallet with a window right next to it: breaks the pallet, does not vault', () => {
+  const { h, world } = mk(['#########', '#.......#', '#.......#', '##DW#####', '#.......#', '#.......#', '#.......#', '#########'], 2.5, 2.5, 2.5, 6.4);
+  chaseAt(h, world.survivor);
+  const { ev } = run(h, world, 0, 3.5);
+  assert.ok(!ev.some((e) => e.type === 'hunterVault') && ev.some((e) => e.type === 'palletBreak'), JSON.stringify(ev));
+});
+
+test('two hops on a pallet do not pull him off a survivor he can walk straight to', () => {
+  const { h, world } = mk(['#########', '#.......#', '#.......#', '##D#.####', '#.......#', '#.......#', '#########'], 4.5, 1.5, 4.5, 5.5);
+  chaseAt(h, world.survivor); h.hops = { '2,3': 2 };
+  const { ev } = run(h, world, 0, 2);
+  assert.ok(!ev.some((e) => e.type === 'palletBreak') && ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });

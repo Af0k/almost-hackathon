@@ -35,6 +35,7 @@ export const CONFIG = {
   PALLET_VAULT_TIME_SLOW: 1.4,
   HUNTER_REACTION: 0.2, // s: he acts on the survivor as seen this long ago, like a human; hits use the real position
   PALLET_HOPS_TO_BREAK: 2, // the survivor hops the same dropped pallet this many times in a chase: he goes and breaks it (no infinite loop)
+  PALLET_LOOP_REACH: 4, // the survivor this near a dropped pallet (far side) keeps the loop live: he breaks it; farther, he just chases
   PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
   PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour
   PALLET_PRESSURE_CHANCE: 0.4, // per live pallet encounter: he rushes it anyway

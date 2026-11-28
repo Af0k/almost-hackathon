@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, swingVault: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false, respectSince: null, palletRoll: null,
+  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false, respectSince: null, palletRoll: null, hops: {},
   face: { x: 1, y: 0 }, trick: null,
 });
 
@@ -162,13 +162,13 @@ function pickPatrol(h, world, rng) {
 }
 
 function toPatrol(h, world, rng) {
-  h.state = 'patrol'; h.stateUntil = null; h.vault = null; h.search = null; h.hops = 0;
+  h.state = 'patrol'; h.stateUntil = null; h.vault = null; h.search = null; h.hops = {};
   pickPatrol(h, world, rng);
 }
 
-function startSearch(h, map, now) {
+function startSearch(h, map, now, fromHere = false) { // fromHere: he already ran on past the last seen point, don't walk back to it
   const L = h.lastSeen, D = h.lastSeenDir, R = CONFIG.ENTITY_RADIUS;
-  const points = [{ ...L }];
+  const back = fromHere && dist(h, L) > 1, points = back ? [] : [{ ...L }];
   let ahead = null;
   if (D) {
     let p = L;
@@ -177,7 +177,7 @@ function startSearch(h, map, now) {
       if (!canWalk(map, L, q, R)) break;
       p = q;
     }
-    if (p !== L) { ahead = p; points.push(p); }
+    if (p !== L) { ahead = p; if (!back || dist(h, p) > 1) points.push(p); }
   }
   const from = ahead || L, cand = [];
   for (let y = Math.floor(L.y - CONFIG.SEARCH_COVER_RADIUS); y <= L.y + CONFIG.SEARCH_COVER_RADIUS; y++)
@@ -187,7 +187,7 @@ function startSearch(h, map, now) {
     }
   cand.sort((a, b) => dist(a, from) - dist(b, from));
   points.push(...cand.filter((c) => reachable(map, h, c)).slice(0, CONFIG.SEARCH_COVERS));
-  h.state = 'search'; h.stateUntil = null; h.hops = 0;
+  h.state = 'search'; h.stateUntil = null; h.hops = {};
   h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null };
 }
 
@@ -277,7 +277,11 @@ function update(h, world, now, dt, rng) {
   if (h.state === 'chase') {
     const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
     const heard = !sees && d <= CONFIG.CHASE_HEAR_RADIUS; // hears him behind his back: a turned-away light can still work a loop
-    if (heard) { h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now; }
+    if (heard) {
+      const m = h.lastSeen ? dist(h.lastSeen, s) : 0;
+      if (m > 0.01) h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m }; // heard moving: the prediction follows the sound, not a stale sighting
+      h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now;
+    }
     if (h.trick && (walk || now - h.lastSeenAt > 1)) { // the loop is over
       if (h.trick.kind === 'hide' && walk && d <= CONFIG.LUNGE_RANGE) { h.face = { x: (s.x - h.x) / d, y: (s.y - h.y) / d }; sees = canSee(h, s, map); } // ambush: light on him at once
       h.trick = null;
@@ -295,8 +299,10 @@ function update(h, world, now, dt, rng) {
     }
     if (!h.trick && known && !walk) trick(h, map, goal, now, rng);
     if (h.trick?.kind === 'plain' && known && !walk) { // round a loop he meets the survivor from the side he bets on
-      const k = (h.trick.follow ? 1 : -1) * CONFIG.GUESS_LEAD, n = Math.ceil(Math.hypot(s.vx ?? 0, s.vy ?? 0) * CONFIG.GUESS_LEAD / 0.25);
-      for (let i = 1; i <= n; i++) { const q = { x: s.x + (s.vx ?? 0) * k * i / n, y: s.y + (s.vy ?? 0) * k * i / n }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
+      const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;
+      if (!h.trick.side && m > 0.1) h.trick.side = { x: f * s.vx / m, y: f * s.vy / m }; // fixed once: a reversal can beat his bet
+      const D = h.trick.side, far = CONFIG.SURVIVOR_SPEED * CONFIG.GUESS_LEAD;
+      for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
@@ -306,24 +312,30 @@ function update(h, world, now, dt, rng) {
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
     const overD = over(map, h, s, 'D'); // his body stops at its near edge
-    if (v?.pallet && h.lastHop !== v) { h.lastHop = v; h.hops = h.hopKey === v.key ? h.hops + 1 : 1; h.hopKey = v.key; }
-    const [hx, hy] = h.hopKey?.split(',').map(Number) ?? [], kill = h.hops >= CONFIG.PALLET_HOPS_TO_BREAK && map.tiles[hy]?.[hx] === 'D' && { x: hx + 0.5, y: hy + 0.5 };
-    const ax = kill && (isHoriz(map, hx, hy) ? 'x' : 'y'), across = kill && (v?.key === h.hopKey || Math.sign(h[ax] - kill[ax]) * Math.sign(s[ax] - kill[ax]) < 0);
+    if (v?.pallet && sees && h.lastHop !== v) { h.lastHop = v; h.hops[v.key] = (h.hops[v.key] ?? 0) + 1; }
+    // the dropped pallet to break (DBD): one he stands beside, or one hopped PALLET_HOPS_TO_BREAK times this chase; only while
+    // the loop is live: he knows where the survivor is, can't walk straight to him, and the survivor is near it on the far side
+    const pal = (x, y) => map.tiles[y]?.[x] === 'D' && { x: x + 0.5, y: y + 0.5, key: `${x},${y}`, ax: isHoriz(map, x, y) ? 'x' : 'y' };
+    const near = [];
+    for (let y = Math.floor(h.y) - 1; y <= Math.floor(h.y) + 1; y++) for (let x = Math.floor(h.x) - 1; x <= Math.floor(h.x) + 1; x++) { const q = pal(x, y); if (q && dist(h, q) <= 1.05) near.push(q); }
+    const hopped = Object.keys(h.hops).filter((key) => h.hops[key] >= CONFIG.PALLET_HOPS_TO_BREAK).map((key) => pal(...key.split(',').map(Number)));
+    const kill = known && !walk && [...near, ...hopped].find((q) => q && dist(s, q) <= CONFIG.PALLET_LOOP_REACH &&
+      (v?.key === q.key || Math.sign(h[q.ax] - q[q.ax]) * Math.sign(s[q.ax] - q[q.ax]) < 0));
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
     else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing)  && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
-    } else if (across) { // a short loop he can't win round: go to the pallet on his side and break it (DBD)
-      if (dist(h, kill) <= 1.05) h.breaking = { ...kill, until: now + CONFIG.PALLET_BREAK_TIME };
-      else advance(h, map, { ...kill, [ax]: kill[ax] + Math.sign(h[ax] - kill[ax] || 1) }, now, dt, speed);
+    } else if (kill) { // go to the pallet on his side and break it, even when a way round is shorter
+      if (dist(h, kill) <= 1.05) h.breaking = { x: kill.x, y: kill.y, until: now + CONFIG.PALLET_BREAK_TIME };
+      else advance(h, map, { x: kill.x, y: kill.y, [kill.ax]: kill[kill.ax] + Math.sign(h[kill.ax] - kill[kill.ax] || 1) }, now, dt, speed);
     } else if (!cut && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
     else {
       const r = advance(h, map, goal, now, dt, speed, detour || cut ? avoid : undefined);
       if (r === 'nopath' && cut) h.trick.kind = 'plain'; // the long side closed: take the short one next tick
       else if (r === 'nopath') toPatrol(h, world, rng);
-      else if (r === 'arrived' && !known) startSearch(h, map, now); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
+      else if (r === 'arrived' && !known) startSearch(h, map, now, true); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
     }
     const R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;
     if (hold && !h.lunge && cheb(h, p) < R && cheb(h, p) < cheb(from, p)) { // wait outside the stun zone, facing the survivor
