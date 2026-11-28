@@ -65,7 +65,7 @@ test('hits: injured then down', () => {
 
 test('vault takes 0.5s and moves to other side', () => {
   const ws = createWindowState();
-  const s = createSurvivor({ x: 2.5, y: 1.7 }); s.vy = CONFIG.SURVIVOR_SPEED;
+  const s = createSurvivor({ x: 2.5, y: 1.7 }); s.vy = CONFIG.SURVIVOR_SPEED; s.runup = 9;
   updateSurvivor(s, { dx: 0, dy: 1, vault: true }, vmap, ws, 0, 0.05);
   assert.ok(s.vault);
   const { sillAt, until } = s.vault;
@@ -130,13 +130,13 @@ test('vault kinds: fast / medium / slow from real speed and angle', () => {
   const cases = [
     [0, V, 'fast', 0.5],
     [0, 0.875 * V, 'medium', 0.9],
-    [0.888 * V, 0.513 * V, 'medium', 0.9], // 60 degrees off the normal
+    [0.99 * V, 0.265 * V, 'medium', 0.9], // 75 degrees off the normal
     [0, 0.5 * V, 'slow', 1.5],
     [0, 0, 'slow', 1.5],
   ];
   for (const [vx, vy, kind, secs] of cases) {
     const s = createSurvivor({ x: 2.5, y: 1.7 });
-    s.vx = vx; s.vy = vy;
+    s.vx = vx; s.vy = vy; s.runup = 9;
     updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
     assert.equal(s.vault.kind, kind);
     near(s.vault.until - s.vault.sillAt, secs, 1e-9); // crossing time; the approach to the sill comes on top
@@ -241,7 +241,7 @@ test('fast vault keeps momentum for a moment after the body hits the window', ()
 
 // vault zone: depth 1.5 along the crossing axis, side 1.0 along the wall; body snaps to the sill first
 const tryVault = (x, y, vx = 0, vy = 0) => {
-  const s = createSurvivor({ x, y }); s.vx = vx; s.vy = vy;
+  const s = createSurvivor({ x, y }); s.vx = vx; s.vy = vy; s.runup = 9; // a long run-up unless a test says otherwise
   updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
   return s;
 };
@@ -265,10 +265,10 @@ test('vault zone: slides to the sill, then crosses; never inside a wall', () => 
   assert.deepEqual([s.x, s.y], [2.5, 3.5]);
 });
 
-test('vault zone: run from 1.4 away is fast, a keyboard diagonal (45 degrees) too, 60 degrees is medium', () => {
+test('vault zone: run from 1.4 away is fast, a keyboard diagonal (45 degrees) too, 75 degrees is medium', () => {
   assert.equal(tryVault(2.5, 1.1, 0, 4).vault.kind, 'fast');
   assert.equal(tryVault(2.5, 1.1, 2.83, 2.83).vault?.kind, 'fast');
-  assert.equal(tryVault(2.5, 1.1, 3.46, 2).vault?.kind, 'medium');
+  assert.equal(tryVault(2.5, 1.1, 3.86, 1.035).vault?.kind, 'medium');
 });
 
 test('running diagonally into a wall slides along it (DBD), does not stick', () => {
@@ -283,7 +283,7 @@ test('fast vault from the zone edge: approach at running speed, then exactly VAU
   assert.equal(v.kind, 'fast');
   near(v.sillAt - v.start, 0.95 / CONFIG.SURVIVOR_SPEED, 1e-9);
   near(v.until - v.sillAt, CONFIG.VAULT_TIME_FAST, 1e-9);
-  const s = createSurvivor({ x: 2.5, y: 1.0 }), ws = createWindowState(); s.vy = CONFIG.SURVIVOR_SPEED;
+  const s = createSurvivor({ x: 2.5, y: 1.0 }), ws = createWindowState(); s.vy = CONFIG.SURVIVOR_SPEED; s.runup = 9;
   let now = 0, px = s.x, py = s.y, worst = 0;
   updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, ws, now, 0.02);
   for (now = 0.02; s.vault; now += 0.02) { updateSurvivor(s, { dx: 0, dy: 0 }, vmap, ws, now, 0.02); worst = Math.max(worst, Math.hypot(s.x - px, s.y - py) / 0.02); px = s.x; py = s.y; }
@@ -296,7 +296,7 @@ test('fast vault pressed at the sill keeps VAULT_TIME_FAST', () => {
 });
 
 test('medium and slow vaults add the approach at walking pace to their crossing time', () => {
-  const m = tryVault(2.5, 1.0, 3.46, 2).vault, sl = tryVault(2.5, 1.0).vault, w = createSurvivor({ x: 0, y: 0 }).walkSpeed;
+  const m = tryVault(2.5, 1.0, 3.86, 1.035).vault, sl = tryVault(2.5, 1.0).vault, w = createSurvivor({ x: 0, y: 0 }).walkSpeed;
   near(m.until - m.sillAt, CONFIG.VAULT_TIME_MEDIUM, 1e-9); assert.ok(m.sillAt - m.start <= 0.95 / w + 1e-9);
   near(sl.until - sl.sillAt, CONFIG.VAULT_TIME_SLOW, 1e-9); near(sl.sillAt - sl.start, 0.95 / w, 1e-9);
 });
@@ -308,4 +308,19 @@ test('vault turns the survivor along the jump, and keys cannot turn him during i
   near(s.dir.x, 0); near(s.dir.y, 1);
   updateSurvivor(s, { dx: -1, dy: 0 }, vmap, createWindowState(), 0.1, 0.05);
   near(s.dir.x, 0); near(s.dir.y, 1);
+});
+
+test('fast vault counts the run-up: a long run ending at the sill is fast, a short dash next to it is medium', () => {
+  const big = parseMap(['#######', '#.....#', '#.....#', '#.....#', '#.....#', '###W###', '#.....#', '#######']);
+  const runTo = (x, y, dx, dy, until) => {
+    const s = createSurvivor({ x, y }); let now = 0;
+    while (!until(s)) { updateSurvivor(s, { dx, dy, run: true }, big, createWindowState(), now, 0.05); now += 0.05; }
+    updateSurvivor(s, { dx, dy, run: true, vault: true }, big, createWindowState(), now, 0.05);
+    return s.vault?.kind;
+  };
+  assert.equal(runTo(3.5, 1.5, 0, 1, (s) => s.y >= 4.6), 'fast', 'ran 3 tiles straight, pressed at the sill');
+  assert.equal(runTo(1.5, 2.5, 1, 1, (s) => s.y >= 4.4), 'fast', 'a long keyboard diagonal');
+  const s = createSurvivor({ x: 3.5, y: 4.6 }); s.vx = 0; s.vy = CONFIG.SURVIVOR_SPEED; s.runup = 0.1;
+  updateSurvivor(s, { dx: 0, dy: 1, run: true, vault: true }, big, createWindowState(), 0, 0.05);
+  assert.equal(s.vault?.kind, 'medium', 'full speed but no run-up: just came round a corner');
 });

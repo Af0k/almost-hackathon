@@ -185,7 +185,7 @@ test('breakGenerator gives a different task', () => {
 const vaultMap = parseMap(['#######', '#S...G#', '###W###', '#H...E#', '#######']);
 const vaultGame = () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
-  g.survivor.x = 3.5; g.survivor.y = 1.7;
+  g.survivor.x = 3.5; g.survivor.y = 1.7; g.survivor.runup = 9; // a long run-up: these tests are about what a vault kind does
   g.hunter.x = 5.5; g.hunter.y = 3.5; // far enough and out of sight of the window row
   return g;
 };
@@ -208,7 +208,7 @@ test('medium vault makes a radius-12 noise, slow is silent, running noise does n
   run.survivor.x = 1.5; run.survivor.y = 1.5;
   for (let i = 0; i < 6; i++) step(run, { ...idle, dx: 1, dy: 0, run: true }, 0.05);
   assert.ok(run.noises.some((n) => n.radius === CONFIG.RUN_NOISE_RADIUS));
-  run.survivor.x = 3.5; run.survivor.y = 1.7; run.survivor.vx = 0; run.survivor.vy = CONFIG.SURVIVOR_SPEED;
+  run.survivor.x = 3.5; run.survivor.y = 1.7; run.survivor.runup = 9; run.survivor.vx = 0; run.survivor.vy = CONFIG.SURVIVOR_SPEED;
   step(run, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   assert.equal(run.survivor.vault.kind, 'fast');
   assert.ok(run.noises.some((n) => n.radius === Infinity), 'running noise does not mute the loud vault');

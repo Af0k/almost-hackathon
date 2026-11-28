@@ -17,7 +17,8 @@ export const CONFIG = {
   VAULT_TIME_FAST: 0.5,
   VAULT_TIME_MEDIUM: 0.9,
   VAULT_TIME_SLOW: 1.5,
-  VAULT_FAST_ANGLE_DEG: 46, // 45 inclusive: a keyboard diagonal into a window is fast
+  VAULT_FAST_ANGLE_DEG: 60, // the game straightens the approach, so a run roughly at the window counts
+  VAULT_FAST_RUNUP: 1.0, // tiles: run-up already run toward the window + the auto-approach to the sill
   VAULT_NOISE_RADIUS: 12,
   VAULT_NOISE_ERROR: 1,
   REVEAL_SHOW_TIME: 1.5,

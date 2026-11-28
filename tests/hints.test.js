@@ -11,7 +11,7 @@ const has = (s, re) => hints(s).some((h) => re.test(h));
 
 test('window: running at it is fast, standing is slow, locked gives nothing', () => {
   const s = mk(V);
-  Object.assign(s.survivor, { x: 2.5, y: 1.6, vx: 0, vy: 3.8 });
+  Object.assign(s.survivor, { x: 2.5, y: 1.6, vx: 0, vy: 3.8, runup: 9 });
   assert.ok(has(s, /швидкий перелаз/));
   Object.assign(s.survivor, { vx: 0, vy: 0 });
   assert.ok(has(s, /повільний перелаз/));
