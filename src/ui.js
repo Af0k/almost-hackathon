@@ -41,6 +41,29 @@ const PERKS = [
   ["pathfinder", "Слідопит", "Ходьба швидша на 20 %, а свої сліди бігу ти бачиш."],
 ];
 
+// overlay of buttons with data-v; resolves with the clicked one's value ("" -> null), focus on the first button
+function pick(html) {
+  return new Promise((resolve) => {
+    const el = overlay(html);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b) { el.remove(); resolve(b.dataset.v || null); }
+    });
+    el.querySelector("button").focus();
+  });
+}
+
+export const showMenu = () => pick(`<h2>Код-жах</h2><div class="perks"><button data-v="play"><strong>Грати</strong>Матч проти мисливця</button><button data-v="training"><strong>Тренування</strong>Задачі без мисливця й таймерів</button><button data-v="howto"><strong>Як грати</strong>Правила й керування</button></div>`);
+
+export const chooseDifficulty = () => pick(`<h2>Складність</h2><div class="perks"><button data-v="easy"><strong>Легко</strong>Мисливець повільніший на 15 %, на лупах без хитрощів і з'являється лише за 45 с.</button><button data-v="normal"><strong>Нормально</strong>Звичайна гра.</button></div><p><button data-v="">Назад</button></p>`);
+
+export async function showTaskList(tasks, solvedIds) {
+  const i = await pick(`<h2>Тренування</h2><div class="perks">${tasks.map((t, i) => `<button data-v="${i + 1}"><strong>${esc(t.title)}</strong>Рівень ${t.level}${solvedIds.has(t.id) ? " · пройдено" : ""}</button>`).join("")}</div><p><button data-v="">Меню</button></p>`);
+  return i ? tasks[i - 1] : null;
+}
+
+export const showHowTo = (sections) => pick(`<h2>Як грати</h2><div class="howto">${sections.map((s) => `<h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>`).join("")}</div><p><button data-v="">Меню</button></p>`);
+
 export function choosePerks() {
   return new Promise((resolve) => {
     const n = CONFIG.PERKS_PER_MATCH, picked = new Set();
@@ -64,6 +87,7 @@ export function choosePerks() {
 }
 
 export function createEditor({ onRun, onClose, onTool }) {
+  let training = null; // the task open in training mode (no generator)
   const root = document.getElementById("editor");
   root.innerHTML = `
     <h2 id="ed-title"></h2><p id="ed-desc"></p>
@@ -72,6 +96,7 @@ export function createEditor({ onRun, onClose, onTool }) {
     <div class="row">
       <button id="ed-run" type="button">Запустити тести</button>
       <button id="ed-tool" type="button" disabled>Інструменти (0)</button>
+      <button id="ed-reset" type="button" hidden>Скинути код</button>
       <button id="ed-close" type="button">Закрити (Esc / клік по карті)</button>
     </div>
     <div id="ed-hint" aria-live="polite"></div>
@@ -83,8 +108,11 @@ export function createEditor({ onRun, onClose, onTool }) {
   run.onclick = () => onRun(ta.value);
   $("ed-close").onclick = close;
   tool.onclick = () => onTool();
+  const reset = $("ed-reset");
+  reset.onclick = () => { ta.value = training.buggy; ta.focus(); };
+  const mode = (t) => { training = t; tool.hidden = !!t; reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
   root.addEventListener("keydown", (e) => {
-    if (e.target !== ta && /^(Key[WASD]|Arrow)/.test(e.code)) { close(); return; } // рух із кнопки панелі: закрити й пустити клавішу в гру
+    if (!training && e.target !== ta && /^(Key[WASD]|Arrow)/.test(e.code)) { close(); return; } // рух із кнопки панелі: закрити й пустити клавішу в гру
     e.stopPropagation(); // клавіші панелі не керують грою
     if (e.key === "Escape") { e.preventDefault(); close(); }
     else if (e.key === "Tab" && e.target === ta) {
@@ -94,7 +122,17 @@ export function createEditor({ onRun, onClose, onTool }) {
   });
 
   return {
+    openTraining(task) {
+      mode(task); run.disabled = false; // a run from an earlier opening may have left it off
+      $("ed-title").textContent = task.title;
+      $("ed-desc").textContent = task.description;
+      ta.value = task.buggy;
+      result.textContent = ""; hint.textContent = "";
+      root.hidden = false;
+      ta.focus();
+    },
     open(gen) {
+      mode(null);
       $("ed-title").textContent = `${gen.task.title} · етап ${gen.stage + 1}/${CONFIG.GEN_STAGES}`;
       $("ed-desc").textContent = gen.task.description;
       ta.value = gen.code;
@@ -144,12 +182,13 @@ export function showQuiz(q) {
   return { done, setLeft: (sec) => { el.querySelector(".t").textContent = sec; }, cancel: () => el.remove() };
 }
 
-export function showEnd(status, onRestart) {
+export function showEnd(status, onRestart, onMenu) {
   const won = status === "won";
   const el = overlay(
-    `<h2>${won ? "Ти втік!" : "Тебе спіймали"}</h2><button type="button">Грати знову</button>`
+    `<h2>${won ? "Ти втік!" : "Тебе спіймали"}</h2><div class="row"><button type="button">Грати знову</button><button type="button">Меню</button></div>`
   );
-  const b = el.querySelector("button");
-  b.onclick = () => { el.remove(); onRestart(); };
-  b.focus();
+  const [again, menu] = el.querySelectorAll("button");
+  again.onclick = () => { el.remove(); onRestart(); };
+  menu.onclick = () => { el.remove(); onMenu(); };
+  again.focus();
 }

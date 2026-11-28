@@ -4,7 +4,8 @@ import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
 import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, useToolbox } from './game.js';
 import { createRunner } from './runner.js';
-import { showLoading, choosePerks, createEditor, showQuiz, showEnd } from './ui.js';
+import { showLoading, showMenu, chooseDifficulty, showTaskList, showHowTo, choosePerks, createEditor, showQuiz, showEnd } from './ui.js';
+import { HOWTO } from '../data/howto.js';
 import { CONFIG } from './config.js';
 import { render } from './render.js';
 import { createSynth } from './synth.js';
@@ -15,7 +16,9 @@ const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
-let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false;
+let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'normal';
+let training = null, trainSeq = 0, trainEnd; // training: the task open in the editor; trainSeq voids runs started for an earlier opening
+const solved = new Set(); // training tasks passed since the page loaded
 const keys = new Set();
 const synth = createSynth(), sound = createSound(synth);
 addEventListener('pointerdown', () => synth.unlock(), { once: true });
@@ -30,6 +33,7 @@ muteBtn.addEventListener('click', () => { setMute(!sound.muted()); muteBtn.blur(
 
 const editor = createEditor({
   onRun: async (code) => {
+    if (training) return runTraining(code);
     const gen = openGen;
     if (!gen) return;
     gen.code = code;
@@ -52,12 +56,39 @@ const editor = createEditor({
     } else editor.showResult(visibleResult(state, r));
   },
   onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n); },
-  onClose: () => { if (openGen) openGen.code = editor.getCode(); openGen = null; },
+  onClose: () => { if (training) { training = null; trainSeq++; trainEnd(); return; } if (openGen) openGen.code = editor.getCode(); openGen = null; },
 });
+
+async function runTraining(code) {
+  const task = training, seq = trainSeq;
+  if (runner.busy()) return;
+  editor.showMessage('Запуск…'); editor.setRunEnabled(false);
+  let r;
+  try { r = await runner.run(code, task); }
+  catch { r = { passed: 0, total: task.tests.length, firstFail: null, error: 'Python недоступний', timeout: false }; }
+  if (seq !== trainSeq) return; // the task was closed or reopened meanwhile
+  editor.setRunEnabled(true);
+  if (r === null) return;
+  if (r.passed === r.total && !r.error && !r.timeout) solved.add(task.id);
+  editor.showResult({ passed: r.passed, total: r.total, error: r.error, firstFail: r.firstFail ?? null });
+}
+
+const trainTask = (task) => new Promise((res) => { training = task; trainEnd = res; trainSeq++; editor.openTraining(task); });
+
+async function menu() {
+  state = undefined; ctx.clearRect(0, 0, 960, 640); // frame() stops without a match
+  for (;;) {
+    const c = await showMenu();
+    if (c === 'play') { const d = await chooseDifficulty(); if (d) { start(d); return; } }
+    else if (c === 'training') for (let t; (t = await showTaskList(TASKS, solved));) await trainTask(t);
+    else await showHowTo(HOWTO);
+  }
+}
 
 addEventListener('blur', () => keys.clear());
 addEventListener('keydown', (e) => {
   if (editor.hasFocus()) return;
+  if (!state) { if (e.code === 'KeyM') setMute(!sound.muted()); return; } // menu or training: no match to steer
   if (openGen) { // panel open, focus elsewhere: Esc or a movement key leaves it (a running quiz counts as failed)
     if (e.code === 'Escape') { leaveGen(); return; }
     if (/^(Key[WASD]|Arrow)/.test(e.code)) leaveGen(); // then falls through: the key counts as held now
@@ -114,6 +145,7 @@ function syncQuiz() {
 }
 
 function frame(t) {
+  if (!state) { looping = false; return; } // back in the menu: the loop stops
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   if (state.status === 'playing') {
     step(state, readInput(), dt);
@@ -126,16 +158,17 @@ function frame(t) {
     }
   } else if (!ended) {
     ended = true; editor.close(); sound.tick(state); // the killing hit still sounds
-    showEnd(state.status, start);
+    showEnd(state.status, () => start(difficulty), menu);
   }
   syncQuiz();
   render(ctx, state, { debug, reducedMotion: reduceMq.matches });
   requestAnimationFrame(frame);
 }
 
-async function start() {
+async function start(d) {
+  difficulty = d;
   perks = await choosePerks(); // every match starts with a fresh pick
-  state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random });
+  state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random, difficulty });
   openGen = null; ended = false; vaultPressed = false; keys.clear();
   last = performance.now();
   if (!looping) { looping = true; requestAnimationFrame(frame); }
@@ -143,4 +176,4 @@ async function start() {
 
 if (debug) window.__state = () => state;
 const loading = showLoading();
-runner.ready.then(() => { loading.done(); start(); }, (e) => loading.fail(e.message));
+runner.ready.then(() => { loading.done(); menu(); }, (e) => loading.fail(e.message));
