@@ -18,7 +18,7 @@ const SOUNDS = {
   pickup: [['triangle', 600, 900, 0, 0.15, 0.4]],
   heal: [['sine', 440, 440, 0, 0.15, 0.4], ['sine', 554, 554, 0.15, 0.15, 0.4], ['sine', 659, 659, 0.3, 0.25, 0.4]],
   palletDrop: [['noise', 1500, 600, 0, 0.04, 1], ['noise', 1100, 450, 0.06, 0.04, 0.8], ['noise', 800, 300, 0.12, 0.04, 0.6], ['noise', 500, 200, 0.18, 0.05, 0.4], ['square', 110, 60, 0, 0.15, 0.5], ['sine', 90, 40, 0, 0.25, 1]],
-  palletStun: [['sine', 90, 45, 0, 0.35, 0.9], ['sawtooth', 300, 120, 0, 0.25, 0.3]],
+  palletStun: [['sawtooth', 80, 115, 0, 0.15, 0.5], ['sawtooth', 115, 62, 0.12, 0.8, 0.5], ['square', 172, 92, 0.12, 0.7, 0.12], ['noise', 500, 180, 0, 0.6, 0.35]], // the hunter groans (DBD): low and long, unlike the survivor's moan
   palletKick: [['sine', 95, 40, 0, 0.22, 1], ['noise', 700, 200, 0, 0.15, 0.8], ['noise', 2200, 900, 0.02, 0.05, 0.3]], // a boot into wood: heavy thud, a little crack
   palletBreak: [['noise', 1400, 300, 0, 0.3, 0.8], ['square', 180, 70, 0.05, 0.2, 0.4]],
   blind: [['sawtooth', 1200, 300, 0, 0.35, 0.3]],
