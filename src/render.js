@@ -153,13 +153,13 @@ const leg = (ctx, y, L) => { // leg over the torso, light edge: readable in the 
   ctx.fillStyle = '#5a4a44'; ctx.fillRect(0.05 + L - 0.04, y - 0.06, 0.16, 0.3); ctx.strokeRect(0.05 + L - 0.04, y - 0.06, 0.16, 0.3); // boot
 };
 
-// hunter vault (DBD): 0-.35 first leg swings over to the far side, torso stays near, hands on the frame; .35-.65 torso crosses;
+// he straightens at the end. D = from..to distance; the sill is at local x = D (0.5 - p). Returns torso x/tilt and feet.
 // .65-1 second leg follows and he straightens. D = from..to distance; the sill is at local x = D (0.5 - p). Returns torso x/tilt, feet, hands.
 function hunterVaultPose(p, D) {
   const sill = D * (0.5 - p), k = (a, b) => sm((p - a) / (b - a));
   const tx = 0; // torso stays on the real position: the game glides him over the sill
-  const a0 = lerp(tx + 0.15, sill + 0.35, k(0, 0.35)), b0 = Math.min(tx + 0.15, sill - 0.35); // legs <= ~0.75 tile
-  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.75, 1)), lerp(b0, tx + 0.25, k(0.65, 1))], sill, hands: 1 - sm((p - 0.6) / 0.12) }; // planted on the frame ~0-.6
+  const a0 = lerp(tx + 0.15, sill, k(0, 0.3)), b0 = Math.min(tx + 0.15, sill - 0.35); // first foot steps onto the sill beam (world-anchored), the other stays near
+  return { tx, tilt: p < 0.65 ? 0.5 : 0.5 * (1 - k(0.65, 1)), feet: [lerp(a0, tx + 0.25, k(0.6, 0.85)), lerp(b0, tx + 0.25, k(0.6, 1))] }; // no hands: he vaults on his legs, cleaver hanging
 }
 
 export function drawHunter(ctx, s, reduced, T) {
@@ -182,10 +182,6 @@ export function drawHunter(ctx, s, reduced, T) {
       leg(ctx, 0.12, 0.35 + 0.55 * kick);
     }
     ctx.restore();
-    if (v) { // both hands on the frame; the cleaver is put away
-      if (vpose.hands > 0) for (const y of [-0.42, 0.42]) { const hx = vpose.tx + 0.05 + Math.max(-0.6, Math.min(0.6, vpose.sill - vpose.tx - 0.05)) * vpose.hands; seg(ctx, vpose.tx + 0.05, y * 0.9, hx, y, 0.13, PALETTE.hunter); ctx.fillStyle = PALETTE.bone; ctx.beginPath(); ctx.arc(hx, y, 0.08, 0, 7); ctx.fill(); } // hands on the frame
-      return;
-    }
     // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
     const t = s.now - h.recoverStart, SW = CONFIG.SWING_TIME, UP = -1.22, DOWN = 1.22, R = 0.8; // 70 deg
     const swinging = !lunge && t >= 0 && t < SW && s.now < h.recoverUntil, k = swinging ? t / SW : 0;
