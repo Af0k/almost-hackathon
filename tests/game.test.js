@@ -141,7 +141,7 @@ test('quiz: starts only with editor open, timeout counts as wrong', () => {
   g.now = g.quiz.until; step(g, { ...idle, editorGenId: 'g0' }, 0.05);
   assert.equal(g.noises.length >= 1, true);
   const h = mk({ questions: q }); h.quiz = { question: q[0], until: 99 };
-  answerQuiz(h, true); assert.equal(h.quiz, null); assert.equal(h.noises.length, 0);
+  answerQuiz(h, true); assert.equal(h.quiz, null); assert.equal(h.noises.length, 0); assert.ok(h.events.some((e) => e.type === 'quizOk'));
   assert.equal(h.events.filter((e) => e.type === 'failBang').length, 0);
   h.quiz = { question: q[0], until: 99 }; answerQuiz(h, false);
   assert.equal(h.events.filter((e) => e.type === 'failBang').length, 1, 'the player hears the failure too');

@@ -84,7 +84,7 @@ export function applyRunResult(s, genId, r) {
 
 export function answerQuiz(s, correct) {
   s.quiz = null;
-  if (!correct) failNoise(s);
+  if (correct) s.events.push({ type: 'quizOk' }); else failNoise(s);
 }
 
 const setTask = (s, g, task) => { g.task = task; g.code = task.buggy; };
