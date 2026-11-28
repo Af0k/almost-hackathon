@@ -62,7 +62,7 @@ export async function showTaskList(tasks, solvedIds) {
   return i ? tasks[i - 1] : null;
 }
 
-export const showHowTo = (sections) => pick(`<h2>Як грати</h2><div class="howto">${sections.map((s) => `<h3>${esc(s.title)}</h3><p>${esc(s.text)}</p>`).join("")}</div><p><button data-v="">Меню</button></p>`);
+export const showHowTo = (sections) => pick(`<h2>Як грати</h2><div class="howto">${sections.map((s) => `<h3>${esc(s.title)}</h3>${Array.isArray(s.text) ? `<ul>${s.text.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>${esc(s.text)}</p>`}`).join("")}</div><p><button data-v="">Меню</button></p>`);
 
 export function choosePerks() {
   return new Promise((resolve) => {
