@@ -68,8 +68,8 @@ test('hunter breaks a dropped pallet in his way in 2.5 s, then the tile is free'
   assert.ok(!types(again).includes('palletDrop'), 'single use');
 });
 
-test('survivor vaults a dropped pallet: fast 1.1 s with Shift held, else slow 2 s (a climb, DBD), never medium; fast is noisy', () => {
-  assert.equal(CONFIG.PALLET_VAULT_TIME_FAST, 1.1); assert.equal(CONFIG.PALLET_VAULT_TIME_SLOW, 2); assert.equal(CONFIG.PALLET_BREAK_TIME, 2.34);
+test('survivor vaults a dropped pallet: fast 0.8 s with Shift held, else slow 1.4 s (a climb), never medium; fast is noisy', () => {
+  assert.equal(CONFIG.PALLET_VAULT_TIME_FAST, 0.8); assert.equal(CONFIG.PALLET_VAULT_TIME_SLOW, 1.4); assert.equal(CONFIG.PALLET_BREAK_TIME, 2.34);
   const vaultAt = (vy, run = false) => { const g = mk(); drop(g); g.survivor.vy = 0; g.survivor.vx = vy; step(g, { ...SPACE, run }, 0.05); return g; };
   const fast = vaultAt(0, true); // Shift alone is enough, standing or at any angle
   assert.equal(fast.survivor.vault.kind, 'fast');
