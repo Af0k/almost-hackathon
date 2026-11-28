@@ -8,7 +8,7 @@ export const CONFIG = {
   VAULT_FAST_SPEED_FRAC: 0.9,
   VAULT_MOMENTUM_TIME: 0.2, // s after a run stops (e.g. at the sill) that a fast vault still counts
   HUNTER_SPEED: 4.6 * PACE,
-  EASY_SPEED_MULT: 0.85, // easy: he walks 15 % slower (the lunge is untouched)
+  EASY_SPEED_MULT: 0.92, // easy: he walks 8 % slower, still faster than a running survivor (0.85 was slower) (the lunge is untouched)
   EASY_HUNTER_DELAY: 45, // easy: s after the start before he exists on the map
   HUNTER_ACCEL_TIME: 0.25,
   HASTE_MULT: 1.5, // 150 % (DBD Sprint Burst); runs and walks
