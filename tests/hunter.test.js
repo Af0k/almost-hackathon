@@ -537,7 +537,7 @@ test('hide: light turned away until the ambush', () => {
     tick(o, now);
     if (o.h.lunge) { lungeAt = now; break; }
     if (canWalk(o.map, o.h, s, R0) && Math.hypot(s.x - o.h.x, s.y - o.h.y) <= CONFIG.LUNGE_RANGE) openAt ??= now;
-    else if (!canWalk(o.map, o.h, s, R0)) {
+    else if (!canWalk(o.map, o.h, s, R0) && !hasLineOfSight(o.map, s, o.h)) { // he hides it only while the survivor cannot see him
       assert.equal(o.h.trick?.kind, 'hide');
       assert.ok((s.x - o.h.x) * o.h.face.x + (s.y - o.h.y) * o.h.face.y < 0, `light on him at ${now}`);
     }
@@ -623,4 +623,12 @@ test('hunter vault: facing is locked along the vault, even with a hide trick', (
   Object.assign(o.h, { state: 'chase', trick: { kind: 'hide', since: 0 }, vault: { from: { x: 2.5, y: 1.5 }, to: { x: 2.5, y: 3.5 }, start: 0, until: 1 } });
   tick(o, 0.1);
   assert.ok(Math.abs(o.h.face.y - 1) < 1e-9, JSON.stringify(o.h.face));
+});
+
+test('hide: the light turns away only while the survivor cannot see him', () => {
+  const room = ['#########', '#...W...#', '#...#...#', '#.......#', '#########'];
+  const o = mk(room, 2.5, 1.5, 6.5, 1.5); // a window between them: no straight walk (a loop), but he is in plain view
+  Object.assign(o.h, { state: 'chase', trick: { kind: 'hide', since: 0 }, dir: { x: 1, y: 0 } });
+  tick(o, 0.1);
+  assert.ok(o.h.face.x > 0, `in plain view he keeps his light on: ${JSON.stringify(o.h.face)}`);
 });

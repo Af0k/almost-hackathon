@@ -105,7 +105,10 @@ const crosses = (a, b, p) => { // segment a -> b passes the pallet tile
 const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 // the body stops at a window, the blow reaches over its sill
-const over = (map, a, b, ch) => [0.25, 0.5, 0.75].some((t) => map.tiles[Math.floor(a.y + (b.y - a.y) * t)]?.[Math.floor(a.x + (b.x - a.x) * t)] === ch);
+const over = (map, a, b, ch) => { // the centre of a ch tile between a and b, or null
+  for (const t of [0.25, 0.5, 0.75]) { const x = Math.floor(a.x + (b.x - a.x) * t), y = Math.floor(a.y + (b.y - a.y) * t); if (map.tiles[y]?.[x] === ch) return { x: x + 0.5, y: y + 0.5 }; }
+  return null;
+};
 
 function stepToward(h, map, t, speed, dt, accel = CONFIG.HUNTER_SPEED / CONFIG.HUNTER_ACCEL_TIME) {
   const d = dist(h, t), from = { x: h.x, y: h.y };
@@ -193,19 +196,19 @@ export function blindHunter(h, map, from, now, until) {
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
 }
 
-// the light points where he walks, except while he hides it from the survivor on a loop; a vault locks it over the sill (DBD)
-function look(h, s) {
+// the light points where he walks, except while he hides it from a survivor who cannot see him; a vault locks it over the sill (DBD)
+function look(h, s, map) {
   if (h.state !== 'chase') h.trick = null;
   const v = h.vault, vm = v && dist(v.from, v.to);
   if (vm > 1e-9) { h.face = { x: (v.to.x - v.from.x) / vm, y: (v.to.y - v.from.y) / vm }; return; }
   const m = dist(h, s);
-  h.face = h.trick?.kind === 'hide' && m > 1e-9 ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
+  h.face = h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
 }
 
 export function updateHunter(h, world, now, dt, rng) {
-  look(h, world.survivor);
+  look(h, world.survivor, world.map);
   const had = h.vault, events = update(h, world, now, dt, rng);
-  look(h, world.survivor);
+  look(h, world.survivor, world.map);
   if (h.vault && !had) events.push({ type: 'hunterVault' });
   return events;
 }
@@ -231,7 +234,7 @@ function update(h, world, now, dt, rng) {
     const reach = CONFIG.ATTACK_HIT_RANGE + (over(map, h, s, 'W') || over(map, h, s, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
     const close = dist(h, s) <= reach && hasLineOfSight(map, h, s);
     if (close || now >= h.lunge.until) {
-      events.push({ type: close ? 'hit' : 'miss', viaWindow: over(map, h, s, 'W') });
+      events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, s, 'W') });
       h.recoverStart = now; h.bloody = close;
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
       h.lunge = null;
@@ -283,8 +286,9 @@ function update(h, world, now, dt, rng) {
     const avoid = (x, y) => (detour && blocked(x, y)) || (cut && cut.has(`${x},${y}`)); // a live pallet and the faked short side
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
+    const overD = over(map, h, s, 'D'); // his body stops at its near edge
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) ) { // in range he swings, over a pallet too (DBD); respect only governs the approach
+    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing)  && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
