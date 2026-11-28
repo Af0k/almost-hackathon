@@ -12,12 +12,18 @@ export function dropPallet(s) {
 
 // Each tick: at half of the drop the pallet lands, then the survivor is free at the end.
 export function updateDrop(s) {
-  const l = s.linger;
-  if (l && (s.now >= l.until || stun(s, l))) s.linger = null;
+  checkLinger(s);
   const d = s.survivor.drop;
   if (!d) return;
   if (!d.fell && s.now >= d.start + CONFIG.PALLET_DROP_TIME / 2 - 1e-9) { d.fell = true; landPallet(s, d); }
   if (s.now >= d.until - 1e-9) s.survivor.drop = null;
+}
+
+// A freshly landed pallet stays live PALLET_LINGER: stuns a hunter who walks or lunges into its zone. Returns true if stunned.
+export function checkLinger(s) {
+  const l = s.linger, hit = !!l && s.now < l.until && stun(s, l);
+  if (l && (s.now >= l.until || hit)) s.linger = null;
+  return hit;
 }
 
 // Stuns a hunter in the zone unless he is on the dropping survivor's side of the pallet. Returns true if stunned.

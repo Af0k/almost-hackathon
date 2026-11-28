@@ -147,3 +147,16 @@ test('same side as the survivor: no stun at landing nor during the linger', () =
   assert.ok(!types(g).includes('palletStun'));
   assert.equal(g.hunter.stunUntil, Infinity);
 });
+
+test('a lunge that enters the zone of a pallet landing this tick is stunned, it does not hit across it', () => {
+  const g = mk();
+  step(g, SPACE, 0.05); // drop starts; lands at start + PALLET_DROP_TIME / 2
+  while (g.now + 0.05 < g.survivor.drop.start + CONFIG.PALLET_DROP_TIME / 2 - 1e-9) step(g, idle, 0.05);
+  Object.assign(g.hunter, { x: 4.5 + CONFIG.PALLET_STUN_RADIUS + 0.02, stunUntil: -Infinity, state: 'chase', lastSeen: { x: 3.5, y: 1.5 }, lastSeenAt: g.now, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
+  g.hunter.lunge = { until: g.now + CONFIG.LUNGE_TIME, accel: Infinity };
+  g.events.length = 0;
+  step(g, idle, 0.05); // the pallet lands with him just outside the zone, then his lunge carries him in
+  step(g, idle, 0.05);
+  assert.equal(g.map.tiles[1][4], 'D');
+  assert.ok(!types(g).includes('hit') && types(g).includes('palletStun'), types(g).join(','));
+});

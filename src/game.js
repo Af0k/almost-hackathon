@@ -3,7 +3,7 @@ import { createSurvivor, updateSurvivor, updateAction, hitSurvivor } from './sur
 import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
-import { dropPallet, updateDrop } from './pallets.js';
+import { checkLinger, dropPallet, updateDrop } from './pallets.js';
 import { updateScratches } from './scratches.js';
 
 const NOISE_KEEP = 10;
@@ -197,7 +197,9 @@ export function step(s, input, dt) {
   teammates(s, input, dt);
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
-  for (const e of updateHunter(s.hunter, world, s.now, dt, s.rng)) {
+  const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
+  if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
+  for (const e of s.hunter.stunUntil > s.now ? hev.filter((e) => e.type !== 'hit' && e.type !== 'miss') : hev) {
     if (e.type === 'miss') s.events.push({ type: 'miss' });
     if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
     else if (e.type === 'break') breakGenerator(s, e.genId);
