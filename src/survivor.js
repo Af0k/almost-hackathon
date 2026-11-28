@@ -37,7 +37,8 @@ export function vaultPlan(s, map, ws, now) {
   const fast = (isFast(s.vx, s.vy) || (s.fastV && now - s.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME && isFast(s.fastV.vx, s.fastV.vy))) &&
     (s.runup ?? 0) + Math.hypot(sill.x - from.x, sill.y - from.y) >= CONFIG.VAULT_FAST_RUNUP; // DBD: a fast vault needs a run-up, not a dash round the corner
   const kind = pal ? (s.shift ? 'fast' : 'slow') : fast ? 'fast' : speed <= s.walkSpeed + 1e-6 ? 'slow' : 'medium';
-  const time = { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
+  const time = pal ? (kind === 'fast' ? CONFIG.PALLET_VAULT_TIME_FAST : CONFIG.PALLET_VAULT_TIME_SLOW)
+    : { fast: CONFIG.VAULT_TIME_FAST, medium: CONFIG.VAULT_TIME_MEDIUM, slow: CONFIG.VAULT_TIME_SLOW }[kind];
   // approach to the sill at running (fast) or current/walking pace, then the fixed crossing time
   const sillAt = now + Math.hypot(sill.x - from.x, sill.y - from.y) / (kind === 'fast' ? CONFIG.SURVIVOR_SPEED : Math.max(speed, s.walkSpeed));
   return { from, to, start: now, sillAt, until: sillAt + time, sill, key: t.key, kind, pallet: pal };

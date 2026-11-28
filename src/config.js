@@ -30,7 +30,9 @@ export const CONFIG = {
   PALLET_DROP_TIME: 0.5, // the drop is an action; the tile falls and the stun lands at half of it
   PALLET_STUN_TIME: 2,
   PALLET_LINGER: 0.3, // after landing the stun zone stays live this long (once per drop)
-  PALLET_BREAK_TIME: 2.5,
+  PALLET_BREAK_TIME: 2.34, // DBD
+  PALLET_VAULT_TIME_FAST: 1.1, // survivor climbs a dropped pallet (DBD), slower than a window, so a swing can land mid-vault
+  PALLET_VAULT_TIME_SLOW: 2,
   PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
   PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour
   PALLET_PRESSURE_CHANCE: 0.4, // per live pallet encounter: he rushes it anyway
