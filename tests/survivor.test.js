@@ -324,3 +324,12 @@ test('fast vault counts the run-up: a long run ending at the sill is fast, a sho
   updateSurvivor(s, { dx: 0, dy: 1, run: true, vault: true }, big, createWindowState(), 0, 0.05);
   assert.equal(s.vault?.kind, 'medium', 'full speed but no run-up: just came round a corner');
 });
+
+test('haste speeds up walking too: Shift released during a sprint still walks HASTE_MULT faster', () => {
+  const s = createSurvivor({ x: 1.5, y: 1.5 }); s.hasteUntil = 99;
+  run(s, { dx: 1, dy: 0, run: false }, corridor, createWindowState(), 0, 1);
+  near(s.spd, CONFIG.SURVIVOR_WALK_SPEED * CONFIG.HASTE_MULT, 1e-6);
+  s.hasteUntil = 0;
+  run(s, { dx: 1, dy: 0, run: false }, corridor, createWindowState(), 1, 1);
+  near(s.spd, CONFIG.SURVIVOR_WALK_SPEED, 1e-6);
+});
