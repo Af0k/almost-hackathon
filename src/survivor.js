@@ -56,7 +56,10 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
     }
     return;
   }
-  if (input.vault) { s.vault = vaultPlan(s, map, ws, now); if (s.vault) return; }
+  if (input.vault) {
+    s.vault = vaultPlan(s, map, ws, now);
+    if (s.vault) { const v = s.vault, m = Math.hypot(v.to.x - v.from.x, v.to.y - v.from.y); if (m > 1e-9) s.dir = { x: (v.to.x - v.from.x) / m, y: (v.to.y - v.from.y) / m }; return; } // faces the jump, as in DBD
+  }
   const len = Math.hypot(input.dx, input.dy);
   const sp = len ? (input.run ? CONFIG.SURVIVOR_SPEED * (now < s.hasteUntil ? CONFIG.HASTE_MULT : 1) : s.walkSpeed) : 0;
   // inertia on the intended speed `spd` only: direction follows the keys at once, a sharp turn cuts it by (1 + cos) / 2;

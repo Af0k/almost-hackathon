@@ -605,3 +605,16 @@ test('a runner is still hit when the hunter comes in 20° off his line, at 60 fp
   const { ev } = run(h, world, 0, 0.6, 1 / 60, () => { world.survivor.x += CONFIG.SURVIVOR_SPEED / 60; });
   assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
+
+test('hunter vault: facing is locked along the vault, even with a hide trick', () => {
+  const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 99, 99, { noises: [{ x: 2.5, y: 3.5, t: 0.01, radius: Infinity }] });
+  world.map.tiles[1][1] = '#'; world.map.tiles[1][3] = '#'; world.map.tiles[3][1] = '#'; world.map.tiles[3][3] = '#';
+  h.dir = { x: 1, y: 0 };
+  const faces = [];
+  run(h, world, 0, 4, 0.05, () => { if (h.vault) faces.push({ ...h.face }); });
+  assert.ok(faces.length > 0 && faces.every((f) => Math.abs(f.x) < 1e-9 && Math.abs(f.y - 1) < 1e-9), JSON.stringify(faces[0]));
+  const o = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 3.5, 1.5);
+  Object.assign(o.h, { state: 'chase', trick: { kind: 'hide', since: 0 }, vault: { from: { x: 2.5, y: 1.5 }, to: { x: 2.5, y: 3.5 }, start: 0, until: 1 } });
+  tick(o, 0.1);
+  assert.ok(Math.abs(o.h.face.y - 1) < 1e-9, JSON.stringify(o.h.face));
+});

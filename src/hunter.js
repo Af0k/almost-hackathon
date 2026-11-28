@@ -193,9 +193,11 @@ export function blindHunter(h, map, from, now, until) {
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
 }
 
-// the light points where he walks, except while he hides it from the survivor on a loop
+// the light points where he walks, except while he hides it from the survivor on a loop; a vault locks it over the sill (DBD)
 function look(h, s) {
   if (h.state !== 'chase') h.trick = null;
+  const v = h.vault, vm = v && dist(v.from, v.to);
+  if (vm > 1e-9) { h.face = { x: (v.to.x - v.from.x) / vm, y: (v.to.y - v.from.y) / vm }; return; }
   const m = dist(h, s);
   h.face = h.trick?.kind === 'hide' && m > 1e-9 ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
 }

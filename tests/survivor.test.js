@@ -299,3 +299,12 @@ test('medium and slow vaults add the approach at walking pace to their crossing 
   near(m.until - m.sillAt, CONFIG.VAULT_TIME_MEDIUM, 1e-9); assert.ok(m.sillAt - m.start <= 0.95 / w + 1e-9);
   near(sl.until - sl.sillAt, CONFIG.VAULT_TIME_SLOW, 1e-9); near(sl.sillAt - sl.start, 0.95 / w, 1e-9);
 });
+
+test('vault turns the survivor along the jump, and keys cannot turn him during it', () => {
+  const s = createSurvivor({ x: 2.5, y: 1.7 }); s.dir = { x: 1, y: 0 };
+  updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.05);
+  assert.ok(s.vault);
+  near(s.dir.x, 0); near(s.dir.y, 1);
+  updateSurvivor(s, { dx: -1, dy: 0 }, vmap, createWindowState(), 0.1, 0.05);
+  near(s.dir.x, 0); near(s.dir.y, 1);
+});
