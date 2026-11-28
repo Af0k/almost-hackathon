@@ -30,6 +30,9 @@ export const CONFIG = {
   PALLET_STUN_TIME: 2,
   PALLET_LINGER: 0.3, // after landing the stun zone stays live this long (once per drop)
   PALLET_BREAK_TIME: 2.5,
+  PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
+  PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour
+  PALLET_PRESSURE_CHANCE: 0.4, // per live pallet encounter: he rushes it anyway
   WINDOW_VAULT_LIMIT: 3,
   WINDOW_VAULT_WINDOW: 60,
   WINDOW_LOCK_TIME: 30,

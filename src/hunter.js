@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { canWalk, findPath, hasLineOfSight, isSolid, moveWithCollision } from './map.js';
+import { canWalk, findPath, hasLineOfSight, isHoriz, isSolid, moveWithCollision } from './map.js';
 
 const BREAK_TIME = 1.8, LOOK_INVESTIGATE = 4;
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, swingVault: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false,
+  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false, respectSince: null, palletRoll: null,
 });
 
 // where to run while he sees the survivor: the landing of a vault, else up to INTERCEPT_LEAD s ahead, clipped to walkable floor
@@ -50,9 +50,9 @@ export const hunterCost = (map) => (x, y) => {
 };
 
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
-function advance(h, map, goal, now, dt, speed) {
+function advance(h, map, goal, now, dt, speed, blocked) {
   const slow = speed < CONFIG.HUNTER_SPEED; // cleaning the weapon: walk only, wait at a window or pallet
-  const path = findPath(map, h, goal, undefined, hunterCost(map));
+  const path = findPath(map, h, goal, blocked, hunterCost(map));
   if (!path) return 'nopath';
   h.path = path;
   if (path.length && map.tiles[Math.floor(path[0].y)][Math.floor(path[0].x)] === 'W') {
@@ -78,6 +78,21 @@ function advance(h, map, goal, now, dt, speed) {
   stepToward(h, map, t, speed, dt);
   return 'moving';
 }
+
+// the standing pallet the survivor could drop on him (DBD): one pressure roll per encounter; null if he may rush it
+function livePallet(h, map, s, now, rng) {
+  const p = map.pallets.filter((q) => map.tiles[Math.floor(q.y)][Math.floor(q.x)] === 'P' && dist(q, s) <= CONFIG.PALLET_THREAT_RADIUS).sort((a, b) => dist(a, s) - dist(b, s))[0];
+  if (!p) { h.palletRoll = null; h.respectSince = null; return null; }
+  if (h.palletRoll?.key !== p.key) { h.palletRoll = { key: p.key, pressure: rng() < CONFIG.PALLET_PRESSURE_CHANCE }; h.respectSince = null; }
+  if (h.palletRoll.pressure || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
+  return p;
+}
+const crosses = (a, b, p) => { // segment a -> b passes the pallet tile
+  const n = Math.ceil(dist(a, b) / 0.1);
+  for (let i = 0; i <= n; i++) if (Math.floor(a.x + (b.x - a.x) * i / n) === Math.floor(p.x) && Math.floor(a.y + (b.y - a.y) * i / n) === Math.floor(p.y)) return true;
+  return false;
+};
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
 // the body stops at a window, the blow reaches over its sill
 const over = (map, a, b, ch) => [0.25, 0.5, 0.75].some((t) => map.tiles[Math.floor(a.y + (b.y - a.y) * t)]?.[Math.floor(a.x + (b.x - a.x) * t)] === ch);
@@ -215,16 +230,27 @@ function update(h, world, now, dt, rng) {
     const d = dist(h, s), v = s.vault, a = sees ? aimPoint(h, s, map) : s;
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
+    const p = livePallet(h, map, s, now, rng), goal = sees ? a : h.lastSeen;
+    const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y };
+    const detour = p && findPath(map, h, goal, blocked, hunterCost(map)) !== null;
+    const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
+    const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D')) { // a dropped pallet must be broken, not swung over
+    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !over(map, h, s, 'D') && !(p && crosses(h, s, p))) { // a dropped pallet must be broken, not swung over
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.max(0, CONFIG.LUNGE_SPEED - Math.hypot(h.pvx, h.pvy)) / CONFIG.LUNGE_RAMP_TIME }; // full speed in LUNGE_RAMP_TIME from any start, even a standstill
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
-    } else if (sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS)) stepToward(h, map, a, speed, dt);
+    } else if (sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
     else {
-      const r = advance(h, map, sees ? a : h.lastSeen, now, dt, speed);
+      const r = advance(h, map, goal, now, dt, speed, detour ? blocked : undefined);
       if (r === 'nopath') toPatrol(h, world, rng);
       else if (r === 'arrived' && !sees) startSearch(h, map, now); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
+    }
+    const R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;
+    if (hold && !h.lunge && cheb(h, p) < R && cheb(h, p) < cheb(from, p)) { // wait outside the stun zone, facing the survivor
+      Object.assign(h, from); h.vx = h.vy = 0; h.vault = null; h.breaking = null;
+      const m = dist(h, s); if (m > 1e-9) h.dir = { x: (s.x - h.x) / m, y: (s.y - h.y) / m };
+      h.respectSince ??= now;
     }
     return events;
   }

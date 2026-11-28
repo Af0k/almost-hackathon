@@ -452,3 +452,46 @@ test('chase: cuts ahead of a crossing runner', () => {
   CONFIG.INTERCEPT_LEAD = 0;
   try { assert.ok(withLead > go() + 0.05, `lead ${withLead}`); } finally { CONFIG.INTERCEPT_LEAD = lead; }
 });
+
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+test('pallet respect: detours instead of entering the stun zone', () => {
+  const { h, world } = mk(['#######', '#.....#', '#.###.#', '#..P..#', '#######'], 1.5, 3.5, 4.5, 3.5);
+  const P = { x: 3.5, y: 3.5 };
+  let near = Infinity, top = Infinity, best = Infinity;
+  run(h, world, 0, 3, 0.05, () => { near = Math.min(near, cheb(h, P)); top = Math.min(top, h.y); best = Math.min(best, Math.hypot(h.x - 4.5, h.y - 3.5)); });
+  assert.ok(near > CONFIG.PALLET_STUN_RADIUS, `entered the stun zone: ${near}`);
+  assert.ok(top < 2 && best < 2, `detour ${top} ${best}`);
+});
+
+test('pallet respect: no detour → waits, then commits', () => {
+  const { h, world } = mk(['####################', '#.........P........#', '####################'], 1.5, 1.5, 11.5, 1.5);
+  const P = { x: 10.5, y: 1.5 }, R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;
+  let since = null, tIn = null, minOut = Infinity;
+  const { ev } = run(h, world, 0, 8, 0.05, (now) => {
+    since ??= h.respectSince;
+    if (tIn === null && cheb(h, P) < R - 1e-9) tIn = now; else if (tIn === null) minOut = Math.min(minOut, cheb(h, P));
+  });
+  assert.ok(since !== null && tIn !== null, `${since} ${tIn}`);
+  assert.ok(minOut >= R - 1e-9, `${minOut}`);
+  assert.ok(Math.abs(tIn - since - CONFIG.PALLET_RESPECT_TIME) <= 0.1, `waited ${tIn - since}`);
+  assert.ok(ev.some((e) => e.type === 'hit') || h.x > 11, 'passes the tile');
+});
+
+test('pallet respect: survivor far from the pallet → walks through it', () => {
+  const { h, world } = mk(['####################', '#......P...........#', '####################'], 4.5, 1.5, 10.5, 1.5);
+  let over = false;
+  run(h, world, 0, 2, 0.05, () => { if (Math.floor(h.x) === 7) over = true; });
+  assert.ok(over);
+});
+
+test('pallet respect: no lunge across a live pallet; pressure roll (rng 0.1) lunges, respect roll (rng 0.9) does not', () => {
+  const go = (r) => {
+    const { h, world } = mk(['####################', '#.........P........#', '####################'], 9.3, 1.5, 11.0, 1.5);
+    updateHunter(h, world, 0, 0.05, () => r);
+    return !!h.lunge;
+  };
+  assert.equal(go(0.1), true);
+  assert.equal(go(0.9), false);
+  assert.equal(go(0.5), false);
+});
