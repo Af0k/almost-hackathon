@@ -723,3 +723,19 @@ test('loop guess: he bets on the side the survivor runs to, or double-thinks the
   assert.ok(go([0.1, 0.1]) > 5, 'follow: east'); // 0.1: plain trick; 0.1 < GUESS_FOLLOW_CHANCE
   assert.ok(go([0.1, 0.9]) < 4, 'double-think: west');
 });
+
+test('lost sight: runs on to where the survivor should be, not to the last seen point; never through a wall', () => {
+  const go = (rows, sx) => {
+    const { h, world } = mk(rows, 1.5, 1.5, sx, 1.5);
+    const s = world.survivor; s.vx = CONFIG.SURVIVOR_SPEED;
+    let now = 0;
+    for (; now < 0.5; now += 0.05) { s.x += s.vx * 0.05; updateHunter(h, world, now, 0.05, rng); } // seen running east
+    const L = { ...h.lastSeen }; s.x = 99; s.y = 99; // gone
+    for (const t = now + 0.6; now < t; now += 0.05) updateHunter(h, world, now, 0.05, rng);
+    return { L, end: h.path?.at(-1) ?? h };
+  };
+  const open = go(['#'.repeat(30), '#' + '.'.repeat(28) + '#', '#'.repeat(30)], 4.5);
+  assert.ok(open.end.x > open.L.x + 1, `goal ${open.end.x} last seen ${open.L.x}`);
+  const wall = go(['#'.repeat(12), '#' + '.'.repeat(10) + '#', '#'.repeat(12)], 7.5); // runs into the east wall
+  assert.ok(wall.end.x <= 10.5, `goal ${wall.end.x}`);
+});
