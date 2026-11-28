@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const MAP = { failBang: 'failBang', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', reveal: 'reveal', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak' };
+const MAP = { failBang: 'failBang', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', miss: 'miss', reveal: 'reveal', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak' };
 
 export function beatInterval(d) {
   if (d > CONFIG.TERROR_RADIUS) return null;

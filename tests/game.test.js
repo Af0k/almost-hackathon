@@ -538,3 +538,11 @@ test('teammates: stops a regression', () => {
   chaseFor(g, 40.1);
   assert.equal(gen.stage, 2); assert.equal(gen.regressing, false);
 });
+
+test('a missed lunge pushes a miss sound event', () => {
+  const g = mk({ rng: () => 0.5 });
+  g.survivor.x = 10.5; g.survivor.y = 20.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 20.5; g.hunter.dir = { x: -1, y: 0 };
+  let misses = 0;
+  for (let i = 0; i < 30; i++) { if (g.hunter.lunge) g.survivor.x -= 0.4; step(g, idle, 0.05); misses += events(g, 'miss').length; g.events.length = 0; } // dodges away during the lunge
+  assert.equal(misses, 1);
+});

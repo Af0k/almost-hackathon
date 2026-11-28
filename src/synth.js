@@ -5,7 +5,8 @@ const SOUNDS = {
   heartbeat: [['sine', 60, 40, 0, 0.12, 1], ['sine', 55, 38, 0.18, 0.14, 0.8]],
   moan: [['sawtooth', 150, 90, 0, 0.5, 0.35]],
   hit: [['noise', 600, 200, 0, 0.25, 0.9], ['sine', 120, 50, 0, 0.3, 0.8]],
-  swing: [['noise', 3000, 800, 0, 0.18, 0.5]],
+  swing: [['noise', 3500, 700, 0, 0.35, 0.9], ['sawtooth', 220, 110, 0, 0.25, 0.25]], // a heavy whoosh: louder and longer than before, so the lunge is heard
+  miss: [['noise', 900, 250, 0, 0.25, 0.6], ['sawtooth', 130, 80, 0.05, 0.4, 0.35]], // blade into air, then a grunt
   hitWindow: [['noise', 2500, 600, 0, 0.3, 0.8], ['square', 160, 60, 0, 0.2, 0.5]],
   vaultFast: [['noise', 900, 300, 0, 0.3, 1], ['square', 140, 60, 0, 0.3, 0.8], ['sine', 90, 45, 0, 0.3, 1]],
   vaultMedium: [['noise', 900, 300, 0, 0.3, 0.5], ['square', 140, 60, 0, 0.3, 0.4], ['sine', 90, 45, 0, 0.3, 0.5]],
