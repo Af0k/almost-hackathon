@@ -284,7 +284,7 @@ function update(h, world, now, dt, rng) {
       if (m > 0.01) h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m }; // heard moving: the prediction follows the sound, not a stale sighting
       h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now;
     }
-    if (h.trick && (walk || now - h.lastSeenAt > 1)) { // the loop is over
+    if (h.trick && (walk || d > CONFIG.LOOP_RADIUS || now - h.lastSeenAt > 1)) { // the loop is over
       if (h.trick.kind === 'hide' && walk && d <= CONFIG.LUNGE_RANGE) { h.face = { x: (s.x - h.x) / d, y: (s.y - h.y) / d }; sees = canSee(h, s, map); } // ambush: light on him at once
       h.trick = null;
     }
@@ -301,7 +301,7 @@ function update(h, world, now, dt, rng) {
     }
     if (known) h.goal = goal;
     else if (h.goal && now - h.lastSeenAt < CONFIG.HUNTER_REACTION) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
-    if (!h.trick && known && !walk) trick(h, map, goal, now, rng);
+    if (!h.trick && known && !walk && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
     if (h.trick?.kind === 'plain' && known && !walk) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;
       if (!h.trick.side && m > 0.1) h.trick.side = { x: f * s.vx / m, y: f * s.vy / m }; // fixed once: a reversal can beat his bet

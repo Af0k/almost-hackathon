@@ -782,3 +782,11 @@ test('chase: a survivor dancing on the CHASE_HEAR_RADIUS edge behind a wall does
     assert.ok(net > 0.3, `stood still from tick ${i}: ${net.toFixed(2)}`);
   }
 });
+
+test('no loop trick on a survivor seen beyond CHASE_HEAR_RADIUS across a window', instant(() => {
+  const o = chasing(mk(['############', '#....W.....#', '############'], 1.5, 1.5, 8.5, 1.5));
+  o.h.face = { x: 1, y: 0 };
+  tick(o, 0);
+  assert.ok(canSee(o.h, o.world.survivor, o.map));
+  assert.equal(o.h.trick, null);
+}));
