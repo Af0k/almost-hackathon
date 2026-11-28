@@ -37,9 +37,25 @@
   .box .msg:not(.err) { color:var(--muted); }
   .box .msg:not(.err):empty::after { content:"█"; color:var(--accent); animation:blink 1s steps(1) infinite; }
   .box:has(.perks) { max-width:900px; max-height:92vh; overflow:auto; }
-  .box:has(.howto) { max-height:92vh; overflow:auto; }
+  .box:has(.howto) { max-width:1000px; width:96%; height:min(92vh, 660px); overflow:hidden; }
+  .howto { flex:1; min-height:0; display:flex; flex-direction:column; gap:10px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; }
+  .tabs button { border-bottom:3px solid transparent; }
+  .tabs button[aria-selected="true"] { border-bottom-color:var(--accent); color:var(--accent); background:#2e3547; }
+  .hbody { flex:1; min-height:0; display:grid; grid-template-columns:55fr 45fr; gap:18px; }
+  .hbody.wide { grid-template-columns:1fr; }
+  .htext { overflow:auto; min-height:0; padding-right:8px; }
+  .hpic { align-self:center; }
+  .hpic[hidden] { display:none; }
+  .hpic canvas { width:100%; height:auto; display:block; border:1px solid var(--line); border-radius:4px; }
   .howto ul { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:4px; }
   .howto h3 { margin:12px 0 2px; color:var(--accent); font-size:16px; }
+  .howto h3:first-child { margin-top:0; }
+  .hint { color:var(--muted); font-size:13px; margin-left:10px; }
+  .keys { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .key { display:flex; flex-direction:column; gap:4px; align-items:flex-start; padding:8px; background:var(--panel2); border:1px solid var(--line); border-radius:4px; font-size:13px; color:var(--muted); }
+  .cluster { line-height:1; }
+  kbd { display:inline-block; min-width:34px; margin:1px; padding:6px 8px; text-align:center; font:bold 14px var(--mono); color:var(--fg); background:#262c3b; border:1px solid var(--line); border-bottom-width:3px; border-radius:4px; }
   .perks { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:8px; }
   .perks button { text-align:left; padding:8px 10px; line-height:1.3; font-size:14px; }
   .perks button strong { display:block; color:var(--accent); margin-bottom:2px; }
@@ -47,7 +63,7 @@
   .err { color:var(--bad); }
   .box:has(.msg.err) { border-left-color:var(--blood); }
   @keyframes blink { 50% { opacity:0; } }
-  @media (max-width:900px) { #app { flex-direction:column; } #editor { flex:0 0 50%; border-left:0; border-top:3px solid var(--accent); } .overlay.right { left:0; } }
+  @media (max-width:900px) { #app { flex-direction:column; } #editor { flex:0 0 50%; border-left:0; border-top:3px solid var(--accent); } .overlay.right { left:0; } .box:has(.howto) { height:94vh; } .hbody { grid-template-columns:1fr; overflow:auto; } .htext { overflow:visible; } }
   @media (prefers-reduced-motion: reduce) { *, *::after { animation:none !important; transition:none !important; } }
 </style>
 </head>

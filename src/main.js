@@ -6,6 +6,7 @@ import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, us
 import { createRunner } from './runner.js';
 import { showLoading, showMenu, chooseDifficulty, showTaskList, showHowTo, choosePerks, createEditor, showQuiz, showEnd } from './ui.js';
 import { HOWTO } from '../data/howto.js';
+import { fillScene } from './howto-scenes.js';
 import { CONFIG } from './config.js';
 import { render } from './render.js';
 import { createSynth } from './synth.js';
@@ -81,7 +82,7 @@ async function menu() {
     const c = await showMenu();
     if (c === 'play') { const d = await chooseDifficulty(); if (d) { start(d); return; } }
     else if (c === 'training') for (let t; (t = await showTaskList(TASKS, solved));) await trainTask(t);
-    else await showHowTo(HOWTO);
+    else await showHowTo(HOWTO, fillScene);
   }
 }
 

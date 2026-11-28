@@ -62,7 +62,35 @@ export async function showTaskList(tasks, solvedIds) {
   return i ? tasks[i - 1] : null;
 }
 
-export const showHowTo = (sections) => pick(`<h2>Як грати</h2><div class="howto">${sections.map((s) => `<h3>${esc(s.title)}</h3>${Array.isArray(s.text) ? `<ul>${s.text.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>${esc(s.text)}</p>`}`).join("")}</div><p><button data-v="">Меню</button></p>`);
+// «Як грати»: вкладки (HOWTO), текст зліва, малюнок справа (fill(el, id) малює сцену). Esc або «Меню» закриває; ←/→ міняють вкладку.
+export function showHowTo(tabs, fill) {
+  return new Promise((resolve) => {
+    const body = (s) => `<h3>${esc(s.title)}</h3>${Array.isArray(s.text) ? `<ul>${s.text.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p>${esc(s.text)}</p>`}`;
+    const el = overlay(`<h2>Як грати</h2><div class="howto"><div class="tabs" role="tablist" aria-label="Розділи">${tabs.map((t, i) => `<button type="button" role="tab" id="ht${i}" aria-controls="hp" data-i="${i}">${esc(t.tab)}</button>`).join("")}</div><div class="hbody" id="hp" role="tabpanel"><div class="htext"></div><div class="hpic"></div></div></div><p><button type="button" data-v="">Меню</button> <span class="hint">Esc: назад, ←/→: вкладки</span></p>`);
+    const tabEls = [...el.querySelectorAll("[role=tab]")], text = el.querySelector(".htext"), pic = el.querySelector(".hpic"), panel = el.querySelector("#hp");
+    const select = (i, focus) => {
+      tabEls.forEach((b, k) => { b.setAttribute("aria-selected", k === i); b.tabIndex = k === i ? 0 : -1; });
+      panel.setAttribute("aria-labelledby", "ht" + i);
+      text.innerHTML = tabs[i].sections.map(body).join(""); text.scrollTop = 0;
+      pic.hidden = !tabs[i].scene; el.querySelector(".hbody").classList.toggle("wide", !tabs[i].scene);
+      if (tabs[i].scene) fill(pic, tabs[i].scene);
+      if (focus) tabEls[i].focus();
+    };
+    const cur = () => tabEls.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    const close = () => { document.removeEventListener("keydown", onKey); el.remove(); resolve(null); };
+    const onKey = (e) => {
+      if (e.key === "Escape") close();
+      else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); select((cur() + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length, true); }
+    };
+    document.addEventListener("keydown", onKey);
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (b?.dataset.i) select(+b.dataset.i, true);
+      else if (b) close();
+    });
+    select(0, true);
+  });
+}
 
 export function choosePerks() {
   return new Promise((resolve) => {
