@@ -1138,14 +1138,18 @@ test('blinding him mid-chase does not end the chase', () => {
   assert.equal(h.state, 'chase');
 });
 
-test('window 50/50 (medium/hard): equal ways round, he holds and reads; the survivor going for the sill sends him to the landing', instant(() => {
+test('window 50/50 (medium/hard): equal ways round, he commits at once (no standing): to the landing if the survivor goes for the sill, and keeps it', instant(() => {
   const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
-  const o = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)), s = o.world.survivor; s.vx = 0; s.vy = 0; o.h.blindSkill = 1;
-  for (let now = 0; now < 0.5; now += 0.05) tick(o, now);
-  assert.ok(o.h.wg && Math.abs(o.h.x - 5.5) < 0.2, `holds in the middle: ${o.h.x}`);
-  s.vx = 2; // walks at the window
-  for (let now = 0.5; now < 1; now += 0.05) tick(o, now);
-  assert.ok(o.h.x > 6, `went round to the landing side: ${o.h.x}`);
+  const o = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)), s = o.world.survivor; s.vx = 2; s.vy = 0; o.h.blindSkill = 1; // going for the sill
+  for (let now = 0; now < 0.4; now += 0.05) tick(o, now);
+  assert.ok(o.h.wg?.to && o.h.x > 6, `intercept, round the right end: ${o.h.x}`);
+  s.vx = -2; for (let now = 0.4; now < 0.6; now += 0.05) tick(o, now); // a fake: too late, he is committed
+  assert.ok(o.h.wg?.to, 'keeps his guess');
+  for (const r of [0.2, 0.8]) { // standing: a 50/50 guess, never a wait
+    const g = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)); g.world.survivor.vx = 0; g.world.survivor.vy = 0; g.h.blindSkill = 2;
+    for (let now = 0; now < 0.3; now += 0.05) tick(g, now, () => r);
+    assert.ok(Math.abs(g.h.x - 5.5) > 0.5, `moves at once (r ${r}): ${g.h.x}`);
+  }
   const e = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)); e.world.survivor.vx = 0; e.world.survivor.vy = 0; e.h.blindSkill = 0; // easy: no 50/50
   tick(e, 0); assert.equal(e.h.wg ?? null, null);
 }));
