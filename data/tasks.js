@@ -317,13 +317,12 @@ export const TASKS = [
   },
   {
     "id": "join-words",
-    "bugHint": "«, » дописується після кожного слова, тож і після останнього. Увесь цикл замінює один рядок: return \", \".join(ws)",
-    "bugLine": 4,
+    "bugHint": "цикл дописує «, » після кожного слова, тож і після останнього. Перед поверненням відріж два останні символи: return s[:-2]",
     "title": "Слова через кому",
     "description": "Функція join_words має повертати слова через «, » без зайвого розділювача наприкінці.",
     "fnName": "join_words",
     "buggy": "def join_words(ws):\n    s = \"\"\n    for w in ws:\n        s += w + \", \"\n    return s\n",
-    "solution": "def join_words(ws):\n    s = \"\"\n    for i in range(len(ws)):\n        if i > 0:\n            s += \", \"\n        s += ws[i]\n    return s\n",
+    "solution": "def join_words(ws):\n    s = \"\"\n    for w in ws:\n        s += w + \", \"\n    return s[:-2]\n",
     "tests": [
       {
         "args": "(['a', 'b'],)",

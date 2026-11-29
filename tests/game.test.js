@@ -361,7 +361,7 @@ test('every real task has a buggy line', async () => {
   for (const t of TASKS) assert.ok(buggyLine(t) >= 1, t.id);
   for (const t of TASKS) assert.ok(t.bugHint?.length > 10, `${t.id}: toolbox explains the bug`);
   const line = (id) => { const t = TASKS.find((t) => t.id === id); return t.buggy.split('\n')[buggyLine(t) - 1].trim(); };
-  assert.equal(line('join-words'), 's += w + ", "');
+  assert.equal(line('join-words'), 'return s');
   assert.equal(line('all-positive'), 'return True');
   assert.equal(line('drop-negatives'), 'xs.remove(x)');
 });
