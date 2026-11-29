@@ -128,8 +128,8 @@ export const CONFIG = {
   WINDOW_SWING_EXTRA: 1.0, // tiles beyond LUNGE_RANGE where he may swing at a vaulting survivor
   WINDOW_SWING_CHANCE: 0.5,
   SWING_TIME: 0.25,
-  ATTACK_HIT_RANGE: 1.0,
-  WINDOW_REACH: 0.7, // extra reach over a 1-tile window: bodies pressed to both sides of a 0.4 band are 1.0 apart; kept generous
+  ATTACK_HIT_RANGE: 1.3, // centre to centre (author: in DBD the blow is not small); the drawn sweep reaches just as far
+  WINDOW_REACH: 0.4, // extra reach over a 1-tile window or dropped pallet: the total stays 1.7 as before
   PATH_LOOKAHEAD: 8,
   SEARCH_AHEAD: 4,
   SEARCH_COVER_RADIUS: 6,

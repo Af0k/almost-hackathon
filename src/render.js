@@ -14,6 +14,7 @@ const PALETTE = {
 const FONT = '"Bahnschrift", "Segoe UI", system-ui, sans-serif';
 const HIT_FLASH = 0.3, SPLAT_TIME = 0.6;
 const SPLAT = [0.3, 1.1, 1.9, 2.6, 3.5, 4.2, 5.0, 5.8]; // fixed angles: no Math.random in render
+const SURVIVOR_HALF_W = 0.26; // the jacket's half width in drawSurvivor
 const lastStride = new WeakMap(); // entity -> stride seen on the previous frame, to tell walking from standing
 
 const RARITY = { medkit: ['звичайна', 'рідкісна', 'дуже рідкісна'], flashlight: ['звичайний', 'рідкісний', 'дуже рідкісний'], toolbox: ['звичайні', 'рідкісні', 'дуже рідкісні'] }; // agrees with the item's gender
@@ -187,14 +188,15 @@ export function drawHunter(ctx, s, reduced, T) {
     }
     ctx.restore();
     // cleaver in the hand: raised during the lunge, sweeps after it, wipes clean while recovering, lowered otherwise
-    const t = s.now - h.recoverStart, SW = CONFIG.SWING_TIME, UP = -1.22, DOWN = 1.22, R = 0.8; // 70 deg
+    // the sweep's tip reaches as far as a blow lands (author: the swing went through me, no hit): touching the survivor's side = a hit
+    const t = s.now - h.recoverStart, SW = CONFIG.SWING_TIME, UP = -1.22, DOWN = 1.22, R = Math.sqrt((CONFIG.ATTACK_HIT_RANGE - SURVIVOR_HALF_W) ** 2 - 0.35 ** 2) - 0.3, K = R / 0.8; // 70 deg; K: the cleaver drawn to that length
     const swinging = !lunge && t >= 0 && t < SW && s.now < h.recoverUntil, k = swinging ? t / SW : 0;
     const wiping = !lunge && t >= SW && s.now < h.recoverUntil;
     const clean = !h.bloody || (wiping && !reduced ? Math.min(1, (t - SW) / Math.max(0.01, h.recoverUntil - h.recoverStart - SW)) : s.now >= h.recoverUntil ? 1 : 0);
     let ang = lunge ? UP : DOWN;
     if (!reduced) { if (swinging) ang = UP + (DOWN - UP) * k; else if (wiping) ang = DOWN + Math.sin(s.now * 12) * 0.4; }
     if (swinging && !reduced) { ctx.strokeStyle = `rgba(255,235,220,${0.8 * (1 - k)})`; ctx.lineWidth = 0.08; ctx.beginPath(); ctx.arc(0.3, 0.35, R, UP, ang); ctx.stroke(); }
-    ctx.save(); ctx.translate(0.3, 0.35); ctx.rotate(ang);
+    ctx.save(); ctx.translate(0.3, 0.35); ctx.rotate(ang); ctx.scale(K, K);
     ctx.fillStyle = '#5a3a1e'; ctx.fillRect(0, -0.04, 0.22, 0.08); // handle
     ctx.beginPath(); ctx.moveTo(0.22, -0.1); ctx.lineTo(0.7, -0.14); ctx.lineTo(0.76, 0.1); ctx.lineTo(0.22, 0.1); ctx.closePath();
     ctx.fillStyle = '#b8c0cc'; ctx.fill(); // blade, steel
