@@ -313,6 +313,8 @@ export function render(ctx, s, view = {}) {
   const fill = (c, x, y, w = 1, h = 1) => { ctx.fillStyle = c; ctx.fillRect(x * T, y * T, w * T, h * T); };
   const dot = (c, x, y, r) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x * T, y * T, r * T, 0, 7); ctx.fill(); };
 
+  const seeChests = s.perks.has('treasure') || view.bare;
+  const closedChest = (x, y) => { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); };
   m.tiles.forEach((row, y) => row.forEach((c, x) => {
     if (x + 1 < cam.x || y + 1 < cam.y || x > cam.x + canvas.width / T || y > cam.y + canvas.height / T) return;
     fill(PALETTE.floor, x, y); fill(PALETTE.grid, x, y, 1, 0.025); fill(PALETTE.grid, x, y, 0.025, 1);
@@ -325,7 +327,7 @@ export function render(ctx, s, view = {}) {
     if (c === 'C') {
       const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
-      else { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); }
+      else if (seeChests) closedChest(x, y); // without Шукач скарбів: drawn later, only inside his sight
     }
     if (c === 'P' || c === 'D') drawPallet(ctx, s, x, y, T, !!view.reducedMotion);
     if (c === 'W') drawWindow(ctx, s, x, y, T);
@@ -362,6 +364,7 @@ export function render(ctx, s, view = {}) {
   }
   ctx.save();
   ctx.beginPath(); if (view.bare) ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); else for (const poly of polys) trace(poly); ctx.clip(); // nonzero: union (all polys wind the same way)
+  if (!seeChests) for (const c of s.chests) if (!c.opened) closedChest(Math.floor(c.x), Math.floor(c.y));
   if (!view.bare) {
     const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
