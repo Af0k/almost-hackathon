@@ -964,21 +964,21 @@ test('vault guess (hard): a survivor running at a window -> he heads for the lan
 });
 
 const blindRoom = ['#############', '#...........#', '#...........#', '#...........#', '#...........#', '#...........#', '#############'];
-test('blind: rng < BLIND_TOWARD_CHANCE gropes toward the survivor at half speed and never hits, even point-blank', () => {
-  const { h, world } = mk(blindRoom, 6.5, 3.5, 7.2, 3.5);
+test('blind easy: rng < BLIND_TOWARD_CHANCE gropes toward the survivor at half speed and never hits, even point-blank', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 7.2, 3.5); h.blindSkill = 0;
   h.state = 'chase'; h.lastSeen = { x: 7.2, y: 3.5 };
   blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
   const { ev } = run(h, world, 0, 1);
   assert.ok(h.x > 6.6, `moved to ${h.x}`); assert.equal(h.lunge, null);
   assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'no blow');
-  const b = mk(blindRoom, 2.5, 3.5, 11.5, 3.5);
+  const b = mk(blindRoom, 2.5, 3.5, 11.5, 3.5); b.h.blindSkill = 0;
   blindHunter(b.h, b.world.map, b.world.survivor, 0, 2.5, () => 0.2);
   run(b.h, b.world, 0, 2);
-  assert.ok(b.h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT * 2 + 0.01 && b.h.x - 2.5 > 1, `walked ${b.h.x - 2.5}`);
+  assert.ok(b.h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT[0] * 2 + 0.01 && b.h.x - 2.5 > 1, `walked ${b.h.x - 2.5}`);
 });
 
-test('blind: rng >= BLIND_TOWARD_CHANCE gropes a random way, not at the survivor', () => {
-  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5);
+test('blind easy: rng >= BLIND_TOWARD_CHANCE gropes a random way, not at the survivor', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5); h.blindSkill = 0;
   blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.75); // heading pi: away from him
   run(h, world, 0, 1);
   assert.ok(h.x < 6.2, `at ${h.x}`);
@@ -1001,4 +1001,46 @@ test('pallet stun still stands still', () => {
   blindHunter(h, world.map, world.survivor, 0, -1, () => 0.2); h.stunUntil = 2;
   run(h, world, 0, 1);
   assert.deepEqual({ x: h.x, y: h.y }, { x: 6.5, y: 3.5 });
+});
+
+const moving = (w) => { w.survivor.vx = 1; w.survivor.vy = 0; return w; };
+test('blind does not interrupt a pallet break: he finishes it (the flashlight only blinds)', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5);
+  h.breaking = { x: 7.5, y: 3.5, until: 0.5 };
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  const { ev } = run(h, world, 0, 1);
+  assert.ok(ev.some((e) => e.type === 'palletBreak'), 'pallet broken while blind'); assert.equal(h.breaking, null);
+});
+
+test('blind does not cancel a lunge already under way', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5);
+  h.lunge = { until: 0.7, accel: Infinity };
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  assert.ok(h.lunge);
+});
+
+test('blind medium: always toward the survivor at 75 %, hears steps within 2 tiles, never swings', () => {
+  const { h, world } = mk(blindRoom, 2.5, 3.5, 11.5, 3.5); h.blindSkill = 1;
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.99); // easy would grope away
+  run(h, world, 0, 2);
+  assert.ok(h.x - 2.5 > CONFIG.HUNTER_SPEED * 0.7 * 2 && h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT[1] * 2 + 0.01, `walked ${h.x - 2.5}`);
+  const b = mk(blindRoom, 6.5, 3.5, 6.5, 5.3); b.h.blindSkill = 1; moving(b.world);
+  blindHunter(b.h, b.world.map, { x: 11.5, y: 3.5 }, 0, 2.5, () => 0.2);
+  const { ev } = run(b.h, b.world, 0, 1);
+  assert.ok(b.h.y > 3.8, `turned to the steps, y ${b.h.y}`);
+  assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'no blow');
+});
+
+test('blind hard: hears a moving survivor in lunge range and swings at the sound', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 7.8, 3.5); h.blindSkill = 2; moving(world);
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  const { ev } = run(h, world, 0, 1);
+  assert.ok(ev.some((e) => e.type === 'hit'), 'blind blow lands');
+});
+
+test('blind hard: a still survivor point-blank is not heard (only loud noise)', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 6.5, 5.0); h.blindSkill = 2;
+  blindHunter(h, world.map, { x: 11.5, y: 3.5 }, 0, 2.5, () => 0.2);
+  const { ev } = run(h, world, 0, 1);
+  assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'standing still: silent');
 });

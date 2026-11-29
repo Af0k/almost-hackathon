@@ -152,8 +152,11 @@ export const CONFIG = {
   FLASH_NARROW_HALF_ANGLE_DEG: 6, // the beam narrows to this while on his face, then flashes
   FLASH_BURST_TIME: 0.2,
   FLASH_BLIND_TIME: [2.5, 2.5, 2.9],
-  BLIND_TOWARD_CHANCE: 0.5,
-  BLIND_SPEED_MULT: 0.5,
+  // blind, by h.blindSkill (easy, medium, hard): like a human who lost sight, not a statue
+  BLIND_TOWARD_CHANCE: [0.5, 1, 1], // gropes where the survivor ran, else a random way
+  BLIND_SPEED_MULT: [0.5, 0.75, 0.9],
+  BLIND_HEAR_STEPS: [0, 2, 3], // tiles: quiet steps of a moving survivor he hears
+  BLIND_SWING: [false, false, true], // hard: lunges at a sound in LUNGE_RANGE
   VISION_RADIUS: 10,
   VISION_RAYS: 360,
   VISION_PEEK: 0.7, // eye points around the body for corner peeking

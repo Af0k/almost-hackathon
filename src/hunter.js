@@ -10,7 +10,7 @@ const centre = (x, y) => ({ x: Math.floor(x) + 0.5, y: Math.floor(y) + 0.5 });
 export const createHunter = (spawn) => ({
   x: spawn.x, y: spawn.y, vx: 0, vy: 0, pvx: 0, pvy: 0, state: 'patrol', target: null, path: null, lastSeen: null, lastSeenAt: -Infinity,
   stateUntil: null, recoverUntil: 0, lunge: null, swingVault: null, lastSeenDir: null, search: null, vault: null, knownGens: new Set(),
-  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, recoverStart: -Infinity, bloody: false, respectSince: null, palletRoll: null, hops: {},
+  dir: { x: 1, y: 0 }, stride: 0, noiseT: -Infinity, bloodT: -Infinity, lastGen: null, breakUntil: null, blindUntil: -Infinity, stunUntil: -Infinity, breaking: null, blindSkill: 2, recoverStart: -Infinity, bloody: false, respectSince: null, palletRoll: null, hops: {},
   face: { x: 1, y: 0 }, trick: null,
 });
 
@@ -255,9 +255,9 @@ const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAG
 
 // Flashlight hit: until `until` he gropes blind (DBD), toward where the survivor runs or a random way, then searches where they were.
 export function blindHunter(h, map, from, now, until, rng = Math.random) {
-  h.blindUntil = until; h.lunge = null; h.breakUntil = null; h.trick = null;
-  const r = rng(), a = (r - CONFIG.BLIND_TOWARD_CHANCE) / (1 - CONFIG.BLIND_TOWARD_CHANCE) * 2 * Math.PI; // one roll: the rest of it is the random heading
-  h.blindGoal = r < CONFIG.BLIND_TOWARD_CHANCE ? aimPoint(h, from, map) : { x: h.x + 3 * Math.cos(a), y: h.y + 3 * Math.sin(a) };
+  h.blindUntil = until; h.trick = null; // only blinds: a break or a lunge under way goes on
+  const c = CONFIG.BLIND_TOWARD_CHANCE[h.blindSkill ?? 2], r = rng(), a = (r - c) / (1 - c) * 2 * Math.PI; // one roll: the rest of it is the random heading
+  h.blindGoal = r < c ? aimPoint(h, from, map) : { x: h.x + 3 * Math.cos(a), y: h.y + 3 * Math.sin(a) };
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
 }
 
@@ -298,15 +298,6 @@ function update(h, world, now, dt, rng) {
     return events;
   }
   if (now < h.stunUntil) { h.trick = null; return events; } // stunned by a pallet: stands still
-  if (now < h.blindUntil) { // blind: no blows, only ears; a heard noise is where he gropes and later searches
-    h.trick = null;
-    const fresh = world.noises.filter((n) => n.t > h.noiseT);
-    if (fresh.length) h.noiseT = Math.max(...fresh.map((n) => n.t));
-    const heard = fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
-    if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
-    if (h.blindGoal) stepToward(h, map, h.blindGoal, CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * CONFIG.BLIND_SPEED_MULT, dt); // moveWithCollision: a wall stops him
-    return events;
-  }
   if (h.breaking) {
     if (now >= h.breaking.until) { events.push({ type: 'palletBreak', x: h.breaking.x, y: h.breaking.y }); h.breaking = null; }
     return events;
@@ -324,6 +315,24 @@ function update(h, world, now, dt, rng) {
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
       h.lunge = null;
     }
+    return events;
+  }
+  if (now < h.blindUntil) { // blind: no sight, only ears; a heard noise is where he gropes and later searches
+    h.trick = null;
+    const k = h.blindSkill ?? 2, real = world.survivorNow ?? s;
+    const fresh = world.noises.filter((n) => n.t > h.noiseT);
+    if (fresh.length) h.noiseT = Math.max(...fresh.map((n) => n.t));
+    const heard = fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
+    if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
+    const steps = !real.locker && Math.hypot(real.vx ?? 0, real.vy ?? 0) > 0.1 && dist(h, real) <= CONFIG.BLIND_HEAR_STEPS[k]; // quiet steps nearby
+    if (steps) { h.blindGoal = { x: real.x, y: real.y }; if (!h.lastSeen || dist(h.lastSeen, real) > 1) { h.lastSeen = { x: real.x, y: real.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); } }
+    const at = steps ? real : heard, d = at && dist(h, at);
+    if (CONFIG.BLIND_SWING[k] && at && d <= CONFIG.LUNGE_RANGE && now >= h.recoverUntil) { // hard: swings at the sound
+      h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (at.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (at.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME };
+      h.vx = h.pvx; h.vy = h.pvy;
+      return update(h, world, now, dt, rng);
+    }
+    if (h.blindGoal) stepToward(h, map, h.blindGoal, CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * CONFIG.BLIND_SPEED_MULT[k], dt); // moveWithCollision: a wall stops him
     return events;
   }
   const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);
