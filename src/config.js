@@ -72,6 +72,10 @@ export const CONFIG = {
   NOISE_ERROR: 3,
   NOISE_TRIES: 10,
   CHASE_LOSE_TIME: 8,
+  CHASE_GIVE_UP: 80, // s of chase without a hit: he leaves to check generators, so one good looper can't stall the match
+  EASY_CHASE_GIVE_UP: 60,
+  CHASE_GIVE_UP_IGNORE: 20, // s after giving up he ignores a survivor he sees...
+  CHASE_GIVE_UP_NEAR: 2, // ...unless this close (tiles)
   CHASE_HEAR_RADIUS: 5, // in chase he hears the survivor this close, through walls and behind his back
   LOOP_RADIUS: 8, // chase path length (tiles) to an unreachable-in-line survivor that counts as a loop
   TRICKS: { plain: 0.4, hide: 0.3, fake: 0.3 }, // loop trick weights, rolled once per loop

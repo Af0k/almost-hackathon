@@ -4,6 +4,7 @@ import { parseMap, findPath, hasLineOfSight, canWalk } from '../src/map.js';
 import { CONFIG } from '../src/config.js';
 import { createHunter, canSee, updateHunter, aimPoint } from '../src/hunter.js';
 import { MAP_ROWS } from '../src/map-data.js';
+import { createGame } from '../src/game.js';
 
 const rng = () => 0.5;
 const surv = (x, y) => ({ x, y, hits: 0, hasteUntil: 0, vault: null, running: false });
@@ -890,4 +891,49 @@ test('a survivor who has landed beyond a window is out of reach; mid-vault he is
   const mid = mk(rows, 2.5, 1.9, 2.5, 3.5);
   mid.world.survivor.vault = { kind: 'fast' }; mid.h.dir = { x: 0, y: 1 }; mid.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
   assert.ok(run(mid.h, mid.world, 0, 0.1).ev.some((e) => e.type === 'hit'), 'mid-vault: hit');
+});
+
+const room = ['##############', '#............#', '#............#', '#............#', '#............#', '#............#', '##############'];
+const giveUpAt = (extra) => { // chase starts at t=0 on a survivor 5 tiles off, two gens: id 2 further along
+  const o = mk(room, 2.5, 3.5, 7.5, 3.5, { gens: [{ id: 1, x: 12.5, y: 1.5, stage: 0, fixed: false }, { id: 2, x: 1.5, y: 5.5, stage: 1, fixed: false }], ...extra });
+  o.h.face = { x: 1, y: 0 };
+  updateHunter(o.h, o.world, 0, 0.05, rng);
+  assert.equal(o.h.state, 'chase');
+  return o;
+};
+
+test('a chase of CHASE_GIVE_UP s without a hit: he drops it and heads for the most advanced gen', () => {
+  const o = giveUpAt();
+  updateHunter(o.h, o.world, CONFIG.CHASE_GIVE_UP - 0.1, 0.05, rng);
+  assert.equal(o.h.state, 'chase');
+  updateHunter(o.h, o.world, CONFIG.CHASE_GIVE_UP, 0.05, rng);
+  assert.equal(o.h.state, 'patrol');
+  assert.equal(o.h.target.genId, 2);
+});
+
+test('easy: he gives up after EASY_CHASE_GIVE_UP s', () => {
+  assert.equal(createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 1, level: 1, buggy: '' }], difficulty: 'easy' }).hunter.giveUpTime, CONFIG.EASY_CHASE_GIVE_UP);
+  const o = giveUpAt(); o.h.giveUpTime = CONFIG.EASY_CHASE_GIVE_UP;
+  updateHunter(o.h, o.world, CONFIG.EASY_CHASE_GIVE_UP, 0.05, rng);
+  assert.equal(o.h.state, 'patrol');
+});
+
+test('after giving up he ignores a seen survivor beyond CHASE_GIVE_UP_NEAR for CHASE_GIVE_UP_IGNORE s, not one close by', () => {
+  const o = giveUpAt(), t = CONFIG.CHASE_GIVE_UP;
+  updateHunter(o.h, o.world, t, 0.05, rng);
+  Object.assign(o.world.survivor, { x: o.h.x + 4, y: o.h.y }); o.h.dir = { x: 1, y: 0 }; o.h.seen = [];
+  updateHunter(o.h, o.world, t + 1, 0.05, rng);
+  assert.equal(o.h.state, 'patrol');
+  Object.assign(o.world.survivor, { x: o.h.x + 1.5, y: o.h.y }); o.h.dir = { x: 1, y: 0 }; o.h.seen = [];
+  updateHunter(o.h, o.world, t + 2, 0.05, rng);
+  assert.equal(o.h.state, 'chase');
+});
+
+test('a hit restarts the give-up clock', () => {
+  const o = giveUpAt();
+  o.h.chaseSince = 0; o.world.survivor.x = o.h.x + 0.5; o.h.lunge = { until: 50.3, accel: Infinity };
+  assert.ok(updateHunter(o.h, o.world, 50, 0.05, rng).some((e) => e.type === 'hit'));
+  o.world.survivor.x = o.h.x + 5; o.h.seen = []; o.h.recoverUntil = 0;
+  updateHunter(o.h, o.world, CONFIG.CHASE_GIVE_UP, 0.05, rng);
+  assert.equal(o.h.state, 'chase');
 });

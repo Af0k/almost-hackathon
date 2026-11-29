@@ -160,20 +160,29 @@ function trick(h, map, goal, now, rng) {
 
 const reachable = (map, h, p) => findPath(map, h, p, undefined, hunterCost(map)) !== null;
 
+function guard(h, map, g) { // target a reachable floor tile beside gen g
+  const gx = Math.floor(g.x), gy = Math.floor(g.y);
+  for (const [dx, dy] of DIRS) {
+    if (!isFloor(map, gx + dx, gy + dy)) continue;
+    const p = centre(gx + dx, gy + dy);
+    if (reachable(map, h, p)) { h.target = { ...p, genId: g.id }; return true; }
+  }
+  return false;
+}
+
+// a chase too long without a hit: off to the most advanced gen (none started: the one farthest from the survivor)
+function giveUp(h, world, now, rng) {
+  toPatrol(h, world, rng); h.ignoreUntil = now + CONFIG.CHASE_GIVE_UP_IGNORE;
+  const s = world.survivor, open = world.gens.filter((g) => !g.fixed);
+  (open.length ? open : world.gens).sort((a, b) => b.stage - a.stage || dist(b, s) - dist(a, s)).some((g) => guard(h, world.map, g));
+}
+
 function pickPatrol(h, world, rng) {
   const { map } = world;
   h.target = null; h.breakUntil = null;
   const pool = world.gens.filter((g) => g.id !== h.lastGen);
   if (!pool.length) pool.push(...world.gens);
-  while (pool.length) {
-    const g = pool.splice(Math.floor(rng() * pool.length), 1)[0];
-    const gx = Math.floor(g.x), gy = Math.floor(g.y);
-    for (const [dx, dy] of DIRS) {
-      if (!isFloor(map, gx + dx, gy + dy)) continue;
-      const p = centre(gx + dx, gy + dy);
-      if (reachable(map, h, p)) { h.target = { ...p, genId: g.id }; return; }
-    }
-  }
+  while (pool.length) if (guard(h, map, pool.splice(Math.floor(rng() * pool.length), 1)[0])) return;
   for (let i = 0; i < 30; i++) { // nothing to guard: wander to a random reachable tile
     const x = Math.floor(rng() * map.w), y = Math.floor(rng() * map.h);
     if (isFloor(map, x, y) && reachable(map, h, centre(x, y))) { h.target = centre(x, y); return; }
@@ -268,6 +277,7 @@ function update(h, world, now, dt, rng) {
     if (close || now >= h.lunge.until) {
       events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W') });
       h.recoverStart = now; h.bloody = close;
+      if (close) h.chaseSince = now;
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
       h.lunge = null;
     }
@@ -278,12 +288,13 @@ function update(h, world, now, dt, rng) {
   for (const g of world.gens) if (g.stage >= 1 && !h.knownGens.has(g.id) && seesGen(h, g, map)) h.knownGens.add(g.id);
 
   let sees = canSee(h, s, map);
+  if (sees && h.state !== 'chase' && now < h.ignoreUntil && dist(h, s) > CONFIG.CHASE_GIVE_UP_NEAR) sees = false; // just gave up on him
   if (sees) {
     if (h.state === 'chase' && h.lastSeen && dist(h.lastSeen, s) > 0.01) {
       const m = dist(h.lastSeen, s);
       h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m };
     }
-    if (h.state !== 'chase') { h.state = 'chase'; h.breakUntil = null; h.stateUntil = null; h.lastSeenDir = null; }
+    if (h.state !== 'chase') { h.state = 'chase'; h.chaseSince = now; h.breakUntil = null; h.stateUntil = null; h.lastSeenDir = null; }
     h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now;
   }
 
@@ -291,6 +302,7 @@ function update(h, world, now, dt, rng) {
   if (fresh.length) {
     h.noiseT = Math.max(...fresh.map((n) => n.t));
     const heard = fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
+    if (heard && h.target?.genId && now < h.ignoreUntil && dist(heard, h.target) <= CONFIG.CHASE_GIVE_UP_NEAR + 1) h.ignoreUntil = -Infinity; // noise at the gen he is checking: fair game again
     if (heard && h.state !== 'chase') {
       h.state = 'investigate'; h.target = { x: heard.x, y: heard.y }; h.stateUntil = null; h.breakUntil = null;
     }
@@ -314,6 +326,7 @@ function update(h, world, now, dt, rng) {
     return events;
   }
 
+  if (h.state === 'chase' && now - h.chaseSince >= (h.giveUpTime ?? CONFIG.CHASE_GIVE_UP)) { giveUp(h, world, now, rng); return events; }
   if (h.state === 'chase') {
     const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
     const heard = !sees && d <= CONFIG.CHASE_HEAR_RADIUS && s.locker?.phase !== 'in'; // hears him behind his back: a turned-away light can still work a loop
