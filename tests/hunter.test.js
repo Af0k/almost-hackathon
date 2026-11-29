@@ -1187,3 +1187,12 @@ test('window 50/50 pre-fire: bet on the landing and the survivor vaults it: he s
   const ev = tick(o, 0.05);
   assert.ok(o.h.lunge?.at && o.h.lunge.at.x < o.h.x, `pre-fire into the window: ${JSON.stringify(o.h.lunge)} ${JSON.stringify(ev)}`);
 }));
+
+test('no pre-fire from behind the wall: still behind the crossbar, near the window, he keeps going round', instant(() => {
+  const T = ['#########', '#.......#', '#..###..#', '#...W...#', '#...#...#', '#.......#', '#########'];
+  const o = chasing(mk(T, 5.5, 1.5, 3.5, 3.5)), s = o.world.survivor; s.vx = 2; s.vy = 0; o.h.blindSkill = 2; // north of the crossbar, 2.2 from the window: in reach, but the wall is between
+  o.h.wg = { key: '4,3', at: 0, to: { x: 5.5, y: 3.5 } };
+  s.vault = { from: { x: 3.5, y: 3.5 }, to: { x: 5.5, y: 3.5 }, start: 0, sillAt: 0.2, until: 0.5, key: '4,3', kind: 'fast' };
+  tick(o, 0.05);
+  assert.ok(!o.h.lunge, 'no swing into the wall');
+}));

@@ -498,7 +498,8 @@ function update(h, world, now, dt, rng) {
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
     const pw = !slow && h.wg?.to && s.vault?.key === h.wg.key && map.windows.find((q) => q.key === h.wg.key);
-    if (pw && dist(h, pw) <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_REACH) { // pre-fire (author): he bet on the landing and the survivor is vaulting it: swing into the window now, at full reach
+    const pk = pw && (isHoriz(map, pw.x | 0, pw.y | 0) ? 'x' : 'y'), onLanding = pw && Math.sign(h[pk] - pw[pk]) === Math.sign(h.wg.to[pk] - pw[pk]) && canWalk(map, h, h.wg.to, CONFIG.ENTITY_RADIUS); // round the wall already, a clear way to the landing
+    if (onLanding && dist(h, pw) <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_REACH) { // pre-fire (author): he bet on the landing and the survivor is vaulting it: swing into the window now, at full reach
       const m = dist(h, pw) || 1, f = { x: (pw.x - h.x) / m, y: (pw.y - h.y) / m }, L = CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME;
       h.trick = null; h.wg.to = null;
       h.lunge = { at: { x: h.x + f.x * L, y: h.y + f.y * L }, until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * f.x - h.pvx, CONFIG.LUNGE_SPEED * f.y - h.pvy) / CONFIG.LUNGE_RAMP_TIME };
