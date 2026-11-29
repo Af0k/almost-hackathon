@@ -27,7 +27,7 @@ function wake(s) {
 function where(s, p) {
   if (!p) return '';
   const dx = p.x - s.survivor.x, dy = p.y - s.survivor.y, h = Math.abs(dx) < 2 ? '' : dx > 0 ? 'праворуч' : 'ліворуч', v = Math.abs(dy) < 2 ? '' : dy > 0 ? 'нижче' : 'вище';
-  return ` Найближчий позначено кільцем: ${Math.round(Math.hypot(dx, dy))} кл., ${[h, v].filter(Boolean).join(' й ') || 'поруч'}.`;
+  return ` Найближчий позначено кільцем, до нього веде стрілка: ${Math.round(Math.hypot(dx, dy))} кл., ${[h, v].filter(Boolean).join(' й ') || 'поруч'}.`;
 }
 
 const hasEv = (ev, type) => ev.some((e) => e.type === type);
