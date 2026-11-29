@@ -19,7 +19,8 @@ const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js
 
 let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'medium';
 let training = null, trainSeq = 0, trainEnd; // training: the task open in the editor; trainSeq voids runs started for an earlier opening
-const solved = new Set(); // training tasks passed since the page loaded
+let solved; // training tasks passed, kept across reloads
+try { solved = new Set(JSON.parse(localStorage.getItem('solved') ?? '[]')); } catch { solved = new Set(); }
 const keys = new Set();
 const synth = createSynth(), sound = createSound(synth);
 addEventListener('pointerdown', () => synth.unlock(), { once: true });
@@ -72,7 +73,7 @@ async function runTraining(code) {
   editor.setRunEnabled(true);
   if (r === null) return;
   const ok = r.passed === r.total && !r.error && !r.timeout;
-  if (ok) solved.add(task.id);
+  if (ok) { solved.add(task.id); try { localStorage.setItem('solved', JSON.stringify([...solved])); } catch {} }
   editor.showResult({ passed: r.passed, total: r.total, error: r.error, firstFail: r.firstFail ?? null });
   if (ok) editor.showReview(task);
 }
