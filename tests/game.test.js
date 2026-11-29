@@ -609,3 +609,9 @@ test('toolText: line and kind first, the explanation on request; reviewText name
   assert.equal(reviewText(t), 'Розбір: вид. чому');
   assert.equal(reviewText(t, true), 'Розбір попередньої задачі: вид. чому');
 });
+
+test('no flashlight inside a locker (DBD)', () => {
+  const g = lamp(mk()); g.survivor.locker = { id: g.map.lockers[0].id, phase: 'in' };
+  step(g, F, 0.05);
+  assert.equal(g.survivor.flashOn, false);
+});

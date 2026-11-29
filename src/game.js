@@ -139,7 +139,7 @@ function injury(s) {
 // Battery drains only while the beam is on the hunter.
 function flashlight(s, input, dt) {
   const sv = s.survivor, h = s.hunter, it = sv.item;
-  const on = !!input.flash && it?.kind === 'flashlight';
+  const on = !!input.flash && it?.kind === 'flashlight' && !sv.locker; // DBD: no light from inside a locker
   if (on !== !!sv.flashOn) s.events.push({ type: 'flash', on });
   sv.flashOn = on;
   const d = Math.hypot(h.x - sv.x, h.y - sv.y);
