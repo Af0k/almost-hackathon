@@ -85,7 +85,7 @@ export const CONFIG = {
   FAKE_MAX_RATIO: 2.5, // long side longer than this x the short one: no fake
   MAX_BREAKS: 2,
   GEN_STAGES: 3,
-  TEAM_STAGE_TIME: 40,
+  TEAM_STAGE_TIME: 25, // s of chase per teammate stage: 3 stages in a full 80 s chase (author, 2026-11-29)
   TEAM_SHOW_TIME: 3,
   REGRESS_INTERVAL: 20,
   RUN_TIMEOUT_MS: 3000,

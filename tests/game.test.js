@@ -508,8 +508,8 @@ const tmIn = { dx: 0, dy: 0, run: false, vault: false, editorGenId: null };
 const chaseFor = (g, secs, state = 'chase', input = tmIn) => { for (let i = 0; i < Math.round(secs / 0.05); i++) { g.hunter.state = state; g.hunter.lastSeen = { x: 20.5, y: 20.5 }; step(g, input, 0.05); } };
 const staged = (g) => g.gens.filter((x) => x.stage === 1);
 
-test('teammates: 40 s of chase gives one non-final stage', () => {
-  const g = mk(); chaseFor(g, 39.9);
+test('teammates: TEAM_STAGE_TIME of chase gives one non-final stage', () => {
+  const g = mk(); chaseFor(g, CONFIG.TEAM_STAGE_TIME - 0.1);
   assert.equal(staged(g).length, 0);
   chaseFor(g, 0.2);
   assert.equal(staged(g).length, 1);
@@ -519,14 +519,14 @@ test('teammates: 40 s of chase gives one non-final stage', () => {
 });
 
 test('teammates: chase time sums across chases', () => {
-  const g = mk(); chaseFor(g, 20); chaseFor(g, 10, 'patrol'); chaseFor(g, 20.1);
+  const g = mk(); chaseFor(g, CONFIG.TEAM_STAGE_TIME / 2); chaseFor(g, 10, 'patrol'); chaseFor(g, CONFIG.TEAM_STAGE_TIME / 2 + 0.1);
   assert.equal(staged(g).length, 1);
 });
 
 test('teammates: never the last stage, never the open editor gen', () => {
   const g = mk(); g.gens.forEach((x) => { x.stage = CONFIG.GEN_STAGES - 1; });
   g.gens[0].stage = 0;
-  chaseFor(g, 41, 'chase', { ...tmIn, editorGenId: g.gens[0].id });
+  chaseFor(g, CONFIG.TEAM_STAGE_TIME + 1, 'chase', { ...tmIn, editorGenId: g.gens[0].id });
   assert.equal(g.gens[0].stage, 0);
   assert.ok(g.gens.slice(1).every((x) => x.stage === CONFIG.GEN_STAGES - 1));
   assert.equal(g.events.filter((e) => e.type === 'teamStage').length, 0);
@@ -535,7 +535,7 @@ test('teammates: never the last stage, never the open editor gen', () => {
 test('teammates: stops a regression', () => {
   const g = mk(); g.gens.forEach((x) => { x.stage = CONFIG.GEN_STAGES - 1; });
   const gen = g.gens[1]; gen.stage = 1; gen.regressing = true; gen.regressAt = 1e9;
-  chaseFor(g, 40.1);
+  chaseFor(g, CONFIG.TEAM_STAGE_TIME + 0.1);
   assert.equal(gen.stage, 2); assert.equal(gen.regressing, false);
 });
 
