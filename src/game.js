@@ -223,7 +223,7 @@ export function step(s, input, dt) {
   if (hunterPresent(s)) hunterTurn(s, dt); else s.noises = []; // noises made before he appears are not remembered
 
   const sv = s.survivor;
-  if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase !== 'in' && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in or out
+  if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase === 'enter' && !s.hunter.opening?.until && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in; climbing out he can only hit; busy opening a locker he does nothing (DBD)
   if (s.status === 'playing' && sv.jump && s.now >= sv.jump.until - 1e-9) s.status = 'won';
   if (s.status === 'playing' && s.gates.some((g) => g.open && Math.floor(sv.x) === Math.floor(g.x) && Math.floor(sv.y) === Math.floor(g.y))) s.status = 'won';
   if (s.status === 'playing' && s.collapseUntil !== null && s.now >= s.collapseUntil - 1e-9) s.status = 'lost';

@@ -194,3 +194,18 @@ test('render: perk icons with each perk, on cooldown and while exhausted draw wi
     assert.doesNotThrow(() => render(ctx, g, {}));
   }
 });
+
+test('climbing out right beside him is no grab: he can only hit (full health jumps out and lives)', () => {
+  const g = mk(true); step(g, E, 0.05); run(g, 1.1); // in
+  Object.assign(g.hunter, { x: 6.3, y: 2.5 }); // right beside the door
+  step(g, idle, 0.05); step(g, E, 0.05); run(g, CONFIG.LOCKER_EXIT);
+  assert.equal(g.survivor.locker, null);
+  assert.ok(!types(g).includes('grab'));
+  assert.equal(g.status, 'playing');
+});
+
+test('while he is opening a locker he does nothing else: no grab of a survivor climbing in beside him', () => {
+  const g = mk(true); Object.assign(g.hunter, { x: 6.3, y: 2.5, opening: { lockerId: 'l0', until: g.now + 1 } });
+  step(g, E, 0.05);
+  assert.ok(!types(g).includes('grab'));
+});
