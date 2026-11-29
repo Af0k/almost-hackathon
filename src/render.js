@@ -423,7 +423,7 @@ export function render(ctx, s, view = {}) {
     fg.addColorStop(0, burst ? 'rgba(255,255,235,0.95)' : 'rgba(255,240,170,0.6)'); fg.addColorStop(1, 'rgba(255,240,170,0)');
     ctx.fillStyle = fg; ctx.beginPath(); trace([sv, ...visibilityPolygon(m, sv, R, 24, a - half, 2 * half)]); ctx.fill();
   }
-  for (const n of s.noises) {
+  for (const n of view.debug ? s.noises : []) { // the survivor does not see noise; only ?debug draws it
     const age = s.now - n.t;
     if (n.radius === Infinity || age > 2) continue;
     ctx.strokeStyle = `rgba(255,255,255,${1 - age / 2})`;
