@@ -132,7 +132,8 @@ function injury(s) {
   s.nextMoanAt = next();
   if (s.perks.has('ironWill') && s.exhaustLeft <= 0) return; // Iron Will: silent, but not while exhausted (DBD)
   s.events.push({ type: 'moan' });
-  emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS * (sv.locker?.phase === 'in' ? CONFIG.LOCKER_MOAN_MULT : 1), 'lastMoanNoiseAt');
+  const inLocker = sv.locker?.phase === 'in';
+  if (emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS * (inLocker ? CONFIG.LOCKER_MOAN_MULT : 1), 'lastMoanNoiseAt') && inLocker) s.noises.at(-1).lockerId = sv.locker.id; // DBD: a groan from a locker gives it away to a hunter in earshot
 }
 
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
@@ -197,6 +198,7 @@ export function step(s, input, dt) {
   }
   if (J.jump) input = { dx: 0, dy: 0, run: false, vault: false, interact: false, editorGenId: null }; // in the air: no control
   const K = s.survivor.locker, done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
+  if (s.survivor.action?.kind === 'heal') input = { ...input, dx: 0, dy: 0, run: false, vault: false }; // healing roots you
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running, L = s.survivor.locker;
   const k = L ?? K; // climbing out leaves no locker behind
   if (done) s.events.push({ type: done, kind: !k?.fast ? 'slow' : k.quiet ? 'quiet' : 'fast' });

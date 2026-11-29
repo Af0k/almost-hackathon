@@ -197,14 +197,15 @@ test('opened chest does nothing; pickup with empty hand empties the ground; far 
   const far = sAt(); const w2 = mkW(true); w2.ground.push({ x: 9, y: 9, item: kit() }); tick(far, hold, w2, 0, 0.1); assert.equal(far.item, null);
 });
 
-test('heal: 10 s standing with H heals and uses the medkit; no heal when unhurt; moving interrupts', () => {
+test('heal: 10 s standing with H heals and uses the medkit; no heal when unhurt; movement keys do not interrupt while H is held; let go keeps the progress', () => {
   const H = { ...still, heal: true }, w = mkW();
   const s = sAt(kit(), 1);
   assert.equal(tick(s, H, w, 0, 9.9).r.length, 0); assert.equal(s.hits, 1);
   assert.deepEqual(tick(s, H, w, 9.9, 0.2).r, ['heal']); assert.equal(s.hits, 0); assert.equal(s.item, null);
   const u = sAt(kit(), 0); tick(u, H, w, 0, 12); assert.equal(u.item.kind, 'medkit');
-  const m = sAt(kit(), 1); const t = tick(m, H, w, 0, 5).now; tick(m, { ...H, dx: 1 }, w, t, 0.05);
-  assert.equal(m.action, null); assert.equal(tick(m, H, w, t + 0.05, 9).r.length, 0);
+  const m = sAt(kit(), 1); let t = tick(m, H, w, 0, 5).now; t = tick(m, { ...H, dx: 1 }, w, t, 0.05).now;
+  assert.equal(m.action?.kind, 'heal', 'a movement key with H held does not cancel'); t = tick(m, still, w, t, 0.05).now;
+  assert.equal(m.action, null, 'let go of H: paused'); assert.deepEqual(tick(m, H, w, t, 5).r, ['heal'], 'the rest takes the remaining ~5 s');
   const ni = sAt({ kind: 'flashlight', charges: 2 }, 1); tick(ni, H, w, 0, 11); assert.equal(ni.hits, 1);
 });
 

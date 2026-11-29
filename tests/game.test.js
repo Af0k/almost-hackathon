@@ -624,3 +624,13 @@ test('no flashlight while opening a chest or healing (DBD)', () => {
   run2(h, { ...F, heal: true }, 1);
   assert.ok(h.survivor.action, 'healing'); assert.equal(h.survivor.flashOn, false);
 });
+
+test('healing: movement keys do not cancel it while H is held; let go and the progress is kept (DBD)', () => {
+  const g = park(mk()); const sv = g.survivor; sv.hits = 1; sv.item = { kind: 'medkit', rarity: 0, charges: 1 };
+  const T = CONFIG.HEAL_TIME[0], x = sv.x;
+  run2(g, { ...idle, heal: true, dx: 1 }, T / 2);
+  assert.equal(sv.x, x, 'H held: no walking'); assert.equal(sv.action?.kind, 'heal');
+  run2(g, idle, 1); assert.equal(sv.action, null);
+  run2(g, { ...idle, heal: true }, T / 2 + 0.2);
+  assert.equal(sv.hits, 0, 'the second half finishes it');
+});

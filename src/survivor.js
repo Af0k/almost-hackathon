@@ -116,15 +116,15 @@ export function updateAction(sv, input, world, now) {
   if (!input.interact) sv.eLatch = false;
   const reach = (o) => Math.hypot(o.x - sv.x, o.y - sv.y) <= CONFIG.CHEST_REACH;
   const nearest = (list, f) => list.filter((o) => f(o) && reach(o)).sort((a, b) => Math.hypot(a.x - sv.x, a.y - sv.y) - Math.hypot(b.x - sv.x, b.y - sv.y))[0];
-  const idle = !(input.dx || input.dy || input.vault || sv.vault || sv.drop);
+  const still = !(input.vault || sv.vault || sv.drop), idle = still && !(input.dx || input.dy); // H held wins over the movement keys (healing roots you, DBD)
   const a = sv.action;
   if (a) {
     const chest = a.kind === 'chest' && chests.find((c) => c.id === a.chestId);
-    const ok = idle && (chest ? input.interact && !chest.opened && reach(chest) : input.heal && canHeal());
-    if (!ok) { sv.action = null; return null; }
+    const ok = chest ? idle && input.interact && !chest.opened && reach(chest) : still && input.heal && canHeal();
+    if (!ok) { if (!chest) sv.healFrac = Math.min(1, (now - a.start) / a.time); sv.action = null; return null; } // DBD: a heal let go keeps its progress
     if (now - a.start < a.time - 1e-6) return null;
     sv.action = null;
-    if (!chest) { sv.hits = 0; if (sv.item?.kind === 'medkit') sv.item = null; return 'heal'; }
+    if (!chest) { sv.hits = 0; sv.healFrac = 0; if (sv.item?.kind === 'medkit') sv.item = null; return 'heal'; }
     chest.opened = true; sv.eLatch = true;
     if (sv.item) ground.push({ x: chest.x + 0.4, y: chest.y + 0.4, item: sv.item });
     const kind = CONFIG.ITEMS[Math.floor(rng() * CONFIG.ITEMS.length)];
@@ -133,6 +133,7 @@ export function updateAction(sv, input, world, now) {
     sv.item = { kind, rarity, charges: CONFIG.ITEM_CHARGES[kind][rarity] };
     return 'chest';
   }
+  if (input.heal && still && canHeal()) { sv.action = { kind: 'heal', start: now - (sv.healFrac ?? 0) * healTime(), time: healTime() }; return null; }
   if (!idle) return null;
   if (press) {
     const g = nearest(ground, () => true);
@@ -140,6 +141,5 @@ export function updateAction(sv, input, world, now) {
   }
   const chest = input.interact && !sv.eLatch && nearest(chests, (c) => !c.opened);
   if (chest) sv.action = { kind: 'chest', chestId: chest.id, start: now, time: CONFIG.CHEST_TIME };
-  else if (input.heal && canHeal()) sv.action = { kind: 'heal', start: now, time: healTime() };
   return null;
 }

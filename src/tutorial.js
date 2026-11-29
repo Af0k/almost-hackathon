@@ -59,9 +59,10 @@ export const STEPS = [
     mark: (s) => nearest(s, tilesOf(s, 'P')),
     tick: (s, t, ev) => { if (hasEv(ev, 'palletDrop') && !hasEv(ev, 'palletStun')) t.note = 'Мимо: скидай палету, коли мисливець під нею. Біжи до іншої. '; },
     done: (s, ev) => hasEv(ev, 'palletStun') || (hasEv(ev, 'palletDrop') && !tilesOf(s, 'P').length) }, // no standing pallet left: a drop is enough
-  { text: 'Шафа: стань перед дверцятами й натисни E, щоб залізти. Мисливець пройде повз. Потім E, щоб вилізти.', mark: (s) => nearest(s, s.map.lockers),
+  { text: 'Шафа: стань перед дверцятами й натисни E, щоб залізти. Мисливець пройде повз. Потім E, щоб вилізти. Поранений стогне навіть у шафі, і мисливець, почувши це, відчинить її, тож ховайся цілим.', mark: (s) => nearest(s, s.map.lockers),
     tick: (s, t, ev) => {
       const L = s.survivor.locker;
+      if (s.survivor.hits >= 1 && !L) { s.survivor.hits = 0; s.survivor.healFrac = 0; t.note = 'Тебе вилікувано: поранений у шафі стогне, і мисливець знайшов би тебе. '; } // a hit from the pallet step must not spoil this one
       if (L?.phase === 'in' && !t.woke && !t.loud) { if (L.fast) { t.loud = true; t.note = 'З бігу гучно: у матчі мисливець почув би й схопив тебе. Вилізь і залізь пішки. '; } else { t.woke = true; wake(s); } }
       if (t.woke) s.hunter.opening = null; // he walks by but never opens it
       if (t.woke && !t.passed) { // passed: he came to the locker, then walked 5 tiles off (or stood there 6 s: then he leaves)
@@ -77,7 +78,7 @@ export const STEPS = [
     enter: (s) => { if (s.survivor.item?.kind !== 'flashlight') give(s, 'flashlight', 2); },
     tick: (s, t) => { const it = s.survivor.item; if (it?.kind !== 'flashlight' || it.charges <= 0) { give(s, 'flashlight', 2); t.note = 'Ось новий ліхтарик. '; } },
     done: (s, ev) => hasEv(ev, 'blind') },
-  { text: 'Поранення: мисливець ударить раз (тут не можна програти). Потім тримай H з аптечкою, щоб вилікуватися.', hunt: true, enter: (s, t) => { t.kit = false; },
+  { text: 'Поранення: мисливець ударить раз (тут не можна програти). Потім тримай H з аптечкою, щоб вилікуватися. Поки тримаєш H, рух не збиває лікування; відпустиш, і прогрес лишиться.', hunt: true, enter: (s, t) => { t.kit = false; },
     tick: (s, t) => { if (s.survivor.hits >= 1 && !t.kit) { t.kit = true; sleep(s); } if (t.kit && s.survivor.hits >= 1 && s.survivor.item?.kind !== 'medkit') give(s, 'medkit'); }, done: (s, ev) => hasEv(ev, 'heal') },
   { text: 'Люк: у матчі він відкривається, коли полагоджено два генератори; E на відкритому люку — стрибок і втеча. Тут він зачинений: просто підійди до нього.',
     enter: (s) => { s.hatch.closed = true; }, mark: (s) => s.hatch, done: (s) => dist(s.survivor, s.hatch) < 1.5 },

@@ -34,6 +34,7 @@ test('tutorial: every step counts from its own state or event', () => {
   assert.match(t.tick([{ type: 'palletDrop' }]).text, /Мимо/, 'a drop that misses him does not count');
   assert.equal(ev(s, t, 'palletStun').n, 8);
   assert.equal(s.hunter.stunUntil, Infinity, 'asleep again');
+  sv.hits = 1; assert.match(t.tick([]).text, /вилікувано/); assert.equal(sv.hits, 0, 'into the locker unhurt: a moan would give him away');
   sv.locker = { phase: 'in', fast: true }; let lr = t.tick([]); assert.match(lr.text, /З бігу/); assert.equal(s.hunter.stunUntil, Infinity, 'a loud run-in: no walk-by');
   sv.locker = null; lr = t.tick([{ type: 'lockerOut' }]); assert.equal(lr.n, 8); assert.match(lr.text, /З бігу/);
   lr = ev(s, t, 'lockerOut'); assert.equal(lr.n, 8, 'out before he passed: not yet'); assert.match(lr.text, /Зарано/);

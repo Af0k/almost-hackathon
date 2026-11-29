@@ -247,3 +247,14 @@ test('locker at a wall end slides so it never overhangs; a corner locker touches
   const sx = Math.sign(corner.face.x), sy = Math.sign(corner.face.y);
   assert.ok(g.tri.some(([x]) => Math.abs(x - (corner.x - sx * back)) < 1e-9) && g.tri.some(([, y]) => Math.abs(y - (corner.y - sy * back)) < 1e-9), 'back corners on both wall bands');
 });
+
+test('a moan from inside a locker: the hunter within earshot opens that locker and grabs (DBD)', () => {
+  const g = mk(); step(g, E, 0.05); run(g, 1.1); g.hunterAt = g.now; // he turns up only once the survivor is inside: he never saw the walk-in
+  assert.equal(g.survivor.locker.phase, 'in');
+  Object.assign(g.hunter, { x: 7.5, y: 2.5, state: 'patrol' });
+  g.survivor.hits = 1; g.nextMoanAt = g.now;
+  run(g, 0.1);
+  assert.equal(g.hunter.opening?.lockerId, 'l0');
+  run(g, 5);
+  assert.equal(g.status, 'lost');
+});
