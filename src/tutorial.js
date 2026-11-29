@@ -42,8 +42,9 @@ function powerAll(s) { // the other generators count as fixed: the gates get pow
 export const STEPS = [
   { text: 'Рух: WASD або стрілки. Пройди кілька клітинок.', enter: (s, t) => { t.from = { x: s.survivor.x, y: s.survivor.y }; },
     done: (s, ev, t) => dist(s.survivor, t.from) >= 3 },
+  // Біг: Shift into a wall is no run, so the speed counts too
   { text: 'Біг: тримай Shift під час руху. Біг гучніший і лишає сліди, мисливець їх бачить.', enter: (s, t) => { t.ran = null; },
-    done: (s, ev, t) => { if (!s.survivor.running) { t.ran = null; return false; } t.ran ??= s.now; return s.now - t.ran >= 1.5; } },
+    done: (s, ev, t) => { if (!s.survivor.running || Math.hypot(s.survivor.vx, s.survivor.vy) <= s.survivor.walkSpeed) { t.ran = null; return false; } t.ran ??= s.now; return s.now - t.ran >= 1.5; } },
   { text: 'Генератор: підійди й натисни E. Виправ код і натисни «Запустити тести». Кнопка «Інструменти» (у тебе ящик інструментів) підказує рядок із помилкою.', mark: gen,
     enter: (s) => { if (!s.survivor.item) give(s, 'toolbox'); }, done: (s, ev) => hasEv(ev, 'stage') },
   { text: 'Вікторина: відповідай правильно на питання. У матчі помилка чи пропущений час дає гучний «бах», його чує мисливець.',
@@ -51,25 +52,33 @@ export const STEPS = [
     tick: (s, t, ev) => { if (!s.quiz && !hasEv(ev, 'quizOk')) { t.note = 'Неправильно: у матчі тут був би «бах», і мисливець почув би тебе. Ось інше питання. '; ask(s, t); } },
     done: (s, ev) => hasEv(ev, 'quizOk') },
   { text: 'Сундук: підійди й тримай E 3 секунди, отримаєш предмет.', mark: (s) => nearest(s, s.chests.filter((c) => !c.opened)), done: (s, ev) => hasEv(ev, 'chest') },
-  { text: 'Вікно: біля вікна натисни пробіл, щоб перелізти. З бігу швидше, але гучно: мисливець чує точне місце.', mark: (s) => nearest(s, s.map.windows), done: (s, ev) => hasEv(ev, 'vault') },
+  { text: 'Вікно: біля вікна натисни пробіл, щоб перелізти. З бігу швидше, але гучно: мисливець чує точне місце.', mark: (s) => nearest(s, s.map.windows),
+    tick: (s, t, ev) => { if (hasEv(ev, 'vault') && s.survivor.vault?.pallet) t.note = 'Це палета, а треба вікно. '; },
+    done: (s, ev) => hasEv(ev, 'vault') && !s.survivor.vault?.pallet },
   { text: 'Палета: мисливець іде на тебе. Біля стоячої палети натисни пробіл, щоб скинути її. Якщо він під нею, він оглушений.', hunt: true,
-    mark: (s) => nearest(s, tilesOf(s, 'P')), done: (s, ev) => hasEv(ev, 'palletDrop') },
+    mark: (s) => nearest(s, tilesOf(s, 'P')),
+    tick: (s, t, ev) => { if (hasEv(ev, 'palletDrop') && !hasEv(ev, 'palletStun')) t.note = 'Мимо: скидай палету, коли мисливець під нею. Біжи до іншої. '; },
+    done: (s, ev) => hasEv(ev, 'palletStun') || (hasEv(ev, 'palletDrop') && !tilesOf(s, 'P').length) }, // no standing pallet left: a drop is enough
   { text: 'Шафа: стань перед дверцятами й натисни E, щоб залізти. Мисливець пройде повз. Потім E, щоб вилізти.', mark: (s) => nearest(s, s.map.lockers),
     tick: (s, t, ev) => {
-      if (s.survivor.locker?.phase === 'in' && !t.woke) { t.woke = true; wake(s); }
+      const L = s.survivor.locker;
+      if (L?.phase === 'in' && !t.woke && !t.loud) { if (L.fast) { t.loud = true; t.note = 'З бігу гучно: у матчі мисливець почув би й схопив тебе. Вилізь і залізь пішки. '; } else { t.woke = true; wake(s); } }
       if (t.woke) s.hunter.opening = null; // he walks by but never opens it
       if (t.woke && !t.passed) { // passed: he came to the locker, then walked 5 tiles off (or stood there 6 s: then he leaves)
         const d = dist(s.hunter, s.survivor);
         if (d < 2.5) t.near ??= s.now;
         if (t.near != null && (d > 5 || s.now - t.near > 6)) { t.passed = true; sleep(s); t.note = 'Він пішов. Тепер E, щоб вилізти. '; }
       }
-      if (hasEv(ev, 'lockerOut') && !t.passed) { sleep(s); Object.assign(t, { woke: false, near: null, note: 'Зарано: дочекайся, поки мисливець пройде повз. Залізь у шафу ще раз. ' }); }
+      if (hasEv(ev, 'lockerOut') && t.loud) t.loud = false; // the note stays: climb in again on foot
+      else if (hasEv(ev, 'lockerOut') && !t.passed) { sleep(s); Object.assign(t, { woke: false, near: null, note: 'Зарано: дочекайся, поки мисливець пройде повз. Залізь у шафу ще раз. ' }); }
     },
-    enter: (s, t) => { Object.assign(t, { woke: false, near: null, passed: false }); }, done: (s, ev, t) => t.passed && hasEv(ev, 'lockerOut') },
+    enter: (s, t) => { Object.assign(t, { woke: false, near: null, passed: false, loud: false }); }, done: (s, ev, t) => t.passed && hasEv(ev, 'lockerOut') },
   { text: 'Ліхтарик: тобі дали ліхтарик. Тримай F і світи мисливцеві в обличчя, поки він не осліпне.', hunt: true,
-    enter: (s) => { if (s.survivor.item?.kind !== 'flashlight') give(s, 'flashlight', 2); }, done: (s, ev) => hasEv(ev, 'blind') },
+    enter: (s) => { if (s.survivor.item?.kind !== 'flashlight') give(s, 'flashlight', 2); },
+    tick: (s, t) => { const it = s.survivor.item; if (it?.kind !== 'flashlight' || it.charges <= 0) { give(s, 'flashlight', 2); t.note = 'Ось новий ліхтарик. '; } },
+    done: (s, ev) => hasEv(ev, 'blind') },
   { text: 'Поранення: мисливець ударить раз (тут не можна програти). Потім тримай H з аптечкою, щоб вилікуватися.', hunt: true, enter: (s, t) => { t.kit = false; },
-    tick: (s, t) => { if (s.survivor.hits >= 1 && !t.kit) { t.kit = true; sleep(s); give(s, 'medkit'); } }, done: (s, ev) => hasEv(ev, 'heal') },
+    tick: (s, t) => { if (s.survivor.hits >= 1 && !t.kit) { t.kit = true; sleep(s); } if (t.kit && s.survivor.hits >= 1 && s.survivor.item?.kind !== 'medkit') give(s, 'medkit'); }, done: (s, ev) => hasEv(ev, 'heal') },
   { text: 'Люк: у матчі він відкривається, коли полагоджено два генератори; E на відкритому люку — стрибок і втеча. Тут він зачинений: просто підійди до нього.',
     enter: (s) => { s.hatch.closed = true; }, mark: (s) => s.hatch, done: (s) => dist(s.survivor, s.hatch) < 1.5 },
   { text: 'Важіль: генератори зараховано, ворота живлені. Стань біля щитка й тримай E 10 секунд, поки ворота не відчиняться.', mark: lever,

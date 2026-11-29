@@ -19,24 +19,32 @@ test('tutorial: every step counts from its own state or event', () => {
   const { s, t } = mk(), sv = s.survivor;
   assert.equal(t.tick([]).n, 1);
   sv.x += 3.5; assert.equal(settle(s, t).n, 2);
-  for (let i = 0; i < 40; i++) { sv.running = true; t.tick([]); s.now += 0.05; }
+  for (let i = 0; i < 40; i++) { sv.running = true; sv.vx = 0; t.tick([]); s.now += 0.05; }
+  assert.equal(t.tick([]).n, 2, 'Shift into a wall is no run');
+  for (let i = 0; i < 40; i++) { sv.running = true; sv.vx = 6; t.tick([]); s.now += 0.05; }
   assert.equal(settle(s, t).n, 3);
   assert.equal(sv.item.kind, 'toolbox');
   const g = s.gens[0]; applyRunResult(s, g.id, { passed: 1, total: 1 }); frame(s, t, idle, 0); assert.equal(settle(s, t).n, 4);
   const q1 = s.quiz.question; answerQuiz(s, false); let r = settle(s, t); assert.equal(r.n, 4, 'a wrong answer does not count'); assert.match(r.text, /Неправильно/); assert.ok(s.quiz && s.quiz.question !== q1, 'a new question');
   answerQuiz(s, true); assert.equal(settle(s, t).n, 5);
   assert.equal(ev(s, t, 'chest').n, 6);
+  sv.vault = { pallet: true }; assert.match(t.tick([{ type: 'vault' }]).text, /палета/, 'a pallet is not a window'); sv.vault = null;
   assert.equal(ev(s, t, 'vault').n, 7);
   assert.equal(s.hunter.stunUntil, -Infinity, 'awake for the pallet');
-  assert.equal(ev(s, t, 'palletDrop').n, 8);
+  assert.match(t.tick([{ type: 'palletDrop' }]).text, /Мимо/, 'a drop that misses him does not count');
+  assert.equal(ev(s, t, 'palletStun').n, 8);
   assert.equal(s.hunter.stunUntil, Infinity, 'asleep again');
-  let lr = ev(s, t, 'lockerOut'); assert.equal(lr.n, 8, 'out before he passed: not yet'); assert.match(lr.text, /Зарано/);
+  sv.locker = { phase: 'in', fast: true }; let lr = t.tick([]); assert.match(lr.text, /З бігу/); assert.equal(s.hunter.stunUntil, Infinity, 'a loud run-in: no walk-by');
+  sv.locker = null; lr = t.tick([{ type: 'lockerOut' }]); assert.equal(lr.n, 8); assert.match(lr.text, /З бігу/);
+  lr = ev(s, t, 'lockerOut'); assert.equal(lr.n, 8, 'out before he passed: not yet'); assert.match(lr.text, /Зарано/);
   sv.locker = { phase: 'in' }; t.tick([]); assert.equal(s.hunter.stunUntil, -Infinity, 'climbing in wakes him');
   Object.assign(s.hunter, { x: sv.x + 1, y: sv.y }); t.tick([]); Object.assign(s.hunter, { x: sv.x + 6, y: sv.y }); lr = t.tick([]);
   assert.match(lr.text, /пішов/); sv.locker = null; assert.equal(ev(s, t, 'lockerOut').n, 9);
   assert.equal(sv.item.kind, 'flashlight');
+  sv.item.charges = 0; assert.match(t.tick([]).text, /новий ліхтарик/); assert.ok(sv.item.charges > 0);
   assert.equal(ev(s, t, 'blind').n, 10);
   sv.hits = 1; frame(s, t, idle, 0); assert.equal(sv.item.kind, 'medkit');
+  sv.item = { kind: 'toolbox', rarity: 0, charges: 1 }; t.tick([]); assert.equal(sv.item.kind, 'medkit', 'a swapped-away medkit comes back');
   assert.equal(ev(s, t, 'heal').n, 11);
   assert.ok(!s.hatch.open);
   Object.assign(sv, { x: s.hatch.x + 1, y: s.hatch.y }); assert.equal(settle(s, t).n, 12);
