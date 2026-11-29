@@ -6,7 +6,7 @@ export function dropPallet(s) {
   const p = tileNear(s.map, s.survivor, 'P', CONFIG.PALLET_REACH);
   if (!p) return false;
   const sv = s.survivor, k = isHoriz(s.map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y', vk = k === 'x' ? sv.vx ?? 0 : sv.vy ?? 0;
-  if (Math.abs(vk) > 0.25 * CONFIG.SURVIVOR_WALK_SPEED && Math.sign(vk) === Math.sign(p[k] - sv[k])) return false; // DBD: never in front of you while running at it; past the centre it drops behind
+  if (Math.abs(vk) > 0.25 * CONFIG.SURVIVOR_WALK_SPEED && Math.sign(vk) === Math.sign(p[k] - sv[k]) && Math.abs(p[k] - sv[k]) <= CONFIG.PALLET_GUARD) return false; // DBD: running through it, no prompt right at it; past the centre it drops behind
   const side = Math.sign(sv[k] - p[k]) || Math.sign(sv[k] - s.hunter[k]) || 1, edge = 0.5 + CONFIG.ENTITY_RADIUS + 0.01;
   // like a window sill: he is pulled to the pallet's edge on his side before it lands, never thrown across
   const to = Math.abs(sv[k] - p[k]) < edge ? p[k] + side * edge : sv[k];

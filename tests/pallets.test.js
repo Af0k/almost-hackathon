@@ -176,8 +176,8 @@ test('breaking a pallet: PALLET_BREAK_KICKS kick sounds spread over the break, t
 
 // DBD: while running at a standing pallet Space does not drop it in front of you; once past the centre it drops behind, no pull
 const tryDrop = (g, x, vx, vy = 0) => { g.survivor.x = x; g.survivor.vx = vx; g.survivor.vy = vy; return drop(g); };
-test('guard: running at the pallet, Space does not drop it', () => {
-  const g = mk(); tryDrop(g, 4.5 - CONFIG.PALLET_REACH, CONFIG.SURVIVOR_SPEED);
+test('guard: running at the pallet, right at it Space does not drop it', () => {
+  const g = mk(); tryDrop(g, 4.5 - CONFIG.PALLET_GUARD + 0.05, CONFIG.SURVIVOR_SPEED);
   assert.equal(g.survivor.drop, null); assert.equal(g.map.tiles[1][4], 'P');
   const w = mk(); tryDrop(w, 4.4, CONFIG.SURVIVOR_SPEED); assert.equal(w.map.tiles[1][4], 'P', 'still before the centre');
 });
@@ -212,4 +212,10 @@ test('a pallet the hunter is breaking cannot be vaulted (DBD)', () => {
   step(g, SPACE, 0.05); assert.equal(g.survivor.vault, null, 'no vault while he breaks it');
   g.hunter.breaking = null;
   step(g, SPACE, 0.05); assert.ok(g.survivor.vault, 'free again once he is not breaking it');
+});
+
+test('guard is short: running at a pallet from farther than PALLET_GUARD, space drops it on your side and you stay there', () => {
+  const g = mk(); // hunter beyond it
+  tryDrop(g, 4.5 - CONFIG.PALLET_GUARD - 0.1, CONFIG.SURVIVOR_SPEED); // tryDrop plays the whole drop
+  assert.equal(g.map.tiles[1][4], 'D', 'dropped'); assert.ok(g.survivor.x < 4.5, `stayed on your side, x ${g.survivor.x}`);
 });
