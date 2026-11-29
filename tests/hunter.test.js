@@ -1196,3 +1196,14 @@ test('no pre-fire from behind the wall: still behind the crossbar, near the wind
   tick(o, 0.05);
   assert.ok(!o.h.lunge, 'no swing into the wall');
 }));
+
+test('pre-fire is a prediction: on the landing side he swings before the survivor reaches the sill', instant(() => {
+  const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
+  const o = chasing(mk(T, 7.5, 3.5, 4.6, 4.5)), s = o.world.survivor; s.vx = CONFIG.SURVIVOR_SPEED; s.vy = 0; o.h.blindSkill = 2; // 0.9 tile from the sill, running at it
+  o.h.wg = { key: '5,4', at: 0, to: { x: 6.5, y: 4.5 } };
+  tick(o, 0.05);
+  assert.ok(o.h.lunge?.at, 'swung ahead, no vault yet');
+  const f = chasing(mk(T, 7.5, 3.5, 3.0, 4.5)); f.world.survivor.vx = CONFIG.SURVIVOR_SPEED; f.world.survivor.vy = 0; f.h.blindSkill = 2; // still far: not yet
+  f.h.wg = { key: '5,4', at: 0, to: { x: 6.5, y: 4.5 } };
+  tick(f, 0.05); assert.ok(!f.h.lunge?.at, 'too early to swing');
+}));
