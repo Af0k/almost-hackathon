@@ -9,7 +9,7 @@ import { createTutorial } from './tutorial.js';
 import { HOWTO } from '../data/howto.js';
 import { fillScene } from './howto-scenes.js';
 import { CONFIG } from './config.js';
-import { render } from './render.js';
+import { render, camera } from './render.js';
 import { createSynth } from './synth.js';
 import { createSound } from './sound.js';
 
@@ -115,7 +115,17 @@ addEventListener('keydown', (e) => {
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-document.getElementById('game').addEventListener('pointerdown', () => { if (openGen) leaveGen(); });
+const canvasEl = document.getElementById('game');
+let mouse = null; // cursor over the map, canvas px; null = off the map (beam follows facing)
+canvasEl.addEventListener('pointerdown', (e) => { if (openGen) leaveGen(); if (e.button === 2) keys.add('Mouse2'); });
+canvasEl.addEventListener('pointermove', (e) => { // object-fit: contain letterboxes the canvas: bars count as off the map
+  const r = canvasEl.getBoundingClientRect(), k = Math.min(r.width / canvasEl.width, r.height / canvasEl.height);
+  const x = (e.clientX - r.left - (r.width - canvasEl.width * k) / 2) / k, y = (e.clientY - r.top - (r.height - canvasEl.height * k) / 2) / k;
+  mouse = x >= 0 && y >= 0 && x <= canvasEl.width && y <= canvasEl.height ? { x, y } : null;
+});
+canvasEl.addEventListener('pointerleave', () => { mouse = null; });
+canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('pointerup', (e) => { if (e.button === 2) keys.delete('Mouse2'); });
 
 // like a missed skill check in DBD: walking away from a quiz fails it (noise), but you are free at once
 function leaveGen() {
@@ -128,10 +138,13 @@ const held = (...c) => c.some((k) => keys.has(k));
 function readInput() {
   const vault = vaultPressed; vaultPressed = false;
   if (openGen) return { dx: 0, dy: 0, run: false, vault: false, interact: false, heal: false, flash: false, editorGenId: openGen.id };
+  const sv = state.survivor, T = CONFIG.TILE_PX, rmb = held('Mouse2'), lamp = sv.item?.kind === 'flashlight'; // RMB = the item in hand (DBD)
+  const cam = mouse && camera(sv, state.map, canvasEl.width / T, canvasEl.height / T);
   return {
     dx: held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft'),
     dy: held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp'),
-    run: held('ShiftLeft', 'ShiftRight'), vault, interact: held('KeyE'), heal: held('KeyH'), flash: held('KeyF'),
+    run: held('ShiftLeft', 'ShiftRight'), vault, interact: held('KeyE'), heal: held('KeyH') || (rmb && !lamp), flash: held('KeyF') || (rmb && lamp),
+    aim: cam ? { x: cam.x + mouse.x / T - sv.x, y: cam.y + mouse.y / T - sv.y } : null,
   };
 }
 
@@ -176,6 +189,7 @@ function frame(t) {
 }
 
 function tutorTick() {
+  if (!tutor) return; // a normal match
   const r = tutor.tick(state.events);
   if (!r.finished) { panel.set(r.n, r.total, r.text); return; }
   ended = true; leaveTutor(); showTutorDone(menu);

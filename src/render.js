@@ -1,7 +1,7 @@
 import { isLockedForSurvivor } from './windows.js';
 import { isHoriz, solidRects, lockerGeom } from './map.js';
 import { CONFIG } from './config.js';
-import { hunterPresent } from './game.js';
+import { hunterPresent, flashHalf } from './game.js';
 import { hints } from './hints.js';
 import { visibilityPolygon, peekPolygons } from './vision.js';
 
@@ -18,8 +18,8 @@ const lastStride = new WeakMap(); // entity -> stride seen on the previous frame
 const RARITY = { medkit: ['звичайна', 'рідкісна', 'дуже рідкісна'], flashlight: ['звичайний', 'рідкісний', 'дуже рідкісний'], toolbox: ['звичайні', 'рідкісні', 'дуже рідкісні'] }; // agrees with the item's gender
 const rar = (i) => RARITY[i.kind][i.rarity ?? 0];
 const ITEM_HUD = {
-  medkit: (i) => `аптечка (${rar(i)}) — тримай H, щоб лікуватися`,
-  flashlight: (i) => `ліхтар (${rar(i)}) — тримай F, світи на мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
+  medkit: (i) => `аптечка (${rar(i)}) — тримай ПКМ або H, щоб лікуватися`,
+  flashlight: (i) => `ліхтар (${rar(i)}) — тримай ПКМ або F, цілься мишкою в мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
   toolbox: (i) => `інструменти (${rar(i)}) (${i.charges}) — кнопка в редакторі`,
 };
 
@@ -417,9 +417,10 @@ export function render(ctx, s, view = {}) {
   }
   for (const g of s.ground) drawItem(ctx, g.item.kind, g.x, g.y, T);
   if (sv.flashOn) {
-    const half = (CONFIG.FLASH_HALF_ANGLE_DEG * Math.PI) / 180, R = CONFIG.FLASH_RANGE, a = Math.atan2(sv.dir.y, sv.dir.x);
+    const burst = s.now < (sv.flashBurstUntil ?? -1), d = sv.aim ?? sv.dir; // burst: the wide flash that blinds
+    const half = ((burst ? 2 * CONFIG.FLASH_HALF_ANGLE_DEG : flashHalf(s)) * Math.PI) / 180, R = CONFIG.FLASH_RANGE, a = Math.atan2(d.y, d.x);
     const fg = ctx.createRadialGradient(sv.x * T, sv.y * T, 0, sv.x * T, sv.y * T, R * T);
-    fg.addColorStop(0, 'rgba(255,240,170,0.6)'); fg.addColorStop(1, 'rgba(255,240,170,0)');
+    fg.addColorStop(0, burst ? 'rgba(255,255,235,0.95)' : 'rgba(255,240,170,0.6)'); fg.addColorStop(1, 'rgba(255,240,170,0)');
     ctx.fillStyle = fg; ctx.beginPath(); trace([sv, ...visibilityPolygon(m, sv, R, 24, a - half, 2 * half)]); ctx.fill();
   }
   for (const n of s.noises) {

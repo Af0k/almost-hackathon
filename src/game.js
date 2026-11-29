@@ -138,18 +138,22 @@ function injury(s) {
 
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
 // Battery drains only while the beam is on the hunter.
+// the cone narrows from FLASH_HALF_ANGLE_DEG to FLASH_NARROW_HALF_ANGLE_DEG as the beam stays on him
+export const flashHalf = (s) => CONFIG.FLASH_HALF_ANGLE_DEG - (CONFIG.FLASH_HALF_ANGLE_DEG - CONFIG.FLASH_NARROW_HALF_ANGLE_DEG) * Math.min(1, (s.flashT ?? 0) / CONFIG.FLASH_BLIND_AFTER);
 function flashlight(s, input, dt) {
   const sv = s.survivor, h = s.hunter, it = sv.item;
   const on = !!input.flash && it?.kind === 'flashlight' && !(sv.locker || sv.vault || sv.drop || sv.action || sv.lever || sv.jump); // DBD: hands busy (locker, vault, pallet, chest, heal, lever, hatch) = no light
   if (on !== !!sv.flashOn) s.events.push({ type: 'flash', on });
   sv.flashOn = on;
+  const am = Math.hypot(input.aim?.x, input.aim?.y);
+  const dir = sv.aim = am > 1e-6 ? { x: input.aim.x / am, y: input.aim.y / am } : sv.dir; // cursor aim, else facing
   const d = Math.hypot(h.x - sv.x, h.y - sv.y);
-  const lit = on && hunterPresent(s) && s.now >= h.blindUntil && d <= CONFIG.FLASH_RANGE &&
-    (d < 1e-9 || ((h.x - sv.x) * sv.dir.x + (h.y - sv.y) * sv.dir.y) / d >= Math.cos(CONFIG.FLASH_HALF_ANGLE_DEG * Math.PI / 180)) && hasLineOfSight(s.map, sv, h);
+  const lit = on && hunterPresent(s) && d <= CONFIG.FLASH_RANGE && // chain: also while he is blind
+    (d < 1e-9 || ((h.x - sv.x) * dir.x + (h.y - sv.y) * dir.y) / d >= Math.cos(flashHalf(s) * Math.PI / 180)) && hasLineOfSight(s.map, sv, h);
   if (!lit) { s.flashT = 0; return; }
   s.flashT += dt; it.charges -= dt;
   if (s.flashT >= CONFIG.FLASH_BLIND_AFTER - 1e-6) {
-    s.flashT = 0; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME[it.rarity ?? 0], s.rng); s.events.push({ type: 'blind' });
+    s.flashT = 0; sv.flashBurstUntil = s.now + CONFIG.FLASH_BURST_TIME; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME[it.rarity ?? 0], s.rng); s.events.push({ type: 'blind' });
   }
   if (it.charges <= 1e-6) sv.item = null;
 }

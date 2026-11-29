@@ -74,11 +74,11 @@ export const STEPS = [
       else if (hasEv(ev, 'lockerOut') && !t.passed) { sleep(s); Object.assign(t, { woke: false, near: null, note: 'Зарано: дочекайся, поки мисливець пройде повз. Залізь у шафу ще раз. ' }); }
     },
     enter: (s, t) => { Object.assign(t, { woke: false, near: null, passed: false, loud: false }); }, done: (s, ev, t) => t.passed && hasEv(ev, 'lockerOut') },
-  { text: 'Ліхтарик: тобі дали ліхтарик. Тримай F і світи мисливцеві в обличчя, поки він не осліпне.', hunt: true,
+  { text: 'Ліхтарик: тобі дали ліхтарик. Наведи мишку на мисливця й тримай ПКМ (або F): промінь звужується, і коли зійдеться, спалах осліпить його.', hunt: true,
     enter: (s) => { if (s.survivor.item?.kind !== 'flashlight') give(s, 'flashlight', 2); },
     tick: (s, t) => { const it = s.survivor.item; if (it?.kind !== 'flashlight' || it.charges <= 0) { give(s, 'flashlight', 2); t.note = 'Ось новий ліхтарик. '; } },
     done: (s, ev) => hasEv(ev, 'blind') },
-  { text: 'Поранення: мисливець ударить раз (тут не можна програти). Потім тримай H з аптечкою, щоб вилікуватися. Поки тримаєш H, рух не збиває лікування; відпустиш, і прогрес лишиться.', hunt: true, enter: (s, t) => { t.kit = false; },
+  { text: 'Поранення: мисливець ударить раз (тут не можна програти). Потім тримай ПКМ (або H) з аптечкою, щоб вилікуватися. Поки тримаєш, рух не збиває лікування; відпустиш, і прогрес лишиться.', hunt: true, enter: (s, t) => { t.kit = false; },
     tick: (s, t) => { if (s.survivor.hits >= 1 && !t.kit) { t.kit = true; sleep(s); } if (t.kit && s.survivor.hits >= 1 && s.survivor.item?.kind !== 'medkit') give(s, 'medkit'); }, done: (s, ev) => hasEv(ev, 'heal') },
   { text: 'Люк: у матчі він відкривається, коли полагоджено два генератори; E на відкритому люку — стрибок і втеча. Тут він зачинений: просто підійди до нього.',
     enter: (s) => { s.hatch.closed = true; }, mark: (s) => s.hatch, done: (s) => dist(s.survivor, s.hatch) < 1.5 },

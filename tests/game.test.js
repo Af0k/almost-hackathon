@@ -634,3 +634,21 @@ test('healing: movement keys do not cancel it while H is held; let go and the pr
   run2(g, { ...idle, heal: true }, T / 2 + 0.2);
   assert.equal(sv.hits, 0, 'the second half finishes it');
 });
+
+test('flashlight aims at the cursor (input.aim), not the facing', () => {
+  const g = lamp(mk()); place(g, 7.5, 25.5); // behind the survivor's facing
+  run2(g, { ...F, aim: { x: -1, y: 0 } }, 1.1); assert.equal(events(g, 'blind').length, 1);
+});
+
+test('flashlight beam narrows: a hunter at 20 deg off-axis slips out and never gets blinded', () => {
+  const g = lamp(mk()); place(g, 13.5, 25.5 + 3 * Math.tan(20 * Math.PI / 180));
+  run2(g, F, 0.2); assert.ok(g.flashT > 0, 'lit at first (wide cone)');
+  run2(g, F, 2); assert.equal(events(g, 'blind').length, 0);
+});
+
+test('flashlight chain: blinding again while he is still blind, timed from the new flash', () => {
+  const g = lamp(mk()); g.survivor.item.charges = 3; place(g, 13.5, 25.5);
+  run2(g, F, 1.05); assert.equal(events(g, 'blind').length, 1); assert.ok(g.survivor.flashBurstUntil > g.now);
+  run2(g, F, 1.0); assert.equal(events(g, 'blind').length, 2);
+  assert.ok(Math.abs(g.hunter.blindUntil - g.now - 2.5) < 0.1);
+});

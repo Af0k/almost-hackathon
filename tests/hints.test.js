@@ -36,9 +36,9 @@ test('chest, ground item, heal, flashlight, nothing', () => {
   s.survivor.hits = 1;
   assert.ok(!has(s, /H —/));
   s.survivor.item = { kind: 'medkit', charges: 1 };
-  assert.ok(has(s, /H — лікуватися/));
+  assert.ok(has(s, /ПКМ . H — лікуватися/));
   s.survivor.item = { kind: 'flashlight', charges: 2 };
-  assert.ok(has(s, /F — ліхтар/) && !has(s, /H —/));
+  assert.ok(has(s, /ПКМ . F — ліхтар/) && !has(s, /H —/));
 });
 
 test('no pallet or vault hint while the pallet is falling', () => {

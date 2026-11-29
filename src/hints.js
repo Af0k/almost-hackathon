@@ -19,7 +19,7 @@ export function hints(s) {
   if (s.powered && (s.gates ?? []).some((g) => g.slideStart == null && g.lever && reach(g.lever))) out.push('E (тримати) — відчинити ворота');
   if (sv.locker?.phase === 'in') out.push('E — вилізти з шафи');
   else if (!sv.locker && s.map.lockers.some((l) => reach(l) && (sv.x - l.x) * l.face.x + (sv.y - l.y) * l.face.y > 0)) out.push('E — сховатися в шафу');
-  if (sv.hits === 1 && (sv.item?.kind === 'medkit' || s.perks.has('selfHeal'))) out.push('H — лікуватися');
-  if (sv.item?.kind === 'flashlight') out.push('F — ліхтар');
+  if (sv.hits === 1 && (sv.item?.kind === 'medkit' || s.perks.has('selfHeal'))) out.push('ПКМ / H — лікуватися');
+  if (sv.item?.kind === 'flashlight') out.push('ПКМ / F — ліхтар');
   return out;
 }
