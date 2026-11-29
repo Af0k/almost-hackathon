@@ -94,7 +94,7 @@ export const CONFIG = {
   CHASE_HEAR_RADIUS: 5, // in chase he hears a running survivor this close, through walls and behind his back
   CHASE_HEAR_WALK: 1.5, // ...a walking one only this close; one standing still not at all (author: ears were a wallhack)
   LOOP_RADIUS: 8, // chase path length (tiles) to an unreachable-in-line survivor that counts as a loop
-  TRICKS: { plain: 0.4, hide: 0.3, fake: 0.3 }, // loop trick weights, rolled once per loop
+  TRICKS: { plain: 0.7, hide: 0.3, fake: 0 }, // author: stop faking (fake kept in code, weight 0) // loop trick weights, rolled once per loop
   DOUBLE_BACK_COOLDOWN: 4, // s after a double-back on a loop (a fake turned, a bet against the run) before the next may come (author: he mindgamed himself, no commitment)
   GUESS_FOLLOW_CHANCE: 0.65, // round a loop he bets on the side the survivor runs to; else he double-thinks the other way
   WG_NEAR: 1.6, // tiles: a survivor this close to a window, a wall between them, makes the window 50/50 (medium/hard)
@@ -103,8 +103,9 @@ export const CONFIG = {
   WG_COMMIT: 3, // s a 50/50 pick holds at most (the play ends sooner if the survivor gets away from that window)
   PRESS_LOOK: 4, PRESS_DIST: 1.5, // tiles: by a window he reads the survivor's free way out this far and closes in from that side, this far off him
   PRESS_DETOUR: 6, // tiles: the way round to the open side may be this much longer than the straight one, else he comes the short way
+  ROUTE_HOLD: 1, // s: once he switched the side he goes round, no switch back within this (author: the way flickered, he stood shaking)
   ROUTE_VIA: 4, ROUTE_MARGIN: 3, // chase: a tile this far along his way marks the side he goes round; a way round the other side must be this many tiles shorter to make him switch
-  CATCH_ERR: 0.2, // medium/hard judge by eye whether they reach the survivor before he is safe at a window/pallet: their own time off by up to this, either way
+  CATCH_ERR: 0.1, // medium/hard judge by eye whether they reach the survivor before he is safe at a window/pallet: their own time off by up to this, either way
   WG_MARGIN: 2, // tiles: rush and intercept paths within this of each other: he commits to one at once
   GUESS_LEAD: 1, // s ahead (or behind) the survivor his bet aims at
   FAKE_TIME: 2, // max time he shows the light on the long side

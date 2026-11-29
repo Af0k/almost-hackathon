@@ -186,7 +186,8 @@ function advance(h, map, goal, now, dt, speed, blocked) {
   if (h.state === 'chase' && h.via && dist(h, h.via) > 0.5 && !path.some((q) => q.x === h.via.x && q.y === h.via.y)) { // the way flipped round the other side: he keeps the side he took (author: a human commits), unless the other is clearly shorter
     const shut = new Set(path.slice(0, CONFIG.ROUTE_VIA).filter((q) => dist(q, h) > 0.75).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`)); // the new side's way in is shut: what is left is his side
     const old = findPath(map, h, goal, (x, y) => shut.has(`${x},${y}`) || !!blocked?.(x, y), cost), price = (p) => p.reduce((n, q) => n + 1 + cost(Math.floor(q.x), Math.floor(q.y)), 0); // a vault costs him more than its tiles
-    if (old && price(old) <= price(path) + (now < (h.doubleBackUntil ?? -Infinity) ? Infinity : CONFIG.ROUTE_MARGIN)) path = old; // just after a double-back no turning back at all (author: too many double-backs)
+    if (old && price(old) <= price(path) + (now < (h.doubleBackUntil ?? -Infinity) || now - (h.routeAt ?? -Infinity) < CONFIG.ROUTE_HOLD ? Infinity : CONFIG.ROUTE_MARGIN)) path = old;
+    else h.routeAt = now; // he switched sides: that holds a while // just after a double-back no turning back at all (author: too many double-backs)
   }
   h.via = h.state === 'chase' && path.length > 2 ? path[Math.min(CONFIG.ROUTE_VIA, path.length - 1)] : null;
   const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
@@ -300,13 +301,20 @@ function stepToward(h, map, t, speed, dt, accel) {
 }
 
 // on entering a loop: one roll of CONFIG.TRICKS; fake = the path to goal with the short side's first half closed
-function trick(h, map, goal, now, rng) {
+// the survivor sees some of his body (the centre or a shoulder), not only centre to centre: a trick is no trick then (author)
+function seenBody(map, s, h) {
+  const m = dist(h, s); if (m < 1e-9) return true;
+  const px = -(h.y - s.y) / m * 0.35, py = (h.x - s.x) / m * 0.35;
+  return [[0, 0], [px, py], [-px, -py]].some(([a, b]) => hasLineOfSight(map, s, { x: h.x + a, y: h.y + b }));
+}
+
+function trick(h, map, goal, now, rng, s) {
   const short = findPath(map, h, goal, undefined, hunterCost(map));
   if (!short || short.length > CONFIG.LOOP_RADIUS) return;
   let r = rng(), kind;
   for (const [k, w] of Object.entries(h.tricks ?? CONFIG.TRICKS)) { kind = k; if ((r -= w) < 0) break; }
   h.trick = { kind, since: now, follow: rng() < CONFIG.GUESS_FOLLOW_CHANCE }; // the side he bets on: where the run goes, or a double-think
-  if (now < (h.doubleBackUntil ?? -Infinity)) { if (kind === 'fake') h.trick.kind = 'plain'; h.trick.follow = true; return; } // a double-back just now: he commits to the run for a while
+  if (now < (h.doubleBackUntil ?? -Infinity) || (s && seenBody(map, s, h))) { if (kind === 'fake') h.trick.kind = 'plain'; h.trick.follow = true; return; } // a double-back just now, or he sees me: he commits to the run
   if (!h.trick.follow && kind === 'plain') h.doubleBackUntil = now + CONFIG.DOUBLE_BACK_COOLDOWN;
   if (kind !== 'fake') return;
   const cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`));
@@ -402,7 +410,7 @@ function look(h, s, map, now = 0, dt = 0) {
   const eyes = h.state === 'chase' && (h.trick?.kind !== 'fake' || (h.blindSkill ?? 2) >= 1) && m > 1e-9 && m <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, s); // in a chase his camera stays on the survivor he can see (author: he looked where he walked and lost him); a fake shows the light the long way
   const L = h.lastSeen, l = L && dist(h, L); // medium/hard, out of sight by a window: the camera on the window where he was, to read the vault (author: not along the wall he walks)
   const atWin = !eyes && h.state === 'chase' && (h.blindSkill ?? 2) >= 1 && l > 1e-9 && l <= CONFIG.LOOP_RADIUS && map.windows.some((w) => dist(w, L) <= CONFIG.WG_NEAR + 0.5);
-  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : atWin ? { x: (L.x - h.x) / l, y: (L.y - h.y) / l } : h.dir;
+  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !seenBody(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : atWin ? { x: (L.x - h.x) / l, y: (L.y - h.y) / l } : h.dir;
   turnFace(h, want, now, dt, away);
 }
 
@@ -610,7 +618,7 @@ function update(h, world, now, dt, rng) {
     else if (h.goal && now - h.lastSeenAt < (h.reaction ?? CONFIG.HUNTER_REACTION)) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
     const winVault = s.vault?.to && !s.vault.pallet && (h.blindSkill ?? 2) >= 1; // medium/hard: a window vault shows his side, no more betting: round to it (author)
     if (winVault) h.trick = null;
-    if (!h.trick && !gv && known && !walk && !winVault && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
+    if (!h.trick && !gv && known && !walk && !winVault && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng, s); // a loop is close work, not a run between structures
     if (h.trick?.kind === 'plain' && known && !walk && !gv) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;
       if (!h.trick.side && m > 0.1) h.trick.side = { x: f * s.vx / m, y: f * s.vy / m }; // fixed once: a reversal can beat his bet

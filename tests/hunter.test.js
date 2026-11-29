@@ -707,7 +707,7 @@ test('blind medium/hard can guess the wrong way: past BLIND_TOWARD_CHANCE the he
 const tWall = ['#######', '#.....#', '#.....#', '#..#..#', '#..#..#', '#######'];
 
 test('hide: light turned away until the ambush', () => {
-  const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5)), s = o.world.survivor;
+  const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5)), s = o.world.survivor; o.h.tricks = { hide: 1 };
   let lungeAt = null, openAt = null, now = 0;
   for (; now < 4 && lungeAt === null; now += 0.05) {
     const ev = tick(o, now);
@@ -739,7 +739,7 @@ test('a double-back on a loop (a bet against the run, a fake) holds off the next
 });
 
 test('fake: starts on the long side, turns on the vault', instant(() => {
-  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9; s.vx = 0; s.vy = 0.6; // moving, not waiting at the window (a still one gets the window 50/50 hold)
+  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9; o.h.tricks = { plain: 0.4, hide: 0.3, fake: 0.3 }; // the fake is out of the default mix (author), kept in code s.vx = 0; s.vy = 0.6; // moving, not waiting at the window (a still one gets the window 50/50 hold)
   const short = findPath(o.map, o.h, s), cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((p) => `${p.x},${p.y}`));
   const alt = findPath(o.map, o.h, s, (x, y) => cut.has(`${x + 0.5},${y + 0.5}`));
   const d = (p) => Math.hypot(o.h.x - p.x, o.h.y - p.y), a0 = d(alt[2]), s0 = d(short[2]);
@@ -754,13 +754,13 @@ test('fake: starts on the long side, turns on the vault', instant(() => {
 }));
 
 test('trick ends when the survivor runs into the open, and on stun', instant(() => {
-  const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
+  const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5)); o.h.tricks = { hide: 1 };
   tick(o, 0); assert.equal(o.h.trick.kind, 'hide');
   Object.assign(o.world.survivor, { x: 1.5, y: 1.5 }); // open floor, straight line
   tick(o, 0.05); assert.equal(o.h.trick, null); assert.notDeepEqual(o.h.face, o.h.dir, 'the light comes back with a flick, not at once');
   for (let now = 0.1; now < 0.1 + CONFIG.HUNTER_REACTION + 2 * CONFIG.FLICK_TIME; now += 0.05) tick(o, now);
   assert.ok(o.h.face.x * o.h.dir.x + o.h.face.y * o.h.dir.y > 0.97, JSON.stringify(o.h.face));
-  const b = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
+  const b = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5)); b.h.tricks = { hide: 1 };
   tick(b, 0); assert.equal(b.h.trick.kind, 'hide');
   b.h.stunUntil = 1; tick(b, 0.05); assert.equal(b.h.trick, null);
 }));
@@ -942,6 +942,7 @@ test('chase: a survivor dancing on the CHASE_HEAR_RADIUS edge behind a wall does
     const off = dx0 + (Math.floor(i / 2) % 2 ? 0.4 : -0.4); // in and out of hearing every 0.1 s
     s.vx = (o.h.x + off - s.x) / 0.05; s.vy = 0; s.x = Math.min(28.5, Math.max(1.5, o.h.x + off));
     tick(o, now); xs.push({ x: o.h.x, y: o.h.y });
+    if (o.h.y < 2.5) break; // round the wall's end: the dance is over (the teleporting survivor gets caught)
   }
   for (let i = 0; i + 32 <= xs.length; i++) {
     const net = Math.hypot(xs[i + 31].x - xs[i].x, xs[i + 31].y - xs[i].y); // net: dithering on the spot is standing still
