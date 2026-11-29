@@ -110,7 +110,7 @@ export function updateLocker(sv, input, map, now) {
 export function updateAction(sv, input, world, now) {
   const { chests, ground, rng, perks = new Set() } = world;
   const canHeal = () => sv.hits === 1 && (sv.item?.kind === 'medkit' || perks.has('selfHeal'));
-  const healTime = () => sv.item?.kind === 'medkit' ? CONFIG.HEAL_TIME : CONFIG.SELF_HEAL_TIME;
+  const healTime = () => sv.item?.kind === 'medkit' ? CONFIG.HEAL_TIME[sv.item.rarity ?? 0] : CONFIG.SELF_HEAL_TIME;
   const press = !!input.interact && !sv.eHeld;
   sv.eHeld = !!input.interact;
   if (!input.interact) sv.eLatch = false;
@@ -127,8 +127,10 @@ export function updateAction(sv, input, world, now) {
     if (!chest) { sv.hits = 0; if (sv.item?.kind === 'medkit') sv.item = null; return 'heal'; }
     chest.opened = true; sv.eLatch = true;
     if (sv.item) ground.push({ x: chest.x + 0.4, y: chest.y + 0.4, item: sv.item });
-    sv.item = { kind: CONFIG.ITEMS[Math.floor(rng() * CONFIG.ITEMS.length)] };
-    sv.item.charges = CONFIG.ITEM_CHARGES[sv.item.kind] + (perks.has('treasure') ? CONFIG.TREASURE_BONUS_CHARGE : 0);
+    const kind = CONFIG.ITEMS[Math.floor(rng() * CONFIG.ITEMS.length)];
+    const odds = perks.has('treasure') ? CONFIG.TREASURE_RARITY_ODDS : CONFIG.ITEM_RARITY_ODDS, roll = rng();
+    const rarity = roll < odds[0] ? 0 : roll < odds[0] + odds[1] ? 1 : 2;
+    sv.item = { kind, rarity, charges: CONFIG.ITEM_CHARGES[kind][rarity] };
     return 'chest';
   }
   if (!idle) return null;

@@ -78,7 +78,6 @@ export const CONFIG = {
   SPINE_RADIUS: 24,
   SPINE_HALF_ANGLE_DEG: 30,
   QUIZ_EXTRA_TIME: 4,
-  TREASURE_BONUS_CHARGE: 1,
   PERKS_PER_MATCH: 4,
   NOISE_DEDUP: 1,
   NOISE_ERROR: 3,
@@ -142,13 +141,16 @@ export const CONFIG = {
   CHEST_TIME: 3,
   CHEST_REACH: 1.0,
   GEN_REACH: 1.2, // E opens a generator this near (centre to body)
-  HEAL_TIME: 10,
+  HEAL_TIME: [10, 8.5, 7], // by item rarity
   ITEMS: ['medkit', 'flashlight', 'toolbox'],
-  ITEM_CHARGES: { medkit: 1, flashlight: 2, toolbox: 3 }, // flashlight: seconds of light on the hunter = 2 blinds
+  ITEM_RARITY_ODDS: [0.6, 0.3, 0.1],
+  TREASURE_RARITY_ODDS: [0.25, 0.4, 0.35],
+  ITEM_RARITY_NAMES: ['звичайний', 'рідкісний', 'дуже рідкісний'],
+  ITEM_CHARGES: { medkit: [1, 1, 1], flashlight: [2, 3, 3], toolbox: [3, 4, 5] }, // by rarity; // flashlight: seconds of light on the hunter = 2 blinds
   FLASH_RANGE: 4,
   FLASH_HALF_ANGLE_DEG: 30,
   FLASH_BLIND_AFTER: 1,
-  FLASH_BLIND_TIME: 2.5,
+  FLASH_BLIND_TIME: [2.5, 2.5, 2.9],
   BLIND_TOWARD_CHANCE: 0.5,
   BLIND_SPEED_MULT: 0.5,
   VISION_RADIUS: 10,

@@ -147,7 +147,7 @@ function flashlight(s, input, dt) {
   if (!lit) { s.flashT = 0; return; }
   s.flashT += dt; it.charges -= dt;
   if (s.flashT >= CONFIG.FLASH_BLIND_AFTER - 1e-6) {
-    s.flashT = 0; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME, s.rng); s.events.push({ type: 'blind' });
+    s.flashT = 0; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME[it.rarity ?? 0], s.rng); s.events.push({ type: 'blind' });
   }
   if (it.charges <= 1e-6) sv.item = null;
 }

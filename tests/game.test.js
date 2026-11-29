@@ -293,7 +293,7 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
 import { useToolbox, buggyLine } from '../src/game.js';
 const F = { ...idle, flash: true };
 const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 20.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.stunUntil = Infinity; };
-const lamp = (g) => { g.survivor.item = { kind: 'flashlight', charges: CONFIG.ITEM_CHARGES.flashlight }; return g; };
+const lamp = (g) => { g.survivor.item = { kind: 'flashlight', rarity: 0, charges: CONFIG.ITEM_CHARGES.flashlight[0] }; return g; };
 const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
 
 test('game starts with closed chests and empty ground', () => {
@@ -347,7 +347,7 @@ test('buggyLine: first differing line (1-based); toolbox: 3 uses then gone', () 
   const t = { buggy: 'def f(x):\n    a = 1\n    return a\n', solution: 'def f(x):\n    a = 2\n    return a\n' };
   assert.equal(buggyLine(t), 2); assert.equal(buggyLine({ buggy: 'a', solution: 'a' }), null);
   const g = mk(); assert.equal(useToolbox(g, t), null, 'no toolbox');
-  g.survivor.item = { kind: 'toolbox', charges: CONFIG.ITEM_CHARGES.toolbox };
+  g.survivor.item = { kind: 'toolbox', rarity: 0, charges: CONFIG.ITEM_CHARGES.toolbox[0] };
   const T = (id) => ({ ...t, id });
   assert.equal(useToolbox(g, T('a')), 2); assert.equal(useToolbox(g, T('a')), 2, 're-hint is free');
   assert.equal(g.survivor.item.charges, 2);
@@ -447,12 +447,19 @@ test('Адреналін: exit opening heals and hastes even while exhausted, no
   const n = mk({ perks: [] }); n.survivor.hits = 1; fixAll(n); assert.equal(n.survivor.hits, 1);
 });
 
-test('Шукач скарбів: chest items get +1 charge', () => {
-  for (const [perks, extra] of [[['treasure'], 1], [[], 0]]) {
+test('Шукач скарбів: chest items are rarer, charges follow rarity', () => {
+  for (const perks of [['treasure'], []]) {
     const g = park(mk({ perks })); const c = g.chests[0]; g.survivor.x = c.x; g.survivor.y = c.y;
     run2(g, { ...idle, interact: true }, 3.2);
-    assert.equal(g.survivor.item.charges, CONFIG.ITEM_CHARGES[g.survivor.item.kind] + extra);
+    const { kind, rarity, charges } = g.survivor.item;
+    assert.equal(charges, CONFIG.ITEM_CHARGES[kind][rarity]);
   }
+});
+
+test('very rare flashlight blinds the hunter for 2.9 s', () => {
+  const g = lamp(mk()); g.survivor.item.rarity = 2; place(g, 12.5, 20.5);
+  run2(g, F, 1.1);
+  assert.ok(Math.abs(g.hunter.blindUntil - g.now - 2.9) < 0.2 && g.hunter.blindUntil - g.now > 2.5);
 });
 
 test("Рев'ю коду: quiz lasts 4 s longer", () => {

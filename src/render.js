@@ -15,10 +15,11 @@ const HIT_FLASH = 0.3, SPLAT_TIME = 0.6;
 const SPLAT = [0.3, 1.1, 1.9, 2.6, 3.5, 4.2, 5.0, 5.8]; // fixed angles: no Math.random in render
 const lastStride = new WeakMap(); // entity -> stride seen on the previous frame, to tell walking from standing
 
+const rar = (i) => CONFIG.ITEM_RARITY_NAMES[i.rarity ?? 0];
 const ITEM_HUD = {
-  medkit: () => 'аптечка — тримай H, щоб лікуватися',
-  flashlight: (i) => `ліхтар — тримай F, світи на мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
-  toolbox: (i) => `інструменти (${i.charges}) — кнопка в редакторі`,
+  medkit: (i) => `аптечка (${rar(i)}) — тримай H, щоб лікуватися`,
+  flashlight: (i) => `ліхтар (${rar(i)}) — тримай F, світи на мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
+  toolbox: (i) => `інструменти (${rar(i)}) (${i.charges}) — кнопка в редакторі`,
 };
 
 // Top-left corner of the visible area in tiles: centred on the survivor, clamped to the map (centred if the map is smaller).

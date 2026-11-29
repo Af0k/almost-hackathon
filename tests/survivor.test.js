@@ -167,7 +167,7 @@ test('holding E for 3 s opens the chest: item from rng, chest opened', () => {
   assert.deepEqual(tick(s, hold, w, 2.9, 0.3).r, ['chest']);
   assert.equal(s.item.kind, 'medkit'); assert.equal(w.chests[0].opened, true);
   const w2 = { ...mkW(), rng: () => 0.99 }; const s2 = sAt(); tick(s2, hold, w2, 0, 3.2);
-  assert.equal(s2.item.kind, 'toolbox'); assert.equal(s2.item.charges, CONFIG.ITEM_CHARGES.toolbox);
+  assert.equal(s2.item.kind, 'toolbox'); assert.equal(s2.item.rarity, 2); assert.equal(s2.item.charges, CONFIG.ITEM_CHARGES.toolbox[2]);
 });
 
 test('moving, releasing E or a hit resets chest progress', () => {
@@ -332,4 +332,20 @@ test('haste speeds up walking too: Shift released during a sprint still walks HA
   s.hasteUntil = 0;
   run(s, { dx: 1, dy: 0, run: false }, corridor, createWindowState(), 1, 1);
   near(s.spd, CONFIG.SURVIVOR_WALK_SPEED, 1e-6);
+});
+
+test('chest rarity: 60/30/10 odds, Treasure Hunter 25/40/35', () => {
+  const rar = (roll, perks) => { const s = sAt(), seq = [0, roll]; tick(s, hold, { ...mkW(), perks, rng: () => seq.shift() ?? 0 }, 0, 3.2); return s.item.rarity; };
+  const none = new Set(), tr = new Set(['treasure']);
+  assert.deepEqual([0.59, 0.61, 0.89, 0.91, 0.95].map((r) => rar(r, none)), [0, 1, 1, 2, 2]);
+  assert.deepEqual([0.2, 0.26, 0.64, 0.66, 0.7].map((r) => rar(r, tr)), [0, 1, 1, 2, 2]);
+});
+
+test('rare medkit heals in 8.5 s; swap keeps rarity', () => {
+  const s = sAt({ kind: 'medkit', rarity: 1, charges: 1 }, 1), w = mkW();
+  assert.equal(tick(s, { heal: true }, w, 0, 8.4).r.length, 0);
+  assert.deepEqual(tick(s, { heal: true }, w, 8.4, 0.2).r, ['heal']);
+  const s2 = sAt({ kind: 'toolbox', rarity: 2, charges: 5 }), w2 = { ...mkW(true), ground: [{ x: 2.5, y: 1.5, item: { kind: 'medkit', rarity: 1, charges: 1 } }] };
+  tick(s2, { interact: true }, w2, 0, 0.1);
+  assert.equal(s2.item.rarity, 1); assert.equal(w2.ground[0].item.rarity, 2);
 });

@@ -104,6 +104,14 @@ test('render: lockers, a hidden survivor and an opening door draw without errors
   assert.doesNotThrow(() => render(ctx, g, {}));
 });
 
+test('render: HUD shows item rarity', () => {
+  const ctx = new Proxy({ canvas: { width: 960, height: 640 } }, { get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' || k === 'measureText' ? () => ({ addColorStop() {}, width: 10 }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+  const g = createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5 });
+  for (const item of [{ kind: 'flashlight', rarity: 1, charges: 3 }, { kind: 'medkit', charges: 1 }, { kind: 'toolbox', rarity: 2, charges: 5 }]) {
+    g.survivor.item = item; assert.doesNotThrow(() => render(ctx, g, {}));
+  }
+});
+
 test('hunter who watched a slow walk-in opens that locker: lost', () => {
   const g = mk(true); Object.assign(g.hunter, { x: 9.5, y: 2.5, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
   step(g, E, 0.05);
