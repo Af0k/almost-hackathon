@@ -2,7 +2,7 @@ import { parseMap } from './map.js';
 import { MAP_ROWS } from './map-data.js';
 import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
-import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, useToolbox } from './game.js';
+import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, useToolbox, toolText } from './game.js';
 import { createRunner } from './runner.js';
 import { showLoading, showMenu, chooseDifficulty, showTaskList, showHowTo, choosePerks, createEditor, showQuiz, showEnd } from './ui.js';
 import { HOWTO } from '../data/howto.js';
@@ -56,7 +56,7 @@ const editor = createEditor({
       editor.showMessage(`Етап ${gen.stage} з ${CONFIG.GEN_STAGES} полагоджено`);
     } else editor.showResult(visibleResult(state, r));
   },
-  onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n, openGen.task.bugHint); },
+  onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n, toolText(openGen.task, true)); },
   onClose: () => { if (training) { training = null; trainSeq++; trainEnd(); return; } if (openGen) openGen.code = editor.getCode(); openGen = null; },
 });
 

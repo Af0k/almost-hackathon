@@ -1,6 +1,6 @@
 // DOM-інтерфейс: оверлеї, вибір перка, редактор, вікторина, кінець гри.
 import { CONFIG } from "./config.js";
-import { buggyLine } from "./game.js";
+import { buggyLine, toolText, reviewText } from "./game.js";
 const overlays = () => document.getElementById("overlays");
 
 function overlay(html, cls = "") {
@@ -117,6 +117,7 @@ export function choosePerks() {
 
 export function createEditor({ onRun, onClose, onTool }) {
   let training = null; // the task open in training mode (no generator)
+  let toolSteps = 0; // training: toolbox presses on this task; the 2nd one adds the explanation
   const root = document.getElementById("editor");
   root.innerHTML = `
     <h2 id="ed-title"></h2><p id="ed-desc"></p>
@@ -136,10 +137,10 @@ export function createEditor({ onRun, onClose, onTool }) {
   const close = () => { if (!root.hidden) { root.hidden = true; onClose(); } };
   run.onclick = () => onRun(ta.value);
   $("ed-close").onclick = close;
-  tool.onclick = () => training ? api.showHint(buggyLine(training), training.bugHint) : onTool(); // training: free and unlimited, it is for learning
+  tool.onclick = () => training ? api.showHint(buggyLine(training), toolText(training, ++toolSteps > 1)) : onTool(); // training: free and unlimited, it is for learning
   const reset = $("ed-reset");
-  reset.onclick = () => { ta.value = training.buggy; ta.focus(); };
-  const mode = (t) => { training = t; if (t) { tool.textContent = "Інструменти (∞)"; tool.disabled = false; } reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
+  reset.onclick = () => { ta.value = training.buggy; toolSteps = 0; ta.focus(); };
+  const mode = (t) => { training = t; toolSteps = 0; if (t) { tool.textContent = "Інструменти (∞)"; tool.disabled = false; } reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
   root.addEventListener("keydown", (e) => {
     if (!training && e.target !== ta && /^(Key[WASD]|Arrow)/.test(e.code)) { close(); return; } // рух із кнопки панелі: закрити й пустити клавішу в гру
     e.stopPropagation(); // клавіші панелі не керують грою
@@ -184,8 +185,8 @@ export function createEditor({ onRun, onClose, onTool }) {
     focus: () => ta.focus(),
     setTool: (n) => { tool.textContent = `Інструменти (${n})`; tool.disabled = n <= 0; },
     // marks line n of the task text; the code itself is never touched (selection only)
-    showHint(n, why) {
-      hint.textContent = `Інструменти: помилка в рядку ${n}${why ? `: ${why}` : ""}`;
+    showHint(n, text) {
+      hint.textContent = text;
       const lines = ta.value.split("\n"), start = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
       ta.focus(); ta.setSelectionRange(start, start + (lines[n - 1] ?? "").length);
     },

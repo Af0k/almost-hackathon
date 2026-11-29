@@ -593,3 +593,11 @@ test('every real task names its bug kind', async () => {
   const { TASKS } = await import('../data/tasks.js');
   for (const t of TASKS) assert.ok(t.bugKind?.length > 3, t.id);
 });
+
+test('toolText: line and kind first, the explanation on request; reviewText names the kind', async () => {
+  const { toolText, reviewText } = await import('../src/game.js');
+  const t = { buggy: 'a\nb', solution: 'a\nc', bugKind: 'вид', bugHint: 'чому' };
+  assert.equal(toolText(t, false), 'Інструменти: помилка в рядку 2 (вид)');
+  assert.equal(toolText(t, true), 'Інструменти: помилка в рядку 2 (вид): чому');
+  assert.equal(reviewText(t), 'Розбір: вид. чому');
+});
