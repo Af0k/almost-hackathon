@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseMap, findPath, hasLineOfSight, canWalk } from '../src/map.js';
 import { CONFIG } from '../src/config.js';
-import { createHunter, canSee, updateHunter, aimPoint } from '../src/hunter.js';
+import { createHunter, canSee, updateHunter, aimPoint, blindHunter } from '../src/hunter.js';
 import { MAP_ROWS } from '../src/map-data.js';
 import { createGame } from '../src/game.js';
 
@@ -961,4 +961,44 @@ test('vault guess (hard): a survivor running at a window -> he heads for the lan
   assert.ok(yes.h.guess, 'still on the guess while reading');
   yes.tick(Math.round((CONFIG.HUNTER_REACTION + 0.2) / 0.05));
   assert.equal(yes.h.guess, null);
+});
+
+const blindRoom = ['#############', '#...........#', '#...........#', '#...........#', '#...........#', '#...........#', '#############'];
+test('blind: rng < BLIND_TOWARD_CHANCE gropes toward the survivor at half speed and never hits, even point-blank', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 7.2, 3.5);
+  h.state = 'chase'; h.lastSeen = { x: 7.2, y: 3.5 };
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  const { ev } = run(h, world, 0, 1);
+  assert.ok(h.x > 6.6, `moved to ${h.x}`); assert.equal(h.lunge, null);
+  assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'no blow');
+  const b = mk(blindRoom, 2.5, 3.5, 11.5, 3.5);
+  blindHunter(b.h, b.world.map, b.world.survivor, 0, 2.5, () => 0.2);
+  run(b.h, b.world, 0, 2);
+  assert.ok(b.h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT * 2 + 0.01 && b.h.x - 2.5 > 1, `walked ${b.h.x - 2.5}`);
+});
+
+test('blind: rng >= BLIND_TOWARD_CHANCE gropes a random way, not at the survivor', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5);
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.75); // heading pi: away from him
+  run(h, world, 0, 1);
+  assert.ok(h.x < 6.2, `at ${h.x}`);
+});
+
+test('blind: a heard moan turns him and is where he searches afterwards; heard once only', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5);
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  run(h, world, 0, 0.5);
+  world.noises.push({ x: 6.5, y: 5.5, t: 0.5, radius: 8 });
+  const y0 = h.y; run(h, world, 0.5, 1);
+  assert.ok(h.y > y0 + 0.2, `turned to the moan, y ${h.y}`);
+  assert.deepEqual(h.lastSeen, { x: 6.5, y: 5.5 }); assert.equal(h.noiseT, 0.5);
+  run(h, world, 1.5, 1.5);
+  assert.equal(h.state, 'search'); assert.deepEqual(h.search.points[0], { x: 6.5, y: 5.5 });
+});
+
+test('pallet stun still stands still', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5);
+  blindHunter(h, world.map, world.survivor, 0, -1, () => 0.2); h.stunUntil = 2;
+  run(h, world, 0, 1);
+  assert.deepEqual({ x: h.x, y: h.y }, { x: 6.5, y: 3.5 });
 });

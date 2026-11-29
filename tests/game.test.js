@@ -325,7 +325,7 @@ test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter f
   assert.ok(Math.abs(g.hunter.blindUntil - 3.5) < 0.1);
   assert.equal(g.hunter.state, 'search'); assert.equal(g.hunter.lunge, null);
   const p = { x: g.hunter.x, y: g.hunter.y }; g.hunter.stunUntil = 0;
-  run2(g, idle, 2.3); assert.deepEqual({ x: g.hunter.x, y: g.hunter.y }, p);
+  run2(g, idle, 2.3); assert.ok(Math.hypot(g.hunter.x - p.x, g.hunter.y - p.y) > 0.3, 'blind, he gropes on'); // DBD: no longer stands
 });
 
 test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {

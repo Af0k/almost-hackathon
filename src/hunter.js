@@ -253,9 +253,11 @@ function startSearch(h, map, now, fromHere = false) { // fromHere: he already ra
 
 const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAGES && !g.regressing && g.breaks < CONFIG.MAX_BREAKS && !world.powered && h.knownGens.has(g.id);
 
-// Flashlight hit: stand still until `until`, forget the survivor and search where they were.
-export function blindHunter(h, map, from, now, until) {
+// Flashlight hit: until `until` he gropes blind (DBD), toward where the survivor runs or a random way, then searches where they were.
+export function blindHunter(h, map, from, now, until, rng = Math.random) {
   h.blindUntil = until; h.lunge = null; h.breakUntil = null; h.trick = null;
+  const r = rng(), a = (r - CONFIG.BLIND_TOWARD_CHANCE) / (1 - CONFIG.BLIND_TOWARD_CHANCE) * 2 * Math.PI; // one roll: the rest of it is the random heading
+  h.blindGoal = r < CONFIG.BLIND_TOWARD_CHANCE ? aimPoint(h, from, map) : { x: h.x + 3 * Math.cos(a), y: h.y + 3 * Math.sin(a) };
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
 }
 
@@ -295,7 +297,16 @@ function update(h, world, now, dt, rng) {
     if (now >= v.until) h.vault = null;
     return events;
   }
-  if (now < h.blindUntil || now < h.stunUntil) { h.trick = null; return events; } // blinded or stunned: stands still
+  if (now < h.stunUntil) { h.trick = null; return events; } // stunned by a pallet: stands still
+  if (now < h.blindUntil) { // blind: no blows, only ears; a heard noise is where he gropes and later searches
+    h.trick = null;
+    const fresh = world.noises.filter((n) => n.t > h.noiseT);
+    if (fresh.length) h.noiseT = Math.max(...fresh.map((n) => n.t));
+    const heard = fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
+    if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
+    if (h.blindGoal) stepToward(h, map, h.blindGoal, CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * CONFIG.BLIND_SPEED_MULT, dt); // moveWithCollision: a wall stops him
+    return events;
+  }
   if (h.breaking) {
     if (now >= h.breaking.until) { events.push({ type: 'palletBreak', x: h.breaking.x, y: h.breaking.y }); h.breaking = null; }
     return events;

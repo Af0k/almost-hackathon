@@ -149,6 +149,8 @@ export const CONFIG = {
   FLASH_HALF_ANGLE_DEG: 30,
   FLASH_BLIND_AFTER: 1,
   FLASH_BLIND_TIME: 2.5,
+  BLIND_TOWARD_CHANCE: 0.5,
+  BLIND_SPEED_MULT: 0.5,
   VISION_RADIUS: 10,
   VISION_RAYS: 360,
   VISION_PEEK: 0.7, // eye points around the body for corner peeking
