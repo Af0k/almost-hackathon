@@ -74,7 +74,7 @@ export const STEPS = [
       else if (hasEv(ev, 'lockerOut') && !t.passed) { sleep(s); Object.assign(t, { woke: false, near: null, note: 'Зарано: дочекайся, поки мисливець пройде повз. Залізь у шафу ще раз. ' }); }
     },
     enter: (s, t) => { Object.assign(t, { woke: false, near: null, passed: false, loud: false }); }, done: (s, ev, t) => t.passed && hasEv(ev, 'lockerOut') },
-  { text: 'Ліхтарик: тобі дали ліхтарик. Наведи мишку на мисливця й тримай ПКМ (або F): промінь звужується, і коли зійдеться, спалах осліпить його.', hunt: true,
+  { text: 'Ліхтарик: тобі дали ліхтарик. Наведи мишку на мисливця й тримай ПКМ (або F): промінь звужується, і коли зійдеться, спалах осліпить його. Світи в обличчя, коли він дивиться на тебе; поки світиш, ти лише йдеш. У матчі сильніший мисливець відвертається від світла, тож сліпи, коли він не може повернути голову: перелазить вікно, оглушений палетою, ламає палету чи генератор.', hunt: true,
     enter: (s) => { if (s.survivor.item?.kind !== 'flashlight') give(s, 'flashlight', 2); },
     tick: (s, t) => { const it = s.survivor.item; if (it?.kind !== 'flashlight' || it.charges <= 0) { give(s, 'flashlight', 2); t.note = 'Ось новий ліхтарик. '; } },
     done: (s, ev) => hasEv(ev, 'blind') },
