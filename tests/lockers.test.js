@@ -130,3 +130,19 @@ test('search: a seen generator with progress sends him to lockers within LOCKER_
   for (let i = 0; i < 400; i++) { step(g, idle, 0.05); for (const e of g.events) if (e.type === 'lockerCreak') opened.push(h.opening.lockerId); g.events.length = 0; }
   assert.deepEqual(opened, ['l0', 'l1']); // l0 is nearer the generator
 });
+
+test('corner locker: he climbs out clear of the lockers and walls, onto the diagonal tile, and can walk', async () => {
+  const { canWalk } = await import('../src/map.js');
+  const g = createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5 });
+  g.hunterAt = Infinity;
+  const l = g.map.lockers.find((q) => q.face.x && q.face.y);
+  Object.assign(g.survivor, { x: l.x + l.face.x, y: l.y + l.face.y });
+  step(g, E, 0.05); step(g, idle, 0.05); run(g, 1.1);
+  assert.deepEqual([g.survivor.locker.phase, g.survivor.locker.id], ['in', l.id]); // the door he stands at, not the nearer neighbour
+  step(g, E, 0.05); step(g, idle, 0.05); run(g, CONFIG.LOCKER_EXIT);
+  assert.equal(g.survivor.locker, null);
+  assert.deepEqual([g.survivor.x, g.survivor.y], [l.x + Math.sign(l.face.x), l.y + Math.sign(l.face.y)]);
+  assert.ok(canWalk(g.map, g.survivor, g.survivor, CONFIG.ENTITY_RADIUS));
+  const y0 = g.survivor.y; run(g, 0.5, { ...idle, dy: 1 });
+  assert.ok(g.survivor.y > y0 + 0.3);
+});

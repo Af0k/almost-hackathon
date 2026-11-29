@@ -89,7 +89,8 @@ export function updateLocker(sv, input, map, now) {
   const press = !!input.interact && !sv.eHeld, L = sv.locker;
   if (!L) {
     if (!press || sv.vault || sv.drop || sv.action) return null;
-    const l = map.lockers.find((q) => Math.hypot(q.x - sv.x, q.y - sv.y) <= CONFIG.CHEST_REACH && (sv.x - q.x) * q.face.x + (sv.y - q.y) * q.face.y > 0);
+    const door = (q) => Math.hypot(q.x + q.face.x - sv.x, q.y + q.face.y - sv.y); // side-by-side lockers: the one whose door he stands at
+    const l = map.lockers.filter((q) => Math.hypot(q.x - sv.x, q.y - sv.y) <= CONFIG.CHEST_REACH && (sv.x - q.x) * q.face.x + (sv.y - q.y) * q.face.y > 0).sort((a, b) => door(a) - door(b))[0];
     if (!l) return null;
     const fast = !!sv.fastV && now - sv.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME; // a run that just ended at the door still counts, as for a vault
     sv.locker = { id: l.id, phase: 'enter', start: now, until: now + (fast ? CONFIG.LOCKER_ENTER_FAST : CONFIG.LOCKER_ENTER_SLOW), fast };
@@ -100,7 +101,7 @@ export function updateLocker(sv, input, map, now) {
   if (now < k.until - 1e-6) return null;
   if (k.phase === 'exit') { sv.locker = null; return 'lockerOut'; }
   const l = map.lockers.find((q) => q.id === k.id);
-  k.phase = 'in'; sv.x = l.x + l.face.x; sv.y = l.y + l.face.y; // he climbs out right here
+  k.phase = 'in'; sv.x = l.x + Math.sign(l.face.x); sv.y = l.y + Math.sign(l.face.y); // he climbs out right here: the tile in front (the corner one: the diagonal tile, clear of its neighbours)
   return 'lockerIn';
 }
 
