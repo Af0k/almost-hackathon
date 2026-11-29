@@ -304,6 +304,7 @@ export const TASKS = [
   },
   {
     "id": "join-words",
+    "bugLine": 4,
     "title": "Слова через кому",
     "description": "Функція join_words має повертати слова через «, » без зайвого розділювача наприкінці.",
     "fnName": "join_words",
@@ -354,6 +355,7 @@ export const TASKS = [
   },
   {
     "id": "all-positive",
+    "bugLine": 4,
     "title": "Усі додатні",
     "description": "Функція all_positive має повертати True, лише якщо всі числа списку більші за нуль (для порожнього списку — True). Іноді відповідь дається надто рано.",
     "fnName": "all_positive",
@@ -381,6 +383,7 @@ export const TASKS = [
   },
   {
     "id": "drop-negatives",
+    "bugLine": 4,
     "title": "Прибрати від'ємні",
     "description": "Функція drop_negatives має видаляти зі списку всі від'ємні числа й повертати список. Деякі від'ємні лишаються.",
     "fnName": "drop_negatives",

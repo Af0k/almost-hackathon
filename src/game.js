@@ -153,7 +153,9 @@ function flashlight(s, input, dt) {
 }
 
 // first line where task.buggy differs from task.solution (1-based), null if identical
+// a task may name its line when the fix rewrites more than the bug (first diff would point too early)
 export function buggyLine(task) {
+  if (task.bugLine) return task.bugLine;
   const a = task.buggy.split('\n'), b = task.solution.split('\n');
   for (let i = 0; i < Math.max(a.length, b.length); i++) if (a[i] !== b[i]) return i + 1;
   return null;
