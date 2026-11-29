@@ -246,7 +246,7 @@ function levers(s, input, dt) {
 const grab = (s) => { s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
-  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, blood: s.blood, scratches: s.scratches };
+  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
@@ -255,6 +255,11 @@ function hunterTurn(s, dt) {
     if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) s.status = 'lost'; } // the jump has begun: he gets away anyway
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'lockerCreak') s.events.push(e);
+    else if (e.type === 'hatchClose' && s.hatch?.open) { // DBD: a shut hatch powers the gates and starts the collapse at once
+      Object.assign(s.hatch, { open: false, closed: true }); s.events.push(e);
+      if (!s.powered) power(s);
+      s.collapseUntil ??= s.now + CONFIG.ENDGAME_TIME;
+    }
     else if (e.type === 'lockerOpen' && s.survivor.locker?.id === e.lockerId) grab(s);
     else if (e.type === 'palletBreak') { s.map.tiles[Math.floor(e.y)][Math.floor(e.x)] = '.'; s.events.push({ type: 'palletBreak' }); s.breakFx = { x: e.x, y: e.y, t: s.now }; }
   }

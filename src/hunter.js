@@ -207,6 +207,11 @@ function giveUp(h, world, now, rng) {
 function pickPatrol(h, world, rng) {
   const { map } = world;
   h.target = null; h.breakUntil = null;
+  const gs = world.powered ? (world.gates ?? []).filter((g) => !g.open && g.lever) : [];
+  if (gs.length) { // the gates are powered: he walks from one lever to the other
+    const q = gs.find((g) => g.id !== h.lastGen) ?? gs[0];
+    h.target = { x: q.lever.x, y: q.lever.y, gateId: q.id }; return;
+  }
   const pool = world.gens.filter((g) => g.id !== h.lastGen);
   if (!pool.length) pool.push(...world.gens);
   while (pool.length) if (guard(h, map, pool.splice(Math.floor(rng() * pool.length), 1)[0])) return;
@@ -353,6 +358,18 @@ function update(h, world, now, dt, rng) {
     return events;
   }
 
+  const hz = world.hatch; // an open hatch he sees (not in a chase): he goes and shuts it, the game powers the gates
+  if (h.state === 'chase' || !hz?.open) h.closing = null;
+  else if (!h.closing && canSee(h, hz, map)) h.closing = { until: null };
+  if (h.closing) {
+    if (h.closing.until === null) {
+      const r = dist(h, hz) <= 0.5 ? 'arrived' : advance(h, map, hz, now, dt, speed);
+      if (r === 'nopath') h.closing = null;
+      else if (r === 'arrived') h.closing.until = now + CONFIG.HATCH_CLOSE_TIME;
+    } else if (now >= h.closing.until) { events.push({ type: 'hatchClose' }); h.closing = null; }
+    return events;
+  }
+
   if (h.state === 'chase' && now - h.chaseSince >= (h.giveUpTime ?? CONFIG.CHASE_GIVE_UP)) { giveUp(h, world, now, rng); return events; }
   if (h.state === 'chase') {
     const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
@@ -485,7 +502,7 @@ function update(h, world, now, dt, rng) {
   if (r === 'nopath') pickPatrol(h, world, rng);
   else if (r === 'arrived') {
     if (canBreak(h, g, world)) h.breakUntil = now + BREAK_TIME;
-    else { h.lastGen = g?.id ?? null; pickPatrol(h, world, rng); }
+    else { h.lastGen = g?.id ?? h.target.gateId ?? null; pickPatrol(h, world, rng); }
   }
   return events;
 }

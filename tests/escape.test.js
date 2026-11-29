@@ -57,3 +57,25 @@ test('hatch: one spot picked by rng, opens at 2 gens; E jumps in 0.8 s and wins 
   assert.equal(g.survivor.hits, 2); assert.equal(g.status, 'playing');
   run(g, 0.1); assert.equal(g.status, 'won');
 });
+
+test('hunter: sees the open hatch, walks over and shuts it in 1 s: gates powered, collapse started, the hatch is gone', () => {
+  const g = mk(), hz = g.hatch; g.hunter.stunUntil = 0;
+  fix(g, CONFIG.HATCH_GENS); assert.equal(g.powered, false);
+  at(g, { x: 46.5, y: 1.5 }); // far away, out of his sight
+  Object.assign(g.hunter, { x: hz.x + 3, y: hz.y, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
+  run(g, 1.2); assert.ok(g.hunter.closing?.until, 'arrived and closing');
+  assert.equal(hz.open, true);
+  run(g, CONFIG.HATCH_CLOSE_TIME + 0.1);
+  assert.equal(hz.open, false); assert.equal(hz.closed, true);
+  assert.equal(g.powered, true); assert.ok(g.collapseUntil > g.now);
+  fix(g, CONFIG.HATCH_GENS + 1); assert.equal(hz.open, false, 'stays shut');
+});
+
+test('hunter: with the gates powered he patrols from one lever to the other', () => {
+  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); g.hatch = null;
+  Object.assign(g.hunter, { target: null, state: 'patrol' });
+  at(g, { x: 24.5, y: 1.5 });
+  const seen = new Set();
+  for (let i = 0; i < 2400 && seen.size < 2; i++) { step(g, idle, 0.05); if (g.hunter.target?.gateId) seen.add(g.hunter.target.gateId); }
+  assert.deepEqual([...seen].sort(), ['x0', 'x1']);
+});
