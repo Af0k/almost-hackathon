@@ -1179,14 +1179,6 @@ test('window 50/50: no play at a blocked window; once picked, a vault or a no-sh
   s.vault = null; s.x = 6.5; s.vx = 0; for (let now = 0.1; now < 0.6; now += 0.05) { tick(o, now); assert.equal(o.h.wg.to, null, `no new guess at ${now}`); }
 }));
 
-test('window 50/50 pre-fire: bet on the landing and the survivor vaults it: he swings into the window at once, full reach', instant(() => {
-  const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
-  const o = chasing(mk(T, 7.5, 3.5, 4.5, 4.5)), s = o.world.survivor; s.vx = 2; s.vy = 0; o.h.blindSkill = 2;
-  o.h.wg = { key: '5,4', at: 0, to: { x: 6.5, y: 4.5 } }; // committed: intercept
-  s.vault = { from: { x: 4.5, y: 4.5 }, to: { x: 6.5, y: 4.5 }, start: 0, sillAt: 0.2, until: 0.5, key: '5,4', kind: 'fast' };
-  const ev = tick(o, 0.05);
-  assert.ok(o.h.lunge?.at && o.h.lunge.at.x < o.h.x, `pre-fire into the window: ${JSON.stringify(o.h.lunge)} ${JSON.stringify(ev)}`);
-}));
 
 test('no pre-fire from behind the wall: still behind the crossbar, near the window, he keeps going round', instant(() => {
   const T = ['#########', '#.......#', '#..###..#', '#...W...#', '#...#...#', '#.......#', '#########'];
@@ -1197,13 +1189,12 @@ test('no pre-fire from behind the wall: still behind the crossbar, near the wind
   assert.ok(!o.h.lunge, 'no swing into the wall');
 }));
 
-test('pre-fire is a prediction: on the landing side he swings before the survivor reaches the sill', instant(() => {
+
+test('intercept pre-fires the movement, not the blow: he goes to lunge range off the landing and swings only once the survivor is through', instant(() => {
   const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
-  const o = chasing(mk(T, 7.5, 3.5, 4.6, 4.5)), s = o.world.survivor; s.vx = CONFIG.SURVIVOR_SPEED; s.vy = 0; o.h.blindSkill = 2; // 0.9 tile from the sill, running at it
-  o.h.wg = { key: '5,4', at: 0, to: { x: 6.5, y: 4.5 } };
-  tick(o, 0.05);
-  assert.ok(o.h.lunge?.at, 'swung ahead, no vault yet');
-  const f = chasing(mk(T, 7.5, 3.5, 3.0, 4.5)); f.world.survivor.vx = CONFIG.SURVIVOR_SPEED; f.world.survivor.vy = 0; f.h.blindSkill = 2; // still far: not yet
-  f.h.wg = { key: '5,4', at: 0, to: { x: 6.5, y: 4.5 } };
-  tick(f, 0.05); assert.ok(!f.h.lunge?.at, 'too early to swing');
+  const o = chasing(mk(T, 5.5, 1.5, 4.6, 4.5)), s = o.world.survivor; s.vx = CONFIG.SURVIVOR_SPEED; s.vy = 0; o.h.blindSkill = 2;
+  tick(o, 0);
+  assert.ok(o.h.wg?.to && Math.abs(o.h.wg.to.x - (5.5 + 1 + CONFIG.WG_SPOT)) < 1e-9, `spot ${JSON.stringify(o.h.wg?.to)}`);
+  s.vx = 0; o.h.x = 6.5 + CONFIG.WG_SPOT; o.h.y = 4.5; // there, the survivor still on the far side by the window
+  tick(o, 0.05); assert.ok(!o.h.lunge, 'nothing to hit through the window yet');
 }));

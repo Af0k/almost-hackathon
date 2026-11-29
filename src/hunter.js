@@ -52,7 +52,8 @@ function windowGame(h, s, map, now, rng, locked = () => false) {
   const c = h.wg, cw = c && map.windows.find((q) => q.key === c.key);
   if (c && (now - c.at > CONFIG.WG_COMMIT || dist(cw, s) > CONFIG.WG_NEAR + 1.5)) h.wg = null; // the play is over: he is off it, or long enough
   else if (c) { // committed: one way, no second thoughts
-    if (s.vault || (c.to && dist(h, c.to) < 1)) c.to = null; // he vaulted after all, or nobody came to the landing: just go for him
+    const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), coming = v > 0.5 && ((cw.x - s.x) * (s.vx ?? 0) + (cw.y - s.y) * (s.vy ?? 0)) / (v * (dist(cw, s) || 1)) > Math.SQRT1_2;
+    if (s.vault || (c.to && dist(h, c.to) < 0.6 && !coming)) c.to = null; // he vaulted after all, or nobody is coming to the landing: just go for him
     return c.to;
   }
   const w = !s.vault && map.windows.find((q) => dist(q, s) <= CONFIG.WG_NEAR && !locked(q.key)); // a blocked window is no option: no 50/50 there
@@ -63,7 +64,9 @@ function windowGame(h, s, map, now, rng, locked = () => false) {
   const pS = findPath(map, h, s, blk, hunterCost(map)), pL = findPath(map, h, L, blk, hunterCost(map));
   if (!pS || !pL || Math.abs(pS.length - pL.length) > CONFIG.WG_MARGIN) return null; // one way is clearly shorter: no 50/50 here
   const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), toW = v > 0.5 && ((w.x - s.x) * (s.vx ?? 0) + (w.y - s.y) * (s.vy ?? 0)) / (v * (dist(w, s) || 1)) > Math.SQRT1_2;
-  h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && rng() < 0.5) ? L : null };
+  let P = { ...L, [k]: w[k] - side * (1 + CONFIG.WG_SPOT) }; // the movement is pre-fired, not the blow (author): a spot lunge range off the landing; the swing comes when he sees him land
+  if (!canWalk(map, L, P, CONFIG.ENTITY_RADIUS)) P = L;
+  h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && rng() < 0.5) ? P : null };
   return h.wg.to;
 }
 
@@ -497,16 +500,6 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
-    const pw = !slow && h.wg?.to && map.windows.find((q) => q.key === h.wg.key), sv = Math.hypot(s.vx ?? 0, s.vy ?? 0);
-    const eta = pw && !s.vault && sv > 0.5 && ((pw.x - s.x) * (s.vx ?? 0) + (pw.y - s.y) * (s.vy ?? 0)) / (sv * (dist(pw, s) || 1)) > Math.SQRT1_2 ? dist(pw, s) / sv : Infinity; // s until the survivor is at the sill, on his course
-    const pk = pw && (isHoriz(map, pw.x | 0, pw.y | 0) ? 'x' : 'y'), onLanding = pw && Math.sign(h[pk] - pw[pk]) === Math.sign(h.wg.to[pk] - pw[pk]) && canWalk(map, h, h.wg.to, CONFIG.ENTITY_RADIUS); // round the wall already, a clear way to the landing
-    if (onLanding && (s.vault?.key === h.wg.key || eta <= CONFIG.PREFIRE_LEAD) && dist(h, pw) <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_REACH) { // pre-fire (author): he bet on the landing and the survivor is about to vault (or vaulting): swing into the window ahead, at full reach; a fake makes him whiff
-      const m = dist(h, pw) || 1, f = { x: (pw.x - h.x) / m, y: (pw.y - h.y) / m }, L = CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME;
-      h.trick = null; h.wg.to = null;
-      h.lunge = { at: { x: h.x + f.x * L, y: h.y + f.y * L }, until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * f.x - h.pvx, CONFIG.LUNGE_SPEED * f.y - h.pvy) / CONFIG.LUNGE_RAMP_TIME };
-      h.vx = h.pvx; h.vy = h.pvy;
-      return update(h, world, now, dt, rng);
-    }
     const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
