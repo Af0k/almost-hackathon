@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { hunterPresent } from './game.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const MAP = { failBang: 'failBang', quizOk: 'quizOk', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', miss: 'miss', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak', palletKick: 'palletKick', lockerIn: 'lockerSoft', lockerOut: 'lockerSoft', lockerCreak: 'creak', grab: 'hit' };
+const MAP = { failBang: 'failBang', quizOk: 'quizOk', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', miss: 'miss', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak', palletKick: 'palletKick', lockerCreak: 'creak', grab: 'hit' };
 
 export function beatInterval(d) {
   if (d > CONFIG.TERROR_RADIUS) return null;
@@ -16,7 +16,8 @@ export function createSound(synth) {
     tick(s) {
       if (s !== seen) { seen = s; nextBeat = 0; } // restart = new state object
       for (const e of s.events.splice(0)) {
-        const n = e.type === 'vault' ? 'vault' + e.kind[0].toUpperCase() + e.kind.slice(1) : e.type === 'lockerIn' && e.loud ? 'lockerLoud' : MAP[e.type];
+        if (e.quiet || e.kind === 'quiet') continue; // Тихо й швидко: no sound at all
+        const n = e.type === 'vault' ? 'vault' + e.kind[0].toUpperCase() + e.kind.slice(1) : e.type === 'lockerIn' || e.type === 'lockerOut' ? (e.kind === 'fast' ? 'lockerLoud' : 'lockerSlow') : MAP[e.type];
         if (n) play(n);
       }
       const iv = !hunterPresent(s) ? null : beatInterval(Math.hypot(s.hunter.x - s.survivor.x, s.hunter.y - s.survivor.y));

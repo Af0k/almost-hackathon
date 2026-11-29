@@ -74,3 +74,9 @@ test('no heartbeat while the hunter has not appeared yet', () => {
   for (let t = 0; t < 4; t += 0.05) { s.now = t; sound.tick(s); }
   assert.equal(played.filter((p) => p === 'heartbeat').length, 0);
 });
+
+test('lockers: slow creak, fast slam, hushed silent; a hushed vault is silent too', () => {
+  const played = [], sound = createSound({ play: (n) => played.push(n) });
+  sound.tick(mk(30, [{ type: 'lockerIn', kind: 'slow' }, { type: 'lockerOut', kind: 'fast' }, { type: 'lockerIn', kind: 'quiet' }, { type: 'vault', kind: 'fast', quiet: true }]));
+  assert.deepEqual(played, ['lockerSlow', 'lockerLoud']);
+});

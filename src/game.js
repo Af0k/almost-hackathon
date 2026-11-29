@@ -175,9 +175,10 @@ export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
   updateDrop(s);
-  const done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
+  const K = s.survivor.locker, done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running, L = s.survivor.locker;
-  if (done) s.events.push({ type: done, loud: !!L?.fast });
+  const k = L ?? K; // climbing out leaves no locker behind
+  if (done) s.events.push({ type: done, kind: !k?.fast ? 'slow' : k.quiet ? 'quiet' : 'fast' });
   if (L?.fast && L.start === s.now) L.quiet = hush(s);
   if (L?.fast && L.start === s.now && !L.quiet && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt') && L.phase === 'enter') s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault; out: no locker to open
   if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
@@ -188,8 +189,8 @@ export function step(s, input, dt) {
   if (s.survivor.running && !wasRunning && s.perks.has('sprint')) haste(s, true);
   if (prevVault?.kind === 'fast' && !s.survivor.vault && s.perks.has('lightStep')) haste(s, true);
   const v = s.survivor.vault;
-  if (v && v.start === s.now) s.events.push({ type: 'vault', kind: v.kind });
   const quiet = v && v.start === s.now && v.kind === 'fast' && hush(s);
+  if (v && v.start === s.now) s.events.push(quiet ? { type: 'vault', kind: v.kind, quiet } : { type: 'vault', kind: v.kind });
   if (v && v.start === s.now && !quiet) {
     if (v.kind === 'fast') { emitNoise(s, s.survivor, 0, Infinity, 'lastFastVaultAt'); } // loud: the hunter learns the exact spot
     else if (v.kind === 'medium') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
