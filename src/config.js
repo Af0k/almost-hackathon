@@ -53,6 +53,7 @@ export const CONFIG = {
   PALLET_BAIT_CHANCE: 0.25, // per live pallet encounter: he feints at the stun edge, backing off and coming again, to waste the drop
   BAIT_BACK_TIME: 0.6, // s he steps back each feint
   CUT_RADIUS: 8, // chase in the open: windows/standing pallets this near the survivor are cut off
+  CUT_HEADING_DEG: 45, // ...only one he runs at, within this course
   CUT_OFFSET: 2, // tiles the aim shifts toward that resource
   WINDOW_VAULT_LIMIT: 3,
   WINDOW_VAULT_WINDOW: 60,

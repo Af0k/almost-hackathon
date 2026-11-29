@@ -28,9 +28,17 @@ export function aimPoint(h, s, map) {
   return p;
 }
 
-// in the open he comes in from the side of the nearest window/standing pallet, cutting the survivor off from it
+// the survivor runs at window/pallet q (course within deg), from the side whose crossing leads away from the hunter, with a straight way to it
+function headsFor(h, s, q, map, deg) {
+  const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), d = dist(q, s);
+  if (m < 0.1 || ((q.x - s.x) * s.vx + (q.y - s.y) * s.vy) / (m * d) < Math.cos(deg * Math.PI / 180)) return false;
+  const k = isHoriz(map, q.x | 0, q.y | 0) ? 'x' : 'y', side = Math.sign(s[k] - q[k]);
+  return !!side && Math.sign(h[k] - q[k]) !== -side && canWalk(map, s, { ...q, [k]: q[k] + side }, CONFIG.ENTITY_RADIUS);
+}
+
+// in the open he comes in from the side of the nearest window/standing pallet the survivor is making for, cutting him off from it
 function cutOff(h, s, a, map, d) {
-  const R = [...map.windows, ...map.pallets].filter((q) => map.tiles[q.y | 0][q.x | 0] !== 'D' && dist(q, s) >= 2 && dist(q, s) <= CONFIG.CUT_RADIUS)
+  const R = [...map.windows, ...map.pallets].filter((q) => map.tiles[q.y | 0][q.x | 0] !== 'D' && dist(q, s) >= 2 && dist(q, s) <= CONFIG.CUT_RADIUS && headsFor(h, s, q, map, CONFIG.CUT_HEADING_DEG))
     .sort((p, q) => dist(p, s) - dist(q, s)).find((q) => reachable(map, h, q));
   if (!R) return a;
   const k = Math.min(CONFIG.CUT_OFFSET, dist(a, R) / 2, d - CONFIG.LUNGE_RANGE) / (dist(a, R) || 1), b = { x: a.x + (R.x - a.x) * k, y: a.y + (R.y - a.y) * k };

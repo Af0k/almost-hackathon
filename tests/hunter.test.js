@@ -693,14 +693,16 @@ test('trick ends when the survivor runs into the open, and on stun', instant(() 
 
 test('cornering: approaches from the window side', () => {
   const room = (win) => ['#'.repeat(22), ...Array.from({ length: 10 }, (_, i) => '#' + '.'.repeat(20).split('').map((c, x) => (win && i === 6 && x === 14 ? 'W' : c)).join('') + '#'), '#'.repeat(22)];
-  const go = (win) => {
+  const go = (win, vx = CONFIG.SURVIVOR_SPEED) => {
     const { h, world } = mk(room(win), 10.5, 1.5, 10.5, 7.5);
+    world.survivor.vx = vx; world.survivor.vy = 0;
     h.dir = h.face = { x: 0, y: 1 }; h.state = 'chase';
     run(h, world, 1, 0.5);
     return h.x;
   };
-  assert.ok(go(true) > go(false) + 0.05, 'window east: x grows');
-  assert.ok(Math.abs(go(false) - 10.5) <= 0.05);
+  assert.ok(go(true) > go(false) + 0.05, 'runs at the window east: x grows');
+  assert.ok(Math.abs(go(true, 0) - 10.5) <= 0.05, 'standing: no cut-off');
+  assert.ok(Math.abs(go(true, -CONFIG.SURVIVOR_SPEED) - go(false, -CONFIG.SURVIVOR_SPEED)) <= 0.05, 'runs away from it: no cut-off');
 });
 
 test('cornering: off within lunge range', () => {
