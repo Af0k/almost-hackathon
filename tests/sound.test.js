@@ -80,3 +80,15 @@ test('lockers: slow creak, fast slam, hushed silent; a hushed vault is silent to
   sound.tick(mk(30, [{ type: 'lockerIn', kind: 'slow' }, { type: 'lockerOut', kind: 'fast' }, { type: 'lockerIn', kind: 'quiet' }, { type: 'vault', kind: 'fast', quiet: true }]));
   assert.deepEqual(played, ['lockerSlow', 'lockerLoud']);
 });
+
+test('chase: a stinger when he starts chasing, then a pulse while he chases; nothing outside a chase', () => {
+  const { played, sound } = rig(), s = mk(30);
+  sound.tick(s); assert.equal(played.length, 0);
+  s.hunter.state = 'chase';
+  for (let i = 0; i < 20; i++) { s.now += 0.05; sound.tick(s); }
+  assert.equal(played[0], 'chaseStart');
+  assert.ok(played.filter((p) => p === 'chasePulse').length >= 2);
+  s.hunter.state = 'patrol'; played.length = 0;
+  for (let i = 0; i < 20; i++) { s.now += 0.05; sound.tick(s); }
+  assert.equal(played.length, 0);
+});

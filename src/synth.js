@@ -2,6 +2,8 @@ import { CONFIG } from './config.js';
 
 // Each sound is a list of parts: [type, freq0, freq1, start, dur, gain] (type 'noise' = filtered white noise).
 const SOUNDS = {
+  chaseStart: [['sawtooth', 220, 110, 0, 0.5, 0.45], ['sawtooth', 233, 116, 0, 0.5, 0.35], ['noise', 500, 120, 0, 0.4, 0.4]], // he saw you: a dissonant stab
+  chasePulse: [['sawtooth', 73, 70, 0, 0.2, 0.22], ['sine', 146, 140, 0, 0.15, 0.15]], // low driving pulse while he chases
   heartbeat: [['sine', 60, 40, 0, 0.12, 1], ['sine', 55, 38, 0.18, 0.14, 0.8]],
   moan: [['sawtooth', 150, 90, 0, 0.5, 0.35]],
   hit: [['noise', 600, 200, 0, 0.25, 0.9], ['sine', 120, 50, 0, 0.3, 0.8]],
