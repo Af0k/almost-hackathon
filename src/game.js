@@ -230,8 +230,8 @@ export function step(s, input, dt) {
   const quiet = v && v.start === s.now && v.kind === 'fast' && hush(s);
   if (v && v.start === s.now) s.events.push(quiet ? { type: 'vault', kind: v.kind, quiet } : { type: 'vault', kind: v.kind });
   if (v && v.start === s.now && !quiet) {
-    if (v.kind === 'fast') { emitNoise(s, s.survivor, 0, Infinity, 'lastFastVaultAt'); } // loud: the hunter learns the exact spot
-    else if (v.kind === 'medium') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
+    if (v.kind === 'fast') { emitNoise(s, v.to, 0, Infinity, 'lastFastVaultAt'); } // loud: the hunter learns the exact spot, on the far side (author: heard a vault = he is over there now)
+    else if (v.kind === 'medium') emitNoise(s, v.to, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
   }
 
   if (input.editorGenId != null && !s.tutorial && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {

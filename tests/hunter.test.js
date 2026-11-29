@@ -1198,3 +1198,9 @@ test('intercept pre-fires the movement, not the blow: he goes to lunge range off
   s.vx = 0; o.h.x = 6.5 + CONFIG.WG_SPOT; o.h.y = 4.5; // there, the survivor still on the far side by the window
   tick(o, 0.05); assert.ok(!o.h.lunge, 'nothing to hit through the window yet');
 }));
+
+test('in a chase he keeps his eyes on a survivor he has a line to, not on where he walks', instant(() => {
+  const o = chasing(mk(hall, 2.5, 1.5, 8.5, 1.5)); o.h.dir = o.h.face = { x: -1, y: 0 }; o.h.tricks = { plain: 1 };
+  for (let now = 0; now < 0.8; now += 0.05) tick(o, now);
+  assert.ok(o.h.face.x > 0.9, `looks at him: ${JSON.stringify(o.h.face)}`);
+}));

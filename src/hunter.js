@@ -295,7 +295,8 @@ function look(h, s, map, now = 0, dt = 0) {
   const b = h.breaking, bm = b && dist(h, b);
   if (bm > 1e-9) { h.face = h.dir = { x: (b.x - h.x) / bm, y: (b.y - h.y) / bm }; h.flick = null; return; } // chops facing the pallet
   const m = dist(h, s), away = now < (h.lookAwayUntil ?? -1) && m > 1e-9; // turned from the flashlight
-  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
+  const eyes = h.state === 'chase' && h.trick?.kind !== 'fake' && m > 1e-9 && m <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, s); // in a chase his camera stays on the survivor he can see (author: he looked where he walked and lost him); a fake shows the light the long way
+  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : h.dir;
   turnFace(h, want, now, dt, away);
 }
 

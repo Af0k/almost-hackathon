@@ -217,7 +217,7 @@ test('fast vault: one exact infinite-radius noise and event; medium/slow are not
   step(g, { ...idle, dx: 0, dy: 1, vault: true }, 0.05);
   const loud = g.noises.filter((n) => n.radius === Infinity);
   assert.equal(loud.length, 1);
-  assert.deepEqual([loud[0].x, loud[0].y], [g.survivor.x, g.survivor.y]);
+  assert.deepEqual([loud[0].x, loud[0].y], [g.survivor.vault.to.x, g.survivor.vault.to.y], 'at the landing: heard a vault = he is over there now');
   assert.deepEqual(g.events.find((e) => e.type === 'vault'), { type: 'vault', kind: 'fast' });
   for (const [vy, kind] of [[0.875 * CONFIG.SURVIVOR_SPEED, 'medium'], [0, 'slow']]) {
     const o = vaultGame(); o.survivor.vy = vy;
