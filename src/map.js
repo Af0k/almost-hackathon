@@ -51,7 +51,7 @@ export function lockerGeom(map, l) {
     tri = [[mx + ex * w, my + ey * w], [mx - ex * w, my - ey * w], [l.x - sx * back, l.y - sy * back]];
   } else {
     x = l.x - f.x * (back - d); y = l.y - f.y * (back - d);
-    const bx = Math.floor(l.x) - f.x, by = Math.floor(l.y) - f.y, ax = f.y ? 1 : 0, ay = f.x ? 1 : 0, wall = (i, j) => '#WPD'.includes(tileAt(map, i, j) ?? '');
+    const bx = Math.floor(l.x) - f.x, by = Math.floor(l.y) - f.y, ax = f.y ? 1 : 0, ay = f.x ? 1 : 0, wall = (i, j) => '#WPDe'.includes(tileAt(map, i, j) ?? '');
     const s = w - CONFIG.WALL_THICKNESS / 2, plus = wall(bx + ax, by + ay), minus = wall(bx - ax, by - ay);
     if (plus !== minus) { x += (plus ? s : -s) * ax; y += (plus ? s : -s) * ay; } // the wall behind ends here: keep the cabinet on it
   }
