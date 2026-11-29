@@ -52,7 +52,7 @@ export const STEPS = [
     tick: (s, t, ev) => { if (!s.quiz && !hasEv(ev, 'quizOk')) { t.note = 'Неправильно: у матчі тут був би «бах», і мисливець почув би тебе. Ось інше питання. '; ask(s, t); } },
     done: (s, ev) => hasEv(ev, 'quizOk') },
   { text: 'Сундук: підійди й тримай E 3 секунди, отримаєш предмет.', mark: (s) => nearest(s, s.chests.filter((c) => !c.opened)), done: (s, ev) => hasEv(ev, 'chest') },
-  { text: 'Вікно: біля вікна натисни пробіл, щоб перелізти. З бігу швидше, але гучно: мисливець чує точне місце.', mark: (s) => nearest(s, s.map.windows),
+  { text: 'Вікно: біля вікна натисни пробіл, щоб перелізти. З бігу (розбіг щонайменше 1,8 клітинки) швидше, але гучно: мисливець чує точне місце.', mark: (s) => nearest(s, s.map.windows),
     tick: (s, t, ev) => { if (hasEv(ev, 'vault') && s.survivor.vault?.pallet) t.note = 'Це палета, а треба вікно. '; },
     done: (s, ev) => hasEv(ev, 'vault') && !s.survivor.vault?.pallet },
   { text: 'Палета: мисливець іде на тебе. Біля стоячої палети натисни пробіл, щоб скинути її. Якщо він під нею, він оглушений.', hunt: true,
