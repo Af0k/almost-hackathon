@@ -130,6 +130,14 @@ test('lunge: hits through a window, not through a wall', () => {
   assert.ok(ev.some((e) => e.type === 'miss') && !ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
 
+test('lunge into a wall ends at once with a bump, the usual miss recovery after it (DBD M1)', () => {
+  const c = mk(['#####', '#.#.#', '#.#.#', '#.#.#', '#####'], 1.9, 2.5, 2.9, 2.5); // survivor behind a thin wall
+  c.h.dir = c.h.face = { x: 1, y: 0 }; c.h.lunge = { until: 0.7 };
+  const miss = run(c.h, c.world, 0, 0.8).ev.find((e) => e.type === 'miss');
+  assert.ok(miss?.bump && miss.at <= 0.2, JSON.stringify(miss));
+  assert.ok(Math.abs(c.h.recoverUntil - miss.at - CONFIG.MISS_RECOVERY) < 1e-6);
+});
+
 test('lunge: chasing a survivor who runs straight away at SURVIVOR_SPEED lands a hit', () => {
   const rows = ['#'.repeat(60), '#' + '.'.repeat(58) + '#', '#'.repeat(60)];
   const { h, world } = mk(rows, 1.5, 1.5, 9.5, 1.5);

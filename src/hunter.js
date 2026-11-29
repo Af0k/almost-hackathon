@@ -204,11 +204,14 @@ function stepToward(h, map, t, speed, dt, accel = CONFIG.HUNTER_SPEED / CONFIG.H
   const ex = (d ? ((t.x - h.x) / d) * speed : 0) - h.pvx, ey = (d ? ((t.y - h.y) / d) * speed : 0) - h.pvy, el = Math.hypot(ex, ey);
   const k = el ? Math.min(1, accel * dt / el) : 0;
   const vx = h.pvx + ex * k, vy = h.pvy + ey * k;
-  if (d <= Math.hypot(vx, vy) * dt) { h.x = t.x; h.y = t.y; }
+  const snap = d <= Math.hypot(vx, vy) * dt;
+  if (snap) { h.x = t.x; h.y = t.y; }
   else Object.assign(h, moveWithCollision(map, h, vx * dt, vy * dt, CONFIG.ENTITY_RADIUS));
   const m = dist(from, h); h.stride += m;
   h.vx = (h.x - from.x) / dt; h.vy = (h.y - from.y) / dt;
   if (m > 1e-9) h.dir = { x: (h.x - from.x) / m, y: (h.y - from.y) / m };
+  const want = Math.hypot(vx, vy) * dt; // returns: ran into something (less than half the step got through along its line)
+  return !snap && want > 1e-6 && ((h.x - from.x) * vx + (h.y - from.y) * vy) * dt / want < want / 2;
 }
 
 // on entering a loop: one roll of CONFIG.TRICKS; fake = the path to goal with the short side's first half closed
@@ -372,13 +375,13 @@ function update(h, world, now, dt, rng) {
       const way = findPath(map, h, s, (x, y) => 'WD'.includes(map.tiles[y][x]));
       for (const q of way?.slice(0, CONFIG.PATH_LOOKAHEAD) ?? []) if (canWalk(map, h, q, CONFIG.ENTITY_RADIUS)) aim = q;
     }
-    stepToward(h, map, aim, CONFIG.LUNGE_SPEED, dt, (h.blindSkill ?? 2) >= 1 ? Math.max(h.lunge.accel ?? Infinity, CONFIG.LUNGE_SPEED / CONFIG.LUNGE_RAMP_TIME) : h.lunge.accel ?? Infinity); // medium/hard steer a lunge at full strength (author: he did not turn enough); easy keeps the weak start
+    const bump = stepToward(h, map, aim, CONFIG.LUNGE_SPEED, dt, (h.blindSkill ?? 2) >= 1 ? Math.max(h.lunge.accel ?? Infinity, CONFIG.LUNGE_SPEED / CONFIG.LUNGE_RAMP_TIME) : h.lunge.accel ?? Infinity); // medium/hard steer a lunge at full strength (author: he did not turn enough); easy keeps the weak start
     const sill = over(map, h, r, 'W'), atSill = sill && (r.vault || dist(r, sill) <= 0.55 + CONFIG.ENTITY_RADIUS); // mid-vault or pressed to the sill; the landing spot (1 tile off) is out of reach
     const reach = CONFIG.ATTACK_HIT_RANGE + (atSill || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
     const dr = dist(h, r), los = hasLineOfSight(map, h, r), close = dr <= reach && los && r.locker?.phase !== 'in';
     h.lunge.min = Math.min(h.lunge.min ?? Infinity, dr);
-    if (close || now >= h.lunge.until) {
-      events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W'), swing: { d: +dr.toFixed(2), closest: +h.lunge.min.toFixed(2), reach: +reach.toFixed(2), los, h: [+h.x.toFixed(2), +h.y.toFixed(2)], s: [+r.x.toFixed(2), +r.y.toFixed(2)] } }); // swing: ?debug logs why a blow missed
+    if (close || bump || now >= h.lunge.until) { // a wall, window or pallet in his way ends the swing at once (DBD), with a knock
+      events.push({ type: close ? 'hit' : 'miss', bump: !close && bump, viaWindow: !!over(map, h, r, 'W'), swing: { d: +dr.toFixed(2), closest: +h.lunge.min.toFixed(2), reach: +reach.toFixed(2), los, h: [+h.x.toFixed(2), +h.y.toFixed(2)], s: [+r.x.toFixed(2), +r.y.toFixed(2)] } }); // swing: ?debug logs why a blow missed
       h.recoverStart = now; h.bloody = close;
       if (close) h.chaseSince = now;
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
