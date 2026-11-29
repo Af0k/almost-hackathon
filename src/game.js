@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { createSurvivor, updateSurvivor, updateAction, updateLocker, hitSurvivor, palletKey } from './survivor.js';
 import { createHunter, updateHunter, blindHunter } from './hunter.js';
-import { createWindowState } from './windows.js';
+import { createWindowState, isLockedForSurvivor } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
 import { checkLinger, dropPallet, updateDrop } from './pallets.js';
 import { updateScratches } from './scratches.js';
@@ -277,7 +277,7 @@ function levers(s, input, dt) {
 const grab = (s) => { if (s.tutorial) return; s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
-  const world = { lit: !!s.flashLit && s.flashT >= CONFIG.FLASH_LUNGE_AT * CONFIG.FLASH_BLIND_AFTER, map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
+  const world = { lit: !!s.flashLit && s.flashT >= CONFIG.FLASH_LUNGE_AT * CONFIG.FLASH_BLIND_AFTER, map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches, windowLocked: (key) => isLockedForSurvivor(s.windows, key, s.now) };
   const hadLunge = !!s.hunter.lunge;
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow

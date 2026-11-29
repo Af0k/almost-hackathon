@@ -97,6 +97,8 @@ export const CONFIG = {
   TRICKS: { plain: 0.4, hide: 0.3, fake: 0.3 }, // loop trick weights, rolled once per loop
   GUESS_FOLLOW_CHANCE: 0.65, // round a loop he bets on the side the survivor runs to; else he double-thinks the other way
   WG_NEAR: 1.6, // tiles: a survivor this close to a window, a wall between them, makes the window 50/50 (medium/hard)
+  HUNTER_VAULT_AVOID: 6, // tiles a window vault costs him extra in a chase: he goes round unless that is far longer
+  WG_COMMIT: 3, // s a 50/50 pick holds at most (the play ends sooner if the survivor gets away from that window)
   WG_MARGIN: 2, // tiles: rush and intercept paths within this of each other: he commits to one at once
   GUESS_LEAD: 1, // s ahead (or behind) the survivor his bet aims at
   FAKE_TIME: 2, // max time he shows the light on the long side

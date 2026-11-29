@@ -4,6 +4,7 @@ export const createWindowState = () => new Map();
 
 // The vault list is cleared when the window locks; the lock end lives on the array as `lockUntil`.
 export function recordSurvivorVault(ws, key, now) {
+  if (ws.noBlock) return; // ?noblock sandbox: windows never block
   const old = ws.get(key) ?? [];
   const ts = old.filter((t) => now - t <= CONFIG.WINDOW_VAULT_WINDOW);
   ts.lockUntil = old.lockUntil ?? 0;

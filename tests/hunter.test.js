@@ -1167,3 +1167,14 @@ test('a lunge steers round a corner the survivor hugs (medium/hard, full-strengt
   };
   assert.deepEqual([go(2), go(1), go(0)], ['hit', 'hit', 'miss']);
 });
+
+test('window 50/50: no play at a blocked window; once picked, a vault or a no-show turns it into a plain rush, never a new guess', instant(() => {
+  const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
+  const b = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)); b.world.survivor.vx = 2; b.world.survivor.vy = 0; b.h.blindSkill = 2; b.world.windowLocked = () => true;
+  tick(b, 0); assert.equal(b.h.wg ?? null, null, 'blocked window: no 50/50');
+  const o = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)), s = o.world.survivor; s.vx = 2; s.vy = 0; o.h.blindSkill = 2;
+  tick(o, 0); assert.ok(o.h.wg?.to, 'intercept');
+  s.vault = { from: { x: 4.5, y: 4.5 }, to: { x: 6.5, y: 4.5 }, start: 0.05, until: 0.55 }; tick(o, 0.05);
+  assert.equal(o.h.wg.to, null, 'he vaulted: just go for him');
+  s.vault = null; s.x = 6.5; s.vx = 0; for (let now = 0.1; now < 0.6; now += 0.05) { tick(o, now); assert.equal(o.h.wg.to, null, `no new guess at ${now}`); }
+}));

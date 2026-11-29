@@ -48,18 +48,22 @@ function cutOff(h, s, a, map, d) {
 // the window 50/50 (author, medium/hard): the survivor by a window, a wall between them. Two ways for him: rush round to the survivor,
 // or intercept at the landing on the far side. Neither clearly shorter: it is milliseconds, no time to read (author): he commits at once,
 // to what the survivor is doing (as seen HUNTER_REACTION ago) or, if he stands, a 50/50 guess, and keeps it till the survivor vaults or leaves. Returns a goal or null
-function windowGame(h, s, map, now, rng) {
-  const w = !s.vault && map.windows.find((q) => dist(q, s) <= CONFIG.WG_NEAR);
-  if (!w) return (h.wg = null);
+function windowGame(h, s, map, now, rng, locked = () => false) {
+  const c = h.wg, cw = c && map.windows.find((q) => q.key === c.key);
+  if (c && (now - c.at > CONFIG.WG_COMMIT || dist(cw, s) > CONFIG.WG_NEAR + 1.5)) h.wg = null; // the play is over: he is off it, or long enough
+  else if (c) { // committed: one way, no second thoughts
+    if (s.vault || (c.to && dist(h, c.to) < 1)) c.to = null; // he vaulted after all, or nobody came to the landing: just go for him
+    return c.to;
+  }
+  const w = !s.vault && map.windows.find((q) => dist(q, s) <= CONFIG.WG_NEAR && !locked(q.key)); // a blocked window is no option: no 50/50 there
+  if (!w) return null;
   const k = isHoriz(map, w.x | 0, w.y | 0) ? 'x' : 'y', side = Math.sign(s[k] - w[k]);
-  if (!side) return (h.wg = null);
+  if (!side) return null;
   const L = { x: w.x, y: w.y, [k]: w[k] - side }, blk = (x, y) => x === (w.x | 0) && y === (w.y | 0); // never through the window itself
   const pS = findPath(map, h, s, blk, hunterCost(map)), pL = findPath(map, h, L, blk, hunterCost(map));
-  if (!pS || !pL) return (h.wg = null);
-  if (h.wg?.key === w.key) return h.wg.to; // committed: no second thoughts
-  if (Math.abs(pS.length - pL.length) > CONFIG.WG_MARGIN) return (h.wg = null); // one way is clearly shorter: no 50/50 here
+  if (!pS || !pL || Math.abs(pS.length - pL.length) > CONFIG.WG_MARGIN) return null; // one way is clearly shorter: no 50/50 here
   const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), toW = v > 0.5 && ((w.x - s.x) * (s.vx ?? 0) + (w.y - s.y) * (s.vy ?? 0)) / (v * (dist(w, s) || 1)) > Math.SQRT1_2;
-  h.wg = { key: w.key, to: toW || (v <= 0.5 && rng() < 0.5) ? L : null };
+  h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && rng() < 0.5) ? L : null };
   return h.wg.to;
 }
 
@@ -100,15 +104,16 @@ function seesGen(h, g, map) {
 }
 
 // extra path cost (in tiles) of a vault or pallet break: he walks around when that is shorter
-export const hunterCost = (map) => (x, y) => {
+// chase: a vault also costs HUNTER_VAULT_AVOID tiles (author: while he climbs the survivor runs to the next tile; he vaults only when the way round is far longer)
+export const hunterCost = (map, chase = false) => (x, y) => {
   const c = map.tiles[y][x];
-  return (c === 'W' ? CONFIG.VAULT_TIME_HUNTER : c === 'D' ? CONFIG.PALLET_BREAK_TIME : 0) * CONFIG.HUNTER_SPEED;
+  return (c === 'W' ? CONFIG.VAULT_TIME_HUNTER : c === 'D' ? CONFIG.PALLET_BREAK_TIME : 0) * CONFIG.HUNTER_SPEED + (chase && c === 'W' ? CONFIG.HUNTER_VAULT_AVOID : 0);
 };
 
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
 function advance(h, map, goal, now, dt, speed, blocked) {
   const slow = now < h.recoverUntil; // wiping the weapon: walk only, no interaction at all, blind or not
-  let path = findPath(map, h, goal, blocked, hunterCost(map));
+  let path = findPath(map, h, goal, blocked, hunterCost(map, h.state === 'chase'));
   if (!path) return 'nopath';
   const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
   if (slow && path.length && wd(path[0]) && !(path.length === 1 && dist(goal, path[0]) < 0.51)) path = walkRound(h, map, goal, now, speed, blocked, path) ?? path;
@@ -492,7 +497,7 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
-    const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng) : (h.wg = null);
+    const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds

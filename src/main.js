@@ -17,6 +17,7 @@ const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
 const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const flashSandbox = new URLSearchParams(location.search).has('flash'); // dev sandbox to try the flashlight
+const noBlock = new URLSearchParams(location.search).has('noblock'); // dev sandbox: windows never block
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
 let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'medium';
@@ -208,6 +209,7 @@ async function start(d, tut = false) {
   if (!tut) difficulty = d;
   perks = tut ? [] : await choosePerks(); // every match starts with a fresh pick
   state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random, difficulty: d, tutorial: tut });
+  if (noBlock) state.windows.noBlock = true;
   if (flashSandbox && !tut) { state.tutorial = true; state.survivor.item = { kind: 'flashlight', rarity: 0, charges: 1e6 }; } // ?flash: endless flashlight, can't lose
   if (tut) { tutor = createTutorial(state); panel = showTutor(() => tutor?.skip(), () => { ended = true; leaveTutor(); menu(); }); }
   openGen = null; ended = false; vaultPressed = false; keys.clear();
