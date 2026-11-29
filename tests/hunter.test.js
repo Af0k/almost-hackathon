@@ -1313,3 +1313,13 @@ test('medium/hard: a fake is off once he sees the survivor (eyes on him); out of
   const a = Math.atan2(2.5 - w.h.y, 4.5 - w.h.x), f = Math.atan2(w.h.face.y, w.h.face.x);
   assert.ok(Math.abs(Math.atan2(Math.sin(a - f), Math.cos(a - f))) < 0.3, `looks at the window: face ${JSON.stringify(w.h.face)}, pos ${w.h.x},${w.h.y}`);
 }));
+
+test('just after a double-back he keeps the side he goes round, even if the other way gets much shorter; after the cooldown he switches', instant(() => {
+  const rows = ['##########', '#........#', '#.######.#', '#.######.#', '#.######.#', '#........#', '##########'];
+  const go = (cool) => {
+    const o = mk(rows, 1.5, 4.5, 99, 99); Object.assign(o.h, { state: 'chase', lastSeen: { x: 8.5, y: 4.5 }, lastSeenAt: 0, lastSeenDir: null, via: { x: 1.5, y: 2.5 }, doubleBackUntil: cool ? 9 : -1, face: { x: 0, y: -1 }, dir: { x: 0, y: -1 } });
+    const y0 = o.h.y; tick(o, 0.05); return o.h.y - y0;
+  };
+  assert.ok(go(true) < 0, 'keeps going up round the top');
+  assert.ok(go(false) > 0, 'cooldown over: the much shorter way along the bottom');
+}));

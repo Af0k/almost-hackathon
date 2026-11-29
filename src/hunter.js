@@ -182,8 +182,9 @@ function advance(h, map, goal, now, dt, speed, blocked) {
   let path = findPath(map, h, goal, blocked, cost);
   if (!path) return 'nopath';
   if (h.state === 'chase' && h.via && dist(h, h.via) > 0.5 && !path.some((q) => q.x === h.via.x && q.y === h.via.y)) { // the way flipped round the other side: he keeps the side he took (author: a human commits), unless the other is clearly shorter
-    const a = findPath(map, h, h.via, blocked, cost), b = a && findPath(map, h.via, goal, blocked, cost), price = (p) => p.reduce((n, q) => n + 1 + cost(Math.floor(q.x), Math.floor(q.y)), 0); // a vault costs him more than its tiles
-    if (b && price(a) + price(b) <= price(path) + CONFIG.ROUTE_MARGIN) path = [...a, ...b];
+    const shut = new Set(path.slice(0, CONFIG.ROUTE_VIA).filter((q) => dist(q, h) > 0.75).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`)); // the new side's way in is shut: what is left is his side
+    const old = findPath(map, h, goal, (x, y) => shut.has(`${x},${y}`) || !!blocked?.(x, y), cost), price = (p) => p.reduce((n, q) => n + 1 + cost(Math.floor(q.x), Math.floor(q.y)), 0); // a vault costs him more than its tiles
+    if (old && price(old) <= price(path) + (now < (h.doubleBackUntil ?? -Infinity) ? Infinity : CONFIG.ROUTE_MARGIN)) path = old; // just after a double-back no turning back at all (author: too many double-backs)
   }
   h.via = h.state === 'chase' && path.length > 2 ? path[Math.min(CONFIG.ROUTE_VIA, path.length - 1)] : null;
   const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
