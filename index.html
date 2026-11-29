@@ -13,6 +13,8 @@
   #game { flex:1 1 60%; min-width:0; height:100%; background:#000; display:block; object-fit:contain; /* keep 3:2, or a wide window stretches x and sideways feels faster */ }
   #editor { flex:0 0 40%; display:flex; flex-direction:column; gap:8px; padding:14px; background:var(--panel); overflow:auto; border-left:3px solid var(--accent); }
   #editor[hidden] { display:none; }
+  #app:has(#editor.training:not([hidden])) #game { display:none; } /* training: no map behind, the editor is the page */
+  #editor.training { flex:1 1 auto; max-width:1000px; margin:0 auto; border-right:3px solid var(--accent); }
   #editor h2 { margin:0; font-size:18px; letter-spacing:.02em; }
   #editor p { margin:0; color:var(--muted); }
   #editor label { color:var(--muted); font-size:14px; }

@@ -140,7 +140,7 @@ export function createEditor({ onRun, onClose, onTool }) {
   tool.onclick = () => training ? api.showHint(buggyLine(training), toolText(training, ++toolSteps > 1)) : onTool(); // training: free and unlimited, it is for learning
   const reset = $("ed-reset");
   reset.onclick = () => { ta.value = training.buggy; toolSteps = 0; ta.focus(); };
-  const mode = (t) => { training = t; toolSteps = 0; if (t) { tool.textContent = "Інструменти (∞)"; tool.disabled = false; } reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
+  const mode = (t) => { training = t; toolSteps = 0; root.classList.toggle("training", !!t); if (t) { tool.textContent = "Інструменти (∞)"; tool.disabled = false; } reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
   root.addEventListener("keydown", (e) => {
     if (!training && e.target !== ta && /^(Key[WASD]|Arrow)/.test(e.code)) { close(); return; } // рух із кнопки панелі: закрити й пустити клавішу в гру
     e.stopPropagation(); // клавіші панелі не керують грою
