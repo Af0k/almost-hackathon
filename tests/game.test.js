@@ -712,3 +712,14 @@ test('flashlight progress decays slowly when the beam slips off, not reset', () 
   run2(g, idle, 0.2); assert.ok(g.flashT > 0.3 && g.flashT < t, `decayed to ${g.flashT}`);
   run2(g, F, 0.75); assert.equal(events(g, 'blind').length, 1, 'kept progress: blind sooner than a fresh 1 s');
 });
+
+test('a flick of the light does not bait an early lunge: only when nearly blind he swings from farther', () => {
+  for (const [flashT, want] of [[0.1, false], [0.6, true]]) {
+    const g = mk({ difficulty: 'hard', rng: () => 0.9 }); g.hunterAt = 0; const sv = g.survivor, h = g.hunter;
+    sv.x = 24.5; sv.y = 26.5; h.x = 24.5 + CONFIG.LUNGE_RANGE + 0.6; h.y = 26.5; h.dir = h.face = { x: -1, y: 0 };
+    h.state = 'chase'; h.lastSeen = { x: sv.x, y: sv.y }; h.lastSeenAt = 0; h.seen = [{ t: -1, s: { ...sv } }];
+    sv.item = { kind: 'flashlight', rarity: 0, charges: 99 }; g.flashT = flashT;
+    step(g, { ...idle, flash: true, aim: { x: 1, y: 0 } }, 0.05);
+    assert.equal(!!h.lunge, want, `flashT ${flashT}`);
+  }
+});

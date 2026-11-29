@@ -158,6 +158,7 @@ export const CONFIG = {
   LOOK_AWAY_AFTER: 0.5, // s of beam in the face before he may turn away (DBD players do)
   LOOK_AWAY_CHANCE: [0, 0.4, 0.7], // by h.blindSkill (easy, medium, hard)
   LOOK_AWAY_TIME: 0.8,
+  FLASH_LUNGE_AT: 0.5, // ...but only once the blind is this far along (author: players swing when nearly blinded, a flick must not bait it)
   FLASH_LUNGE_EXTRA: 1, // tiles: a light in his face, medium/hard lunge from this much farther (a player swings at the flashlighter)
   FLASH_BLIND_TIME: [2.5, 2.5, 2.9],
   // blind, by h.blindSkill (easy, medium, hard): like a human who lost sight, not a statue
