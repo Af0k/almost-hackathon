@@ -983,7 +983,7 @@ test('vault guess (hard): a survivor running at a window -> he heads for the lan
   const no = go(() => 0.5);
   assert.equal(no.h.guess ?? null, null); assert.ok(yes.h.x > no.h.x + 0.02, `${yes.h.x} vs ${no.h.x}`);
   assert.equal(go(() => 0.1, { guessChance: 0 }).h.guess ?? null, null);
-  yes.s.vx = 0; yes.s.vy = -CONFIG.SURVIVOR_SPEED; // turns away north
+  yes.s.vx = -CONFIG.SURVIVOR_SPEED; yes.s.vy = 0; // turns away west, off the window and not at him (running at him now gets a long lunge)
   yes.tick(Math.round((CONFIG.HUNTER_READ_DELAY - 0.1) / 0.05));
   assert.ok(yes.h.guess, 'still on the guess while reading');
   yes.tick(Math.round((CONFIG.HUNTER_REACTION + 0.2) / 0.05));
@@ -1203,4 +1203,11 @@ test('in a chase he keeps his eyes on a survivor he has a line to, not on where 
   const o = chasing(mk(hall, 2.5, 1.5, 8.5, 1.5)); o.h.dir = o.h.face = { x: -1, y: 0 }; o.h.tricks = { plain: 1 };
   for (let now = 0; now < 0.8; now += 0.05) tick(o, now);
   assert.ok(o.h.face.x > 0.9, `looks at him: ${JSON.stringify(o.h.face)}`);
+}));
+
+test('medium/hard use the whole lunge: a survivor running in reach is swung at from farther than LUNGE_RANGE; easy waits for LUNGE_RANGE', instant(() => {
+  const go = (skill) => { const o = chasing(mk(hall, 2.5, 1.5, 2.5 + 3, 1.5)); o.h.blindSkill = skill; o.h.dir = o.h.face = { x: 1, y: 0 }; o.h.tricks = { plain: 1 };
+    Object.assign(o.world.survivor, { vx: -CONFIG.SURVIVOR_WALK_SPEED, vy: 0 }); tick(o, 0); return !!o.h.lunge; };
+  assert.ok(3 > CONFIG.LUNGE_RANGE);
+  assert.deepEqual([go(2), go(1), go(0)], [true, true, false]);
 }));
