@@ -155,14 +155,16 @@ test('corner locker: he climbs out clear of the lockers and walls, onto the diag
   assert.ok(g.survivor.y > y0 + 0.3);
 });
 
-test('narrow locker: 0.7 wide, 0.8 deep, back to the wall, for bodies and sight; BFS still sees a solid tile (spec: playtest p.3, shadow fix)', async () => {
+test('narrow locker: LOCKER_W along the wall, LOCKER_D deep, back flush to the wall band, for bodies and sight; BFS still sees a solid tile (spec: playtest p.3, shadow fix)', async () => {
   const { canWalk, hasLineOfSight, isSolid } = await import('../src/map.js');
-  const m = parseMap(rows), r = CONFIG.ENTITY_RADIUS;
-  assert.ok(canWalk(m, { x: 5.5, y: 1.5 + 0.02 + r }, { x: 5.5, y: 1.5 + 0.02 + r }, r), 'front at the tile centre');
-  assert.ok(canWalk(m, { x: 5.15 - r - 0.02, y: 1.3 }, { x: 5.15 - r - 0.02, y: 1.3 }, r), 'side at 0.35');
-  assert.ok(!canWalk(m, { x: 5.5, y: 1.5 + r - 0.05 }, { x: 5.5, y: 1.5 + r - 0.05 }, r));
-  assert.ok(hasLineOfSight(m, { x: 4.5, y: 1.8 }, { x: 6.5, y: 1.8 }), 'in front of the cabinet: seen, no shadow off the drawn locker');
-  assert.ok(!hasLineOfSight(m, { x: 4.5, y: 1.3 }, { x: 6.5, y: 1.3 }), 'through the cabinet: blocked');
+  const m = parseMap(rows), r = CONFIG.ENTITY_RADIUS, back = 1.5 - (1 - CONFIG.WALL_THICKNESS / 2), front = back + CONFIG.LOCKER_D, side = 5.5 - CONFIG.LOCKER_W / 2;
+  assert.ok(CONFIG.LOCKER_W > CONFIG.LOCKER_D, 'a long narrow box, not a square');
+  assert.ok(canWalk(m, { x: 5.5, y: front + 0.02 + r }, { x: 5.5, y: front + 0.02 + r }, r), 'just in front');
+  assert.ok(!canWalk(m, { x: 5.5, y: front + r - 0.05 }, { x: 5.5, y: front + r - 0.05 }, r), 'into the front');
+  assert.ok(canWalk(m, { x: side - r - 0.02, y: front - 0.05 }, { x: side - r - 0.02, y: front - 0.05 }, r), 'beside it');
+  assert.ok(!canWalk(m, { x: 5.5, y: back + r - 0.05 }, { x: 5.5, y: back + r - 0.05 }, r), 'no gap behind it');
+  assert.ok(hasLineOfSight(m, { x: 4.5, y: front + 0.1 }, { x: 6.5, y: front + 0.1 }), 'in front of the cabinet: seen');
+  assert.ok(!hasLineOfSight(m, { x: 4.5, y: front - 0.1 }, { x: 6.5, y: front - 0.1 }), 'through the cabinet: blocked');
   assert.ok(isSolid(m, 5, 1));
 });
 

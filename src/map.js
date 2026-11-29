@@ -44,8 +44,8 @@ export const isSolid = (map, tx, ty) => {
 export function solidRects(map, tx, ty, sight = false) {
   const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
   if (c === 'L') { // a locker blocks sight and bodies by its LOCKER_W x LOCKER_D cabinet, back to the wall band (a whole tile cast a shadow off the drawn cabinet)
-    const f = map.lockers.find((l) => l.x === cx && l.y === cy)?.face ?? { x: 0, y: 1 }, d = CONFIG.LOCKER_D / 2;
-    const x = cx - f.x * d, y = cy - f.y * d, [hx, hy] = f.x && f.y ? [d, d] : f.x ? [d, CONFIG.LOCKER_W / 2] : [CONFIG.LOCKER_W / 2, d]; // shortcut: the 45° one is an axis box, clips its side tips by ~0.1; a rotated test if it shows
+    const f = map.lockers.find((l) => l.x === cx && l.y === cy)?.face ?? { x: 0, y: 1 }, d = CONFIG.LOCKER_D / 2, off = 1 - CONFIG.WALL_THICKNESS / 2 - d; // off: tile centre to cabinet centre, back flush with the wall band
+    const x = cx - f.x * off, y = cy - f.y * off, [hx, hy] = f.x && f.y ? Array(2).fill((CONFIG.LOCKER_W + CONFIG.LOCKER_D) / (2 * Math.SQRT2)) : f.x ? [d, CONFIG.LOCKER_W / 2] : [CONFIG.LOCKER_W / 2, d]; // shortcut: the 45° one is an axis box, clips its side tips by ~0.1; a rotated test if it shows
     return [[x - hx, y - hy, x + hx, y + hy]];
   }
   if (c === 'X') return [[tx, ty, tx + 1, ty + 1]];

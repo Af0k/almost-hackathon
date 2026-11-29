@@ -137,7 +137,7 @@ export const CONFIG = {
   LOCKER_SEARCH_TIME: 1, // s the hunter takes to open a locker
   LOCKER_SEARCH_RADIUS: 10,
   LOCKER_MOAN_MULT: 0.5, // a moan from inside is muffled
-  LOCKER_W: 0.7, LOCKER_D: 0.8, // cabinet across x deep: its back at the wall band, its front at the tile centre
+  LOCKER_W: 0.9, LOCKER_D: 0.5, // cabinet along the wall x deep (author: a long narrow box, not a square); its back at the wall band
   CHEST_TIME: 3,
   CHEST_REACH: 1.0,
   GEN_REACH: 1.2, // E opens a generator this near (centre to body)

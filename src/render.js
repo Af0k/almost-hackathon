@@ -270,7 +270,7 @@ function lockerAnim(s) {
   if (!l || !(k.until > k.start)) return null;
   const u = Math.max(0, Math.min(1, (s.now - k.start) / (k.until - k.start))), sv = s.survivor;
   const w = Math.max(0, Math.min(1, (u - 0.2) / 0.6)), t = k.phase === 'enter' ? w : 1 - w, e = t * t * (3 - 2 * t);
-  const ix = l.x - l.face.x * CONFIG.LOCKER_D / 2, iy = l.y - l.face.y * CONFIG.LOCKER_D / 2;
+  const off = 1 - CONFIG.WALL_THICKNESS / 2 - CONFIG.LOCKER_D / 2, ix = l.x - l.face.x * off, iy = l.y - l.face.y * off;
   return { l, door: Math.min(1, (k.fast ? 3 : 1.6) * Math.sin(Math.PI * u)), x: sv.x + (ix - sv.x) * e, y: sv.y + (iy - sv.y) * e, e,
     dir: k.phase === 'enter' ? { x: -l.face.x, y: -l.face.y } : { ...l.face } };
 }
@@ -279,12 +279,12 @@ function lockerAnim(s) {
 export function drawLocker(ctx, s, l, T) {
   const o = s.hunter.opening;
   let open = o?.lockerId === l.id && o.until !== null ? Math.max(0, Math.min(1, 1 - (o.until - s.now) / CONFIG.LOCKER_SEARCH_TIME)) : 0;
-  const w = CONFIG.LOCKER_W / 2, d = CONFIG.LOCKER_D / 2, an = lockerAnim(s);
+  const w = CONFIG.LOCKER_W / 2, d = CONFIG.LOCKER_D / 2, off = 1 - CONFIG.WALL_THICKNESS / 2 - d, an = lockerAnim(s);
   if (an?.l === l) open = Math.max(open, an.door);
-  ctx.save(); ctx.translate((l.x - l.face.x * d) * T, (l.y - l.face.y * d) * T); ctx.rotate(Math.atan2(l.face.y, l.face.x) - Math.PI / 2);
+  ctx.save(); ctx.translate((l.x - l.face.x * off) * T, (l.y - l.face.y * off) * T); ctx.rotate(Math.atan2(l.face.y, l.face.x) - Math.PI / 2);
   ctx.fillStyle = '#4a5260'; ctx.fillRect(-w * T, -d * T, 2 * w * T, 2 * d * T);
   ctx.strokeStyle = '#1a1d24'; ctx.lineWidth = 2; ctx.strokeRect(-w * T, -d * T, 2 * w * T, 2 * d * T);
-  ctx.fillStyle = '#2a2f38'; for (let i = 0; i < 3; i++) ctx.fillRect(-0.22 * T, (-0.27 + i * 0.12) * T, 0.44 * T, 0.05 * T); // vents on the roof
+  ctx.fillStyle = '#2a2f38'; for (let i = 0; i < 3; i++) ctx.fillRect(-0.3 * w * 2 * T, (-0.6 + i * 0.45) * d * T, 0.6 * w * 2 * T, 0.12 * d * T); // vents on the roof
   if (open) { ctx.fillStyle = '#07090c'; ctx.fillRect((-w + 0.04) * T, (d - 0.15) * T, (2 * w - 0.08) * T, 0.15 * T); } // dark inside
   else if (s.survivor.locker?.id === l.id && s.survivor.locker.phase === 'in') { ctx.fillStyle = '#000'; ctx.fillRect(-0.26 * T, (d - 0.08) * T, 0.52 * T, 0.04 * T); } // someone holds the door ajar: a slit of shadow
   const a = open * 1.2; // the door: a line along the front edge, hinged at its left end
