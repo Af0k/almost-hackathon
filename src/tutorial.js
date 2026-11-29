@@ -31,6 +31,7 @@ function where(s, p) {
 }
 
 const hasEv = (ev, type) => ev.some((e) => e.type === type);
+const ask = (s, t) => { if (s.questions.length) s.quiz = { question: s.questions[t.q++ % s.questions.length], until: s.now + 60 }; }; // 60 s: time to read the step text too
 const gen = (s) => nearest(s, s.gens.filter((g) => !g.fixed));
 const lever = (s) => nearest(s, s.gates.filter((g) => g.lever && g.slideStart == null).map((g) => g.lever));
 function powerAll(s) { // the other generators count as fixed: the gates get power
@@ -45,8 +46,10 @@ export const STEPS = [
     done: (s, ev, t) => { if (!s.survivor.running) { t.ran = null; return false; } t.ran ??= s.now; return s.now - t.ran >= 1.5; } },
   { text: 'Генератор: підійди й натисни E. Виправ код і натисни «Запустити тести». Кнопка «Інструменти» (у тебе ящик інструментів) підказує рядок із помилкою.', mark: gen,
     enter: (s) => { if (!s.survivor.item) give(s, 'toolbox'); }, done: (s, ev) => hasEv(ev, 'stage') },
-  { text: 'Вікторина: відповідай на питання. Тут зараховується будь-яка відповідь, але в матчі помилка чи пропущений час дає гучний «бах», його чує мисливець.',
-    enter: (s) => { if (s.questions.length) s.quiz = { question: s.questions[0], until: s.now + 60 }; }, done: (s) => !s.quiz }, // 60 s: time to read the step text too
+  { text: 'Вікторина: відповідай правильно на питання. У матчі помилка чи пропущений час дає гучний «бах», його чує мисливець.',
+    enter: (s, t) => { t.q = 0; t.note = ''; ask(s, t); },
+    tick: (s, t, ev) => { if (!s.quiz && !hasEv(ev, 'quizOk')) { t.note = 'Неправильно: у матчі тут був би «бах», і мисливець почув би тебе. Ось інше питання. '; ask(s, t); } },
+    done: (s, ev) => hasEv(ev, 'quizOk') },
   { text: 'Сундук: підійди й тримай E 3 секунди, отримаєш предмет.', mark: (s) => nearest(s, s.chests.filter((c) => !c.opened)), done: (s, ev) => hasEv(ev, 'chest') },
   { text: 'Вікно: біля вікна натисни пробіл, щоб перелізти. З бігу швидше, але гучно: мисливець чує точне місце.', mark: (s) => nearest(s, s.map.windows), done: (s, ev) => hasEv(ev, 'vault') },
   { text: 'Палета: мисливець іде на тебе. Біля стоячої палети натисни пробіл, щоб скинути її. Якщо він під нею, він оглушений.', hunt: true,
@@ -70,7 +73,7 @@ export const STEPS = [
 export function createTutorial(s) {
   const t = { i: -1, okAt: null };
   const go = (i) => {
-    t.i = i; t.okAt = null; s.quiz = null; s.mark = null;
+    t.i = i; t.okAt = null; t.note = ''; s.quiz = null; s.mark = null;
     if (i >= STEPS.length) return;
     const st = STEPS[i];
     sleep(s);
@@ -85,13 +88,13 @@ export function createTutorial(s) {
       if (t.i >= STEPS.length) return { finished: true };
       const st = STEPS[t.i];
       if (t.okAt === null) {
-        st.tick?.(s, t);
+        st.tick?.(s, t, ev);
         if (st.done(s, ev, t)) t.okAt = s.now;
       } else if (s.now - t.okAt >= OK_TIME || s.status !== 'playing') go(t.i + 1);
       if (t.i >= STEPS.length) return { finished: true };
       const cur = STEPS[t.i], p = cur.mark?.(s) ?? null;
       s.mark = t.okAt === null && p ? { x: p.x, y: p.y } : null;
-      return { n: t.i + 1, total: STEPS.length, text: t.okAt === null ? cur.text + where(s, p) : 'Готово!', finished: false };
+      return { n: t.i + 1, total: STEPS.length, text: t.okAt === null ? t.note + cur.text + where(s, p) : 'Готово!', finished: false };
     },
   };
 }

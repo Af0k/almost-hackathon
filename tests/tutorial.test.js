@@ -23,7 +23,8 @@ test('tutorial: every step counts from its own state or event', () => {
   assert.equal(settle(s, t).n, 3);
   assert.equal(sv.item.kind, 'toolbox');
   const g = s.gens[0]; applyRunResult(s, g.id, { passed: 1, total: 1 }); frame(s, t, idle, 0); assert.equal(settle(s, t).n, 4);
-  assert.ok(s.quiz); answerQuiz(s, false); assert.equal(settle(s, t).n, 5);
+  const q1 = s.quiz.question; answerQuiz(s, false); let r = settle(s, t); assert.equal(r.n, 4, 'a wrong answer does not count'); assert.match(r.text, /Неправильно/); assert.ok(s.quiz && s.quiz.question !== q1, 'a new question');
+  answerQuiz(s, true); assert.equal(settle(s, t).n, 5);
   assert.equal(ev(s, t, 'chest').n, 6);
   assert.equal(ev(s, t, 'vault').n, 7);
   assert.equal(s.hunter.stunUntil, -Infinity, 'awake for the pallet');
