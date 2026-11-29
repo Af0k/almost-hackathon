@@ -88,8 +88,8 @@ export const hunterCost = (map) => (x, y) => {
 };
 
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
-function advance(h, map, goal, now, dt, speed, blocked) {
-  const slow = speed < CONFIG.HUNTER_SPEED * (h.speedMult ?? 1); // cleaning the weapon: walk only, wait at a window or pallet
+function advance(h, map, goal, now, dt, speed, blocked, cross = false) {
+  const slow = !cross && speed < CONFIG.HUNTER_SPEED * (h.speedMult ?? 1); // cross: slow, yet still vaults and breaks (blind) // cleaning the weapon: walk only, wait at a window or pallet
   let path = findPath(map, h, goal, blocked, hunterCost(map));
   if (!path) return 'nopath';
   const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
@@ -339,7 +339,8 @@ function update(h, world, now, dt, rng) {
       h.vx = h.pvx; h.vy = h.pvy;
       return update(h, world, now, dt, rng);
     }
-    if (h.blindGoal) stepToward(h, map, h.blindGoal, CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * CONFIG.BLIND_SPEED_MULT[k], dt); // moveWithCollision: a wall stops him
+    const sp = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * CONFIG.BLIND_SPEED_MULT[k];
+    if (h.blindGoal && advance(h, map, h.blindGoal, now, dt, sp, undefined, true) === 'nopath') stepToward(h, map, h.blindGoal, sp, dt); // blind, he still vaults and breaks on the way; a goal in a wall: just that way
     return events;
   }
   const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);

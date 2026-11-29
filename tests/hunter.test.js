@@ -1062,3 +1062,16 @@ test('blind hard: hearing is a rough guide, not a fix on the survivor', () => {
   updateHunter(h, world, 0.1, 0.05, () => 0.99);
   assert.deepEqual(h.blindGoal, g0, 'not re-read every frame');
 });
+
+test('blind he still vaults a window and breaks a pallet on his way (not a statue)', () => {
+  for (const skill of [0, 2]) {
+    const w = mk(['#######', '#.....#', '###W###', '#.....#', '#######'], 3.5, 1.5, 3.5, 3.5); w.h.blindSkill = skill;
+    blindHunter(w.h, w.world.map, w.world.survivor, 0, 3, () => 0.2); w.h.blindGoal = { x: 3.5, y: 3.5 };
+    w.world.survivor = surv(99, 99); run(w.h, w.world, 0, 2.5);
+    assert.ok(w.h.y > 2.5, `skill ${skill}: over the window, y ${w.h.y}`);
+    const p = mk(['#######', '#.....#', '###D###', '#.....#', '#######'], 3.5, 1.5); p.h.blindSkill = skill;
+    blindHunter(p.h, p.world.map, p.world.survivor, 0, 3, () => 0.2); p.h.blindGoal = { x: 3.5, y: 3.5 };
+    const { ev } = run(p.h, p.world, 0, 2.9);
+    assert.ok(ev.some((e) => e.type === 'palletBreak'), `skill ${skill}: breaks the pallet`);
+  }
+});
