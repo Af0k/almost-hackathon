@@ -28,6 +28,8 @@ const SOUNDS = {
   creak: [['sawtooth', 320, 520, 0, 0.5, 0.25], ['sawtooth', 480, 300, 0.4, 0.5, 0.2]], // the hunter pulls a locker door
   powered: [['square', 110, 110, 0, 0.6, 0.3], ['sine', 220, 220, 0, 0.6, 0.4]], // the gates get power: a low hum switches on
   siren: [['sawtooth', 500, 900, 0, 0.6, 0.35], ['sawtooth', 900, 500, 0.6, 0.6, 0.35], ['sawtooth', 500, 900, 1.2, 0.6, 0.35]], // a gate opens: the whole map hears it
+  hatchOpen: [['sine', 70, 70, 0, 1.2, 0.6], ['triangle', 140, 105, 0, 1.2, 0.25]],
+  hatchHum: [['sine', 65, 60, 0, 0.45, 0.35], ['noise', 300, 200, 0, 0.45, 0.1]], // a low drone from below
   blind: [['sawtooth', 1200, 300, 0, 0.35, 0.3]],
   failBang: [['noise', 2500, 150, 0, 0.5, 1], ['sine', 75, 30, 0, 0.6, 1], ['square', 400, 80, 0, 0.12, 0.5], ['noise', 4000, 2000, 0.08, 0.15, 0.4]],
 };

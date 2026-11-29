@@ -43,3 +43,17 @@ test('gate: walking or a closed gate does not count', () => {
   run(g, 2, { ...E, dx: 0.0001 }); assert.equal(g.gates[0].progress, 0);
   at(g, g.gates[0]); step(g, idle, 0.05); assert.equal(g.status, 'playing');
 });
+
+test('hatch: one spot picked by rng, opens at 2 gens; E jumps in 0.8 s and wins even if hit "down" mid-jump', () => {
+  const m = parseMap(MAP_ROWS);
+  assert.deepEqual([...new Set([0, 0.3, 0.6, 0.99].map((r) => JSON.stringify(createGame({ map: m, tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => r }).hatch)))].length, 4);
+  const g = mk(), hz = g.hatch;
+  fix(g, CONFIG.HATCH_GENS - 1); assert.equal(hz.open, false);
+  fix(g, CONFIG.HATCH_GENS); assert.equal(hz.open, true); assert.ok(g.events.some((e) => e.type === 'hatchOpen'));
+  at(g, { x: hz.x + 0.8, y: hz.y });
+  step(g, E, 0.05); assert.ok(g.survivor.jump);
+  g.survivor.hits = 1; g.hunter.lunge = { until: g.now + 1 }; g.hunter.stunUntil = 0; Object.assign(g.hunter, { x: hz.x + 1.2, y: hz.y }); // the last blow lands mid-jump
+  run(g, CONFIG.HATCH_JUMP_TIME - 0.1);
+  assert.equal(g.survivor.hits, 2); assert.equal(g.status, 'playing');
+  run(g, 0.1); assert.equal(g.status, 'won');
+});

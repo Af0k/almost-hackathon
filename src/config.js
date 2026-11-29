@@ -62,6 +62,10 @@ export const CONFIG = {
   WINDOW_LOCK_TIME: 30,
   GENS_REQUIRED: 3,
   GATE_OPEN_TIME: 10, // s of E held at a gate's lever; progress is kept when let go
+  HATCH_GENS: 2, // fixed gens that open the hatch
+  HATCH_JUMP_TIME: 0.8, // once the jump starts the escape is certain, a hit does not stop it
+  HATCH_CLOSE_TIME: 1, // s the hunter takes to shut it: then the gates are powered and the collapse starts
+  HATCH_HEAR_RADIUS: 6, // the open hatch hums this near
   ENDGAME_TIME: 120, // End Game Collapse: from the first opened gate, then lost
   MAX_HITS: 2,
   RUN_LOCK: 3,

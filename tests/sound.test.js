@@ -92,3 +92,9 @@ test('chase: a stinger when he starts chasing, then a pulse while he chases; not
   for (let i = 0; i < 20; i++) { s.now += 0.05; sound.tick(s); }
   assert.equal(played.length, 0);
 });
+
+test('the open hatch hums within HATCH_HEAR_RADIUS, more often when closer', () => {
+  const count = (d) => { const { played, sound } = rig(); const s = { ...mk(30), hatch: { x: d, y: 0, open: true } }; for (let t = 0; t < 10; t += 0.05) { s.now = t; sound.tick(s); } return played.filter((p) => p === 'hatchHum').length; };
+  assert.equal(count(6.5), 0);
+  assert.ok(count(1) > count(5) && count(5) > 0);
+});

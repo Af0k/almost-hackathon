@@ -21,6 +21,8 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
     const task = pickTask(s, 1);
     s.gens.push({ id: g.id, x: g.x, y: g.y, stage: 0, fixed: false, task, code: task.buggy, breaks: 0, regressing: false, regressAt: 0, runLockedUntil: 0 });
   });
+  const hs = map.hatchSpots ?? [];
+  s.hatch = hs.length ? { ...hs[Math.floor(rng() * hs.length)], open: false, closed: false } : null;
   return s;
 }
 
@@ -71,6 +73,8 @@ export function applyRunResult(s, genId, r) {
     if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
     else {
       g.fixed = true;
+      const n = s.gens.filter((x) => x.fixed).length;
+      if (s.hatch && !s.hatch.open && !s.hatch.closed && n >= CONFIG.HATCH_GENS) { s.hatch.open = true; s.events.push({ type: 'hatchOpen' }); }
       if (!s.powered && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
         power(s);
         if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); }
@@ -177,6 +181,11 @@ export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
   updateDrop(s);
+  const J = s.survivor, hz = s.hatch;
+  if (!J.jump && hz?.open && input.interact && !J.eHeld && !J.locker && !J.vault && !J.drop && Math.hypot(hz.x - J.x, hz.y - J.y) <= CONFIG.CHEST_REACH) {
+    J.jump = { start: s.now, until: s.now + CONFIG.HATCH_JUMP_TIME, from: { x: J.x, y: J.y } }; J.action = null; s.events.push({ type: 'hatchJump' });
+  }
+  if (J.jump) input = { dx: 0, dy: 0, run: false, vault: false, interact: false, editorGenId: null }; // in the air: no control
   const K = s.survivor.locker, done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running, L = s.survivor.locker;
   const k = L ?? K; // climbing out leaves no locker behind
@@ -186,6 +195,7 @@ export function step(s, input, dt) {
   if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   levers(s, input, dt);
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
+  if (J.jump) { const k = Math.min(1, (s.now - J.jump.start) / CONFIG.HATCH_JUMP_TIME); J.x = J.jump.from.x + (hz.x - J.jump.from.x) * k; J.y = J.jump.from.y + (hz.y - J.jump.from.y) * k; J.spd = J.vx = J.vy = 0; }
   updateScratches(s, dt);
   if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running
   if (s.survivor.running) emitNoise(s, s.survivor, CONFIG.RUN_NOISE_ERROR, CONFIG.RUN_NOISE_RADIUS);
@@ -215,6 +225,7 @@ export function step(s, input, dt) {
 
   const sv = s.survivor;
   if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase !== 'in' && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in or out
+  if (s.status === 'playing' && sv.jump && s.now >= sv.jump.until - 1e-9) s.status = 'won';
   if (s.status === 'playing' && s.gates.some((g) => g.open && Math.floor(sv.x) === Math.floor(g.x) && Math.floor(sv.y) === Math.floor(g.y))) s.status = 'won';
   if (s.status === 'playing' && s.collapseUntil !== null && s.now >= s.collapseUntil - 1e-9) s.status = 'lost';
 }
@@ -241,7 +252,7 @@ function hunterTurn(s, dt) {
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
   for (const e of s.hunter.stunUntil > s.now ? hev.filter((e) => e.type !== 'hit' && e.type !== 'miss') : hev) {
     if (e.type === 'miss') s.events.push({ type: 'miss' });
-    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down') s.status = 'lost'; }
+    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) s.status = 'lost'; } // the jump has begun: he gets away anyway
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'lockerCreak') s.events.push(e);
     else if (e.type === 'lockerOpen' && s.survivor.locker?.id === e.lockerId) grab(s);
