@@ -333,6 +333,15 @@ export function render(ctx, s, view = {}) {
     if (c === 'W') drawWindow(ctx, s, x, y, T);
   }));
   for (const l of m.lockers) drawLocker(ctx, s, l, T); // after all tiles: its back reaches into the wall tiles, the corner one into a later one
+  for (const e of s.gates ?? []) { // closed: red bars, powered: amber bars, open: a green way out; the lever shows its progress
+    if (e.open) { fill('#14301c', e.x - 0.5, e.y - 0.5); fill('rgba(107,214,138,0.45)', e.x - 0.4, e.y - 0.4, 0.8, 0.8); }
+    else { fill('#2a1214', e.x - 0.5, e.y - 0.5); ctx.strokeStyle = s.powered ? PALETTE.amber : '#a03030'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((e.x - 0.35 + i * 0.23) * T, (e.y - 0.45) * T); ctx.lineTo((e.x - 0.35 + i * 0.23) * T, (e.y + 0.45) * T); ctx.stroke(); } ctx.lineWidth = 1; }
+    const v = e.lever;
+    if (!v) continue;
+    fill('#3a3f4c', v.x - 0.15, v.y - 0.3, 0.3, 0.6);
+    dot(e.open ? PALETTE.good : s.powered ? PALETTE.amber : '#661818', v.x, v.y - 0.15, 0.1);
+    if (e.progress > 0 && !e.open) fill(PALETTE.good, v.x - 0.3, v.y + 0.35, 0.6 * Math.min(1, e.progress / CONFIG.GATE_OPEN_TIME), 0.08);
+  }
 
   const reduced = !!view.reducedMotion;
   for (const g of s.gens) {
@@ -361,6 +370,9 @@ export function render(ctx, s, view = {}) {
   ctx.save();
   ctx.beginPath(); if (view.bare) ctx.rect(cam.x * T, cam.y * T, canvas.width, canvas.height); else for (const poly of polys) trace(poly); ctx.clip(); // nonzero: union (all polys wind the same way)
   if (!seeChests) for (const c of s.chests) if (!c.opened) closedChest(Math.floor(c.x), Math.floor(c.y));
+  const hz = s.hatch; // seen only in sight: open, a dark hole with a green glow; shut, a cross-barred lid
+  if (hz?.open) { dot('rgba(107,214,138,0.25)', hz.x, hz.y, 0.5); dot('#06080a', hz.x, hz.y, 0.35); ctx.strokeStyle = PALETTE.good; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hz.x * T, hz.y * T, 0.35 * T, 0, 7); ctx.stroke(); ctx.lineWidth = 1; }
+  else if (hz?.closed) { dot('#3a3f4c', hz.x, hz.y, 0.38); ctx.strokeStyle = '#14171f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo((hz.x - 0.25) * T, (hz.y - 0.25) * T); ctx.lineTo((hz.x + 0.25) * T, (hz.y + 0.25) * T); ctx.moveTo((hz.x + 0.25) * T, (hz.y - 0.25) * T); ctx.lineTo((hz.x - 0.25) * T, (hz.y + 0.25) * T); ctx.stroke(); ctx.lineWidth = 1; }
   if (!view.bare) {
     const vg = ctx.createRadialGradient(sv.x * T, sv.y * T, V * T * 0.5, sv.x * T, sv.y * T, V * T);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
@@ -430,8 +442,9 @@ export function render(ctx, s, view = {}) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
 
-  if (sv.action) {
-    const k = (s.now - sv.action.start) / sv.action.time;
+  const lev = sv.lever && s.gates.find((g) => g.id === sv.lever), jmp = sv.jump;
+  if (sv.action || lev || jmp) {
+    const k = lev ? lev.progress / CONFIG.GATE_OPEN_TIME : jmp ? (s.now - jmp.start) / CONFIG.HATCH_JUMP_TIME : (s.now - sv.action.start) / sv.action.time;
     const px = (sv.x - cam.x) * T, py = (sv.y - cam.y - 0.8) * T;
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.beginPath(); ctx.arc(px, py, 10, 0, 7); ctx.stroke();
     ctx.strokeStyle = '#6bd68a'; ctx.beginPath(); ctx.arc(px, py, 10, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * Math.min(1, k)); ctx.stroke(); ctx.lineWidth = 1;
@@ -452,7 +465,11 @@ export function render(ctx, s, view = {}) {
   ctx.font = `bold 18px ${FONT}`;
   if (s.spineChill) { ctx.fillStyle = '#ff6b6b'; ctx.fillText('Мороз по шкірі: він дивиться на тебе', 220, 24); ctx.fillStyle = PALETTE.bone; }
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
+  if (s.powered) { ctx.fillStyle = PALETTE.amber; ctx.fillText('Ворота живлені', 220, 48); }
+  if (s.collapseUntil !== null && s.collapseUntil !== undefined) { ctx.fillStyle = '#ff6b6b'; ctx.fillText(`Колапс: ${Math.max(0, Math.ceil(s.collapseUntil - s.now))} с`, 220, 72); }
+  ctx.fillStyle = PALETTE.bone;
   }
+  if (s.hatch?.openedAt !== undefined && s.now - s.hatch.openedAt < CONFIG.TEAM_SHOW_TIME) { ctx.fillStyle = PALETTE.good; ctx.font = `bold 18px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Відкрився люк', canvas.width / 2, 150); }
   drawExhaustion(ctx, s, canvas.width);
   if (!view.bare) drawPerks(ctx, s, canvas.width, canvas.height);
   if (s.now - s.teamAt < CONFIG.TEAM_SHOW_TIME) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 18px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("Хтось полагодив етап генератора", canvas.width / 2, 120); }

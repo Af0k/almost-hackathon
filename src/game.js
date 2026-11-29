@@ -74,7 +74,7 @@ export function applyRunResult(s, genId, r) {
     else {
       g.fixed = true;
       const n = s.gens.filter((x) => x.fixed).length;
-      if (s.hatch && !s.hatch.open && !s.hatch.closed && n >= CONFIG.HATCH_GENS) { s.hatch.open = true; s.events.push({ type: 'hatchOpen' }); }
+      if (s.hatch && !s.hatch.open && !s.hatch.closed && n >= CONFIG.HATCH_GENS) { s.hatch.open = true; s.hatch.openedAt = s.now; s.events.push({ type: 'hatchOpen' }); }
       if (!s.powered && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
         power(s);
         if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); }

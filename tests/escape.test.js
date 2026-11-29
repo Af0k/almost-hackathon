@@ -79,3 +79,17 @@ test('hunter: with the gates powered he patrols from one lever to the other', ()
   for (let i = 0; i < 2400 && seen.size < 2; i++) { step(g, idle, 0.05); if (g.hunter.target?.gateId) seen.add(g.hunter.target.gateId); }
   assert.deepEqual([...seen].sort(), ['x0', 'x1']);
 });
+
+test('render: gates closed/powered/open with lever progress, hatch open/shut, collapse timer, jump draw without errors', async () => {
+  const { render } = await import('../src/render.js');
+  const ctx = new Proxy({ canvas: { width: 960, height: 640 } }, { get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' || k === 'measureText' ? () => ({ addColorStop() {}, width: 10 }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+  const g = mk(), [a, b] = g.gates;
+  at(g, a.lever); assert.doesNotThrow(() => render(ctx, g, {}));
+  fix(g, CONFIG.GENS_REQUIRED); run(g, 3, E);
+  assert.equal(g.survivor.lever, a.id); assert.doesNotThrow(() => render(ctx, g, {}));
+  run(g, CONFIG.GATE_OPEN_TIME, E); assert.equal(a.open, true); b.progress = 4;
+  at(g, g.hatch); assert.doesNotThrow(() => render(ctx, g, {}));
+  step(g, idle, 0.05); step(g, E, 0.05); assert.ok(g.survivor.jump); assert.doesNotThrow(() => render(ctx, g, {}));
+  g.hatch.open = false; g.hatch.closed = true; g.survivor.jump = null; assert.doesNotThrow(() => render(ctx, g, {}));
+  assert.doesNotThrow(() => render(ctx, g, { bare: true }));
+});

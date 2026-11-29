@@ -59,7 +59,7 @@ const KEYS = `<div class="keys">
 <div class="key"><div class="cluster">${k('↑')}<br>${k('←', '↓', '→')}</div><span>Те саме стрілками</span></div>
 <div class="key"><div>${k('Shift')}</div><span>Тримати: біг (гучно, лишає сліди)</span></div>
 <div class="key"><div>${k('Пробіл')}</div><span>Перелізти вікно або скинути палету</span></div>
-<div class="key"><div>${k('E')}</div><span>Генератор, предмет; тримати: сундук</span></div>
+<div class="key"><div>${k('E')}</div><span>Генератор, предмет, люк; тримати: сундук, важіль воріт</span></div>
 <div class="key"><div>${k('H')}</div><span>Тримати: лікуватися</span></div>
 <div class="key"><div>${k('F')}</div><span>Тримати: світити ліхтариком</span></div>
 <div class="key"><div>${k('M')}</div><span>Звук увімк. і вимк.</span></div>
