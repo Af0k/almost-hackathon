@@ -235,3 +235,15 @@ test('once he has started opening a locker, seeing the survivor does not stop hi
   step(g, idle, 0.05);
   assert.equal(g.hunter.opening?.lockerId, 'l0');
 });
+
+test('locker at a wall end slides so it never overhangs; a corner locker touches both walls and fills the corner behind it', async () => {
+  const { lockerGeom } = await import('../src/map.js');
+  const m = parseMap(MAP_ROWS), h = CONFIG.WALL_THICKNESS / 2;
+  const end = m.lockers.find((l) => l.x === 7.5 && l.y === 10.5); // wall (6,10) is the top end of its wall
+  assert.ok(Math.min(...lockerGeom(m, end).pts.map((p) => p[1])) >= 10.5 - h - 1e-9, 'no overhang past the wall end');
+  const mid = m.lockers.find((l) => l.x === 9.5 && l.y === 28.5); // wall runs on both sides: centred
+  assert.ok(Math.abs(lockerGeom(m, mid).y - 28.5) < 1e-9);
+  const corner = m.lockers.find((l) => l.face.x && l.face.y), g = lockerGeom(m, corner), back = 1 - h;
+  const sx = Math.sign(corner.face.x), sy = Math.sign(corner.face.y);
+  assert.ok(g.tri.some(([x]) => Math.abs(x - (corner.x - sx * back)) < 1e-9) && g.tri.some(([, y]) => Math.abs(y - (corner.y - sy * back)) < 1e-9), 'back corners on both wall bands');
+});

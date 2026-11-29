@@ -214,7 +214,7 @@ test('lockers: solid for body, BFS and sight; door faces away from the walls', (
   assert.deepEqual(m.lockers, [{ id: 'l0', x: 1.5, y: 1.5, face: { x: 1 / Math.hypot(1, 1), y: 1 / Math.hypot(1, 1) } }, { id: 'l1', x: 2.5, y: 1.5, face: { x: 0, y: 1 } }]);
   assert.equal(isSolid(m, 1, 1), true);
   assert.equal(hasLineOfSight(m, { x: 1.5, y: 2.5 }, { x: 3.5, y: 2.5 }), true);
-  assert.equal(hasLineOfSight(m, { x: 0.9, y: 1.5 }, { x: 3.5, y: 1.5 }), false);
+  assert.equal(hasLineOfSight(m, { x: 0.9, y: 1.0 }, { x: 3.5, y: 1.0 }), false); // through the cabinets (a shallow one leaves the floor in front of it open)
 });
 test('real map: shack with 1-tile top entry and three lockers, corner one diagonal', () => {
   const m = parseMap(MAP_ROWS);

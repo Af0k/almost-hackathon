@@ -39,14 +39,34 @@ export const isSolid = (map, tx, ty) => {
   return c === undefined || solidCh(c);
 };
 
+// Locker cabinet, LOCKER_W along the wall x LOCKER_D deep, back flush to the wall band: centre, angle of `face`, outline points, and for a corner one
+// the triangle between its back and the corner (filled, so it reads as a corner cabinet). At a wall end it slides along the wall so it never overhangs.
+export function lockerGeom(map, l) {
+  const f = l.face, w = CONFIG.LOCKER_W / 2, d = CONFIG.LOCKER_D / 2, back = 1 - CONFIG.WALL_THICKNESS / 2, ang = Math.atan2(f.y, f.x) - Math.PI / 2;
+  let x, y, tri = null;
+  if (f.x && f.y) { // corner: the back corners touch both walls
+    const t = back * Math.SQRT2 - w, sx = Math.sign(f.x), sy = Math.sign(f.y);
+    x = l.x - f.x * (t - d); y = l.y - f.y * (t - d);
+    const mx = l.x - f.x * t, my = l.y - f.y * t, ex = f.y, ey = -f.x;
+    tri = [[mx + ex * w, my + ey * w], [mx - ex * w, my - ey * w], [l.x - sx * back, l.y - sy * back]];
+  } else {
+    x = l.x - f.x * (back - d); y = l.y - f.y * (back - d);
+    const bx = Math.floor(l.x) - f.x, by = Math.floor(l.y) - f.y, ax = f.y ? 1 : 0, ay = f.x ? 1 : 0, wall = (i, j) => '#WPD'.includes(tileAt(map, i, j) ?? '');
+    const s = w - CONFIG.WALL_THICKNESS / 2, plus = wall(bx + ax, by + ay), minus = wall(bx - ax, by - ay);
+    if (plus !== minus) { x += (plus ? s : -s) * ax; y += (plus ? s : -s) * ay; } // the wall behind ends here: keep the cabinet on it
+  }
+  const c = Math.cos(ang), sn = Math.sin(ang), rect = [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [x + u * c - v * sn, y + u * sn + v * c]);
+  return { x, y, ang, tri, pts: tri ? [...rect, ...tri] : rect };
+}
+
 // Solid rects [x0, y0, x1, y1] (world coords) of one tile. '#': centre square + arms to '#','W','P','D' neighbours (short ones to a 'd' doorway);
 // 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G' (body only): whole tile; out of map: whole tile.
 export function solidRects(map, tx, ty, sight = false) {
   const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
-  if (c === 'L') { // a locker blocks sight and bodies by its LOCKER_W x LOCKER_D cabinet, back to the wall band (a whole tile cast a shadow off the drawn cabinet)
-    const f = map.lockers.find((l) => l.x === cx && l.y === cy)?.face ?? { x: 0, y: 1 }, d = CONFIG.LOCKER_D / 2, off = 1 - CONFIG.WALL_THICKNESS / 2 - d; // off: tile centre to cabinet centre, back flush with the wall band
-    const x = cx - f.x * off, y = cy - f.y * off, [hx, hy] = f.x && f.y ? Array(2).fill((CONFIG.LOCKER_W + CONFIG.LOCKER_D) / (2 * Math.SQRT2)) : f.x ? [d, CONFIG.LOCKER_W / 2] : [CONFIG.LOCKER_W / 2, d]; // shortcut: the 45° one is an axis box, clips its side tips by ~0.1; a rotated test if it shows
-    return [[x - hx, y - hy, x + hx, y + hy]];
+  if (c === 'L') { // a locker blocks sight and bodies by its cabinet (a whole tile cast a shadow off the drawn one)
+    const g = lockerGeom(map, map.lockers.find((l) => l.x === cx && l.y === cy) ?? { x: cx, y: cy, face: { x: 0, y: 1 } });
+    const pts = sight && g.tri ? g.tri : g.pts, xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]); // shortcut: the 45° one is a bounding box; for sight only its corner part, or the box casts a square shadow past the slanted front
+    return [[Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]];
   }
   if (c === 'X') return [[tx, ty, tx + 1, ty + 1]];
   if (c === 'G') return sight ? [] : [[tx, ty, tx + 1, ty + 1]]; // author: a generator does not block sight
