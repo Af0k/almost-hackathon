@@ -169,3 +169,16 @@ test('Shift+E inside climbs out in LOCKER_EXIT_FAST and is loud at the exact spo
   g.hunterAt = Infinity; step(g, idle, 0.05); run(g, CONFIG.LOCKER_EXIT_FAST); // he'd grab him climbing out
   assert.equal(g.status, 'playing'); assert.equal(g.survivor.locker, null);
 });
+
+test('Тихо й швидко: a fast locker entry is silent, a fast exit within 30 s is loud; without the perk both are loud', () => {
+  const loudCount = (perks) => {
+    const g = mk(true); g.perks = new Set(perks); g.hunter.x = 1.5; g.hunter.y = 3.5; g.hunter.state = 'idle';
+    g.survivor.fastV = { vx: 0, vy: -CONFIG.SURVIVOR_SPEED, t: 0 };
+    step(g, E, 0.05); const enter = g.noises.filter((n) => n.radius === Infinity).length;
+    g.noises.length = 0; g.hunterAt = Infinity; step(g, idle, 0.05); run(g, 2); // past NOISE_DEDUP
+    g.hunterAt = 0; step(g, { ...E, run: true }, 0.05);
+    return [enter, g.noises.filter((n) => n.radius === Infinity).length];
+  };
+  assert.deepEqual(loudCount(['quietVault']), [0, 1]);
+  assert.deepEqual(loudCount([]), [1, 1]);
+});

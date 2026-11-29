@@ -165,6 +165,12 @@ export function useToolbox(s, task) {
   return line;
 }
 
+// Тихо й швидко: one loud action (fast vault, fast locker in/out) is silent, once per QUIET_VAULT_COOLDOWN
+function hush(s) {
+  if (!s.perks.has('quietVault') || s.now - s.quietVaultAt < CONFIG.QUIET_VAULT_COOLDOWN) return false;
+  s.quietVaultAt = s.now; return true;
+}
+
 export function step(s, input, dt) {
   if (s.status !== 'playing') return;
   s.now += dt;
@@ -172,7 +178,8 @@ export function step(s, input, dt) {
   const done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running, L = s.survivor.locker;
   if (done) s.events.push({ type: done, loud: !!L?.fast });
-  if (L?.fast && L.start === s.now && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt') && L.phase === 'enter') s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault; out: no locker to open
+  if (L?.fast && L.start === s.now) L.quiet = hush(s);
+  if (L?.fast && L.start === s.now && !L.quiet && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt') && L.phase === 'enter') s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault; out: no locker to open
   if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   updateScratches(s, dt);
@@ -182,9 +189,8 @@ export function step(s, input, dt) {
   if (prevVault?.kind === 'fast' && !s.survivor.vault && s.perks.has('lightStep')) haste(s, true);
   const v = s.survivor.vault;
   if (v && v.start === s.now) s.events.push({ type: 'vault', kind: v.kind });
-  const hush = v && v.start === s.now && v.kind === 'fast' && s.perks.has('quietVault') && s.now - s.quietVaultAt >= CONFIG.QUIET_VAULT_COOLDOWN;
-  if (hush) s.quietVaultAt = s.now;
-  if (v && v.start === s.now && !hush) {
+  const quiet = v && v.start === s.now && v.kind === 'fast' && hush(s);
+  if (v && v.start === s.now && !quiet) {
     if (v.kind === 'fast') { emitNoise(s, s.survivor, 0, Infinity, 'lastFastVaultAt'); } // loud: the hunter learns the exact spot
     else if (v.kind === 'medium') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
   }
