@@ -114,7 +114,7 @@ export const CONFIG = {
   REGRESS_INTERVAL: 20,
   RUN_TIMEOUT_MS: 3000,
   VIEW_RANGE: 10,
-  VIEW_CONE_DEG: 90,
+  VIEW_CONE_DEG: 120, // author: a human sees ~120° clearly; 90 (a DBD screen) left him too blind at the sides
   RUN_NOISE_RADIUS: 1.6, // DBD: footsteps are heard only right next to you (was 8)
   RUN_NOISE_ERROR: 0.4,
   QUIZ_CHANCE_PER_SEC: 1 / 30,

@@ -1279,3 +1279,12 @@ test('a survivor just running is swung at only from LUNGE_RANGE, by all (author:
   assert.ok(3 > CONFIG.LUNGE_RANGE);
   assert.deepEqual([go(2), go(1), go(0)], [false, false, false]);
 }));
+
+test('view cone is 120 degrees (author): 55 degrees off his face he sees you, 65 degrees off he does not', () => {
+  const rows = ['#'.repeat(12), ...Array(9).fill('#' + '.'.repeat(10) + '#'), '#'.repeat(12)];
+  const map = parseMap(rows), h = createHunter({ x: 5.5, y: 5.5 }); h.face = { x: 1, y: 0 };
+  const at = (deg) => ({ x: 5.5 + 3 * Math.cos(deg * Math.PI / 180), y: 5.5 + 3 * Math.sin(deg * Math.PI / 180) });
+  assert.equal(canSee(h, at(55), map), true);
+  assert.equal(canSee(h, at(-55), map), true);
+  assert.equal(canSee(h, at(65), map), false);
+});
