@@ -27,7 +27,7 @@ export function visibilityPolygon(map, from, radius, rays, a0 = 0, span = 2 * Ma
     if (hit < radius) { pts.push({ x: from.x + dx * hit, y: from.y + dy * hit }); continue; }
     for (;;) {
       const nt = Math.min(nx, ny);
-      if (nt >= radius) { t = radius; break; }
+      if (!(nt < radius)) { t = radius; break; } // NaN angle too: never loop forever
       if (nx < ny) { tx += sx; nx += ddx; } else { ty += sy; ny += ddy; }
       t = nt;
       hit = hitIn(tx, ty);

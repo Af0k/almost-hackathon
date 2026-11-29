@@ -57,3 +57,8 @@ test('eye points move continuously: 0.01 tile of body travel moves each eye by <
     a.forEach((p, i) => assert.ok(Math.hypot(p.x - b[i].x, p.y - b[i].y) <= 0.0201, `eye ${i} jumped at x=${x}`));
   }
 });
+
+test('a NaN angle ends the rays instead of hanging the frame', () => {
+  const map = parseMap(['#####', '#...#', '#####']);
+  assert.equal(visibilityPolygon(map, { x: 2.5, y: 1.5 }, 5, 4, NaN, 1).length, 5);
+});

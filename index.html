@@ -32,7 +32,8 @@
   #overlays { position:fixed; inset:0; pointer-events:none; }
   .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(4,5,9,.82); pointer-events:auto; }
   .overlay.right { left:60%; }
-  .tutor { position:absolute; top:8px; left:50%; transform:translateX(-50%); width:min(720px, 94%); background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:4px; padding:10px 14px; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
+  .tutor { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:min(720px, 94%); background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:4px; padding:10px 14px; display:flex; flex-direction:column; gap:6px; pointer-events:auto; }
+  body:has(#editor:not([hidden])) .tutor { left:30%; width:min(560px, 56%); } /* editor takes the right 40%: stay over the map */
   .tutor p { margin:0; } .tutor .tn { color:var(--muted); font-size:13px; }
   .box { background:var(--panel); border:1px solid var(--line); border-left:4px solid var(--accent); border-radius:4px; padding:22px; max-width:560px; width:90%; display:flex; flex-direction:column; gap:12px; }
   .box pre { margin:0; padding:10px; background:var(--panel2); border-left:3px solid var(--line); overflow:auto; font:15px/1.5 var(--mono); }

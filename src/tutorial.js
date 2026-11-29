@@ -34,7 +34,7 @@ const hasEv = (ev, type) => ev.some((e) => e.type === type);
 const gen = (s) => nearest(s, s.gens.filter((g) => !g.fixed));
 const lever = (s) => nearest(s, s.gates.filter((g) => g.lever && g.slideStart == null).map((g) => g.lever));
 function powerAll(s) { // the other generators count as fixed: the gates get power
-  for (const g of s.gens) { g.stage = CONFIG.GEN_STAGES; g.fixed = true; g.regressing = false; }
+  for (const g of s.gens) if (s.gens.filter((x) => x.fixed).length < CONFIG.GENS_REQUIRED) Object.assign(g, { stage: CONFIG.GEN_STAGES, fixed: true, regressing: false }); // HUD reads 3/3, not 5/3
   if (!s.powered) power(s);
 }
 
@@ -46,7 +46,7 @@ export const STEPS = [
   { text: 'Генератор: підійди й натисни E. Виправ код і натисни «Запустити тести». Кнопка «Інструменти» (у тебе ящик інструментів) підказує рядок із помилкою.', mark: gen,
     enter: (s) => { if (!s.survivor.item) give(s, 'toolbox'); }, done: (s, ev) => hasEv(ev, 'stage') },
   { text: 'Вікторина: відповідай на питання. Тут зараховується будь-яка відповідь, але в матчі помилка чи пропущений час дає гучний «бах», його чує мисливець.',
-    enter: (s) => { if (s.questions.length) s.quiz = { question: s.questions[0], until: s.now + CONFIG.QUIZ_TIME }; }, done: (s) => !s.quiz },
+    enter: (s) => { if (s.questions.length) s.quiz = { question: s.questions[0], until: s.now + 60 }; }, done: (s) => !s.quiz }, // 60 s: time to read the step text too
   { text: 'Сундук: підійди й тримай E 3 секунди, отримаєш предмет.', mark: (s) => nearest(s, s.chests.filter((c) => !c.opened)), done: (s, ev) => hasEv(ev, 'chest') },
   { text: 'Вікно: біля вікна натисни пробіл, щоб перелізти. З бігу швидше, але гучно: мисливець чує точне місце.', mark: (s) => nearest(s, s.map.windows), done: (s, ev) => hasEv(ev, 'vault') },
   { text: 'Палета: мисливець іде на тебе. Біля стоячої палети натисни пробіл, щоб скинути її. Якщо він під нею, він оглушений.', hunt: true,
