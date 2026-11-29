@@ -282,8 +282,8 @@ function hunterTurn(s, dt) {
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
   for (const e of s.hunter.stunUntil > s.now ? hev.filter((e) => e.type !== 'hit' && e.type !== 'miss') : hev) {
-    if (e.type === 'miss') s.events.push({ type: 'miss' });
-    if (e.type === 'hit') { s.hitsTaken++; s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; s.survivor.leverStop = true; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) { if (s.tutorial) s.survivor.hits = 1; else s.status = 'lost'; } } // a hit lets go of the lever // the jump has begun: he gets away anyway
+    if (e.type === 'miss') s.events.push({ type: 'miss', swing: e.swing });
+    if (e.type === 'hit') { s.hitsTaken++; s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit', swing: e.swing }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; s.survivor.leverStop = true; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) { if (s.tutorial) s.survivor.hits = 1; else s.status = 'lost'; } } // a hit lets go of the lever // the jump has begun: he gets away anyway
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'lockerCreak') s.events.push(e);
     else if (e.type === 'hatchClose' && s.hatch?.open) { // DBD: a shut hatch powers the gates and starts the collapse at once

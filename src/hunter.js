@@ -375,9 +375,10 @@ function update(h, world, now, dt, rng) {
     stepToward(h, map, aim, CONFIG.LUNGE_SPEED, dt, (h.blindSkill ?? 2) >= 1 ? Math.max(h.lunge.accel ?? Infinity, CONFIG.LUNGE_SPEED / CONFIG.LUNGE_RAMP_TIME) : h.lunge.accel ?? Infinity); // medium/hard steer a lunge at full strength (author: he did not turn enough); easy keeps the weak start
     const sill = over(map, h, r, 'W'), atSill = sill && (r.vault || dist(r, sill) <= 0.55 + CONFIG.ENTITY_RADIUS); // mid-vault or pressed to the sill; the landing spot (1 tile off) is out of reach
     const reach = CONFIG.ATTACK_HIT_RANGE + (atSill || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
-    const close = dist(h, r) <= reach && hasLineOfSight(map, h, r) && r.locker?.phase !== 'in';
+    const dr = dist(h, r), los = hasLineOfSight(map, h, r), close = dr <= reach && los && r.locker?.phase !== 'in';
+    h.lunge.min = Math.min(h.lunge.min ?? Infinity, dr);
     if (close || now >= h.lunge.until) {
-      events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W') });
+      events.push({ type: close ? 'hit' : 'miss', viaWindow: !!over(map, h, r, 'W'), swing: { d: +dr.toFixed(2), closest: +h.lunge.min.toFixed(2), reach: +reach.toFixed(2), los, h: [+h.x.toFixed(2), +h.y.toFixed(2)], s: [+r.x.toFixed(2), +r.y.toFixed(2)] } }); // swing: ?debug logs why a blow missed
       h.recoverStart = now; h.bloody = close;
       if (close) h.chaseSince = now;
       h.recoverUntil = now + (close ? CONFIG.HIT_RECOVERY : CONFIG.MISS_RECOVERY);
