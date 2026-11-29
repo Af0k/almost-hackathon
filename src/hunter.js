@@ -323,7 +323,7 @@ function update(h, world, now, dt, rng) {
     const k = h.blindSkill ?? 2, real = world.survivorNow ?? s;
     const fresh = world.noises.filter((n) => n.t > h.noiseT);
     if (fresh.length) h.noiseT = Math.max(...fresh.map((n) => n.t));
-    const heard = fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
+    const heard = CONFIG.BLIND_USES_EARS[k] && fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
     if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
     const steps = !real.locker && Math.hypot(real.vx ?? 0, real.vy ?? 0) > 0.1 && dist(h, real) <= CONFIG.BLIND_HEAR_STEPS[k]; // quiet steps nearby
     if (steps) { h.blindGoal = { x: real.x, y: real.y }; if (!h.lastSeen || dist(h.lastSeen, real) > 1) { h.lastSeen = { x: real.x, y: real.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); } }

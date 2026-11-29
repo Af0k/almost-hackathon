@@ -1044,3 +1044,11 @@ test('blind hard: a still survivor point-blank is not heard (only loud noise)', 
   const { ev } = run(h, world, 0, 1);
   assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'standing still: silent');
 });
+
+test('blind easy: a dumb player ignores what he hears while blind', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 11.5, 3.5); h.blindSkill = 0;
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  world.noises.push({ x: 6.5, y: 5.5, t: 0.05, radius: 8 });
+  const y0 = h.y; run(h, world, 0, 1);
+  assert.ok(Math.abs(h.y - y0) < 0.1, `kept his way, y ${h.y}`);
+});
