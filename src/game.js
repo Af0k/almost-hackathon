@@ -77,7 +77,6 @@ export function applyRunResult(s, genId, r) {
       if (s.hatch && !s.hatch.open && !s.hatch.closed && n >= CONFIG.HATCH_GENS) { s.hatch.open = true; s.hatch.openedAt = s.now; s.events.push({ type: 'hatchOpen' }); }
       if (!s.powered && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
         power(s);
-        if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); }
       }
     }
     return;
@@ -92,7 +91,7 @@ export function answerQuiz(s, correct) {
   if (correct) s.events.push({ type: 'quizOk' }); else failNoise(s);
 }
 
-const power = (s) => { s.powered = true; s.events.push({ type: 'powered' }); };
+const power = (s) => { s.powered = true; s.events.push({ type: 'powered' }); if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); } }; // gens done or the hatch shut: Adrenaline either way
 
 const setTask = (s, g, task) => { g.task = task; g.code = task.buggy; };
 
@@ -233,7 +232,8 @@ export function step(s, input, dt) {
 // E held still at a powered gate's lever opens it; the first open gate starts the End Game Collapse
 function levers(s, input, dt) {
   const sv = s.survivor;
-  const g = s.powered && input.interact && !input.dx && !input.dy && !sv.vault && !sv.drop && !sv.locker && !sv.action &&
+  if (!input.interact) sv.leverStop = false; // let go of E after a hit: the next press works again
+  const g = s.powered && input.interact && !sv.leverStop && !input.dx && !input.dy && !sv.vault && !sv.drop && !sv.locker && !sv.action &&
     s.gates.find((q) => !q.open && q.lever && Math.hypot(q.lever.x - sv.x, q.lever.y - sv.y) <= CONFIG.CHEST_REACH);
   sv.lever = g ? g.id : null;
   if (!g || (g.progress += dt) < CONFIG.GATE_OPEN_TIME - 1e-6) return;
@@ -252,7 +252,7 @@ function hunterTurn(s, dt) {
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
   for (const e of s.hunter.stunUntil > s.now ? hev.filter((e) => e.type !== 'hit' && e.type !== 'miss') : hev) {
     if (e.type === 'miss') s.events.push({ type: 'miss' });
-    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) s.status = 'lost'; } // the jump has begun: he gets away anyway
+    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; s.survivor.leverStop = true; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) s.status = 'lost'; } // a hit lets go of the lever // the jump has begun: he gets away anyway
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'lockerCreak') s.events.push(e);
     else if (e.type === 'hatchClose' && s.hatch?.open) { // DBD: a shut hatch powers the gates and starts the collapse at once

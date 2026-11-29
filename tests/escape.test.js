@@ -93,3 +93,22 @@ test('render: gates closed/powered/open with lever progress, hatch open/shut, co
   g.hatch.open = false; g.hatch.closed = true; g.survivor.jump = null; assert.doesNotThrow(() => render(ctx, g, {}));
   assert.doesNotThrow(() => render(ctx, g, { bare: true }));
 });
+
+test('hatch shut by the hunter: Adrenaline fires (healed, haste) as when the gates get power', () => {
+  const g = mk({ perks: ['adrenaline'] }), hz = g.hatch; g.hunter.stunUntil = 0;
+  fix(g, CONFIG.HATCH_GENS); g.survivor.hits = 1;
+  at(g, { x: 46.5, y: 1.5 });
+  Object.assign(g.hunter, { x: hz.x + 3, y: hz.y, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
+  run(g, 1.2 + CONFIG.HATCH_CLOSE_TIME + 0.1);
+  assert.equal(hz.closed, true);
+  assert.equal(g.survivor.hits, 0);
+  assert.ok(g.survivor.hasteUntil > g.now);
+});
+
+test('gate: a hit stops the lever until E is pressed again; progress is kept', () => {
+  const g = mk(); fix(g, CONFIG.GENS_REQUIRED); const gt = g.gates[0]; at(g, gt.lever);
+  run(g, 3, E); const p = gt.progress; assert.ok(p > 2.9);
+  g.survivor.leverStop = true; // what a hit sets (hit itself is driven by the hunter; see game.js)
+  run(g, 1, E); assert.equal(gt.progress, p, 'held through the hit: no progress');
+  run(g, 0.1); run(g, 1, E); assert.ok(gt.progress > p, 'pressed again: goes on from where it was');
+});
