@@ -939,3 +939,26 @@ test('a hit restarts the give-up clock', () => {
   updateHunter(o.h, o.world, CONFIG.CHASE_GIVE_UP, 0.05, rng);
   assert.equal(o.h.state, 'chase');
 });
+
+test('vault guess (hard): a survivor running at a window -> he heads for the landing; turning away -> he drops it after HUNTER_READ_DELAY; never with guessChance 0', () => {
+  const rows = ['#'.repeat(22), ...Array.from({ length: 10 }, (_, i) => '#' + '.'.repeat(20).split('').map((c, x) => (i === 6 && x === 14 ? 'W' : c)).join('') + '#'), '#'.repeat(22)];
+  const go = (r, extra = {}) => {
+    const { h, world } = mk(rows, 12.5, 1.5, 12.5, 7.5);
+    Object.assign(h, { state: 'chase', dir: { x: 0, y: 1 }, face: { x: 0, y: 1 } }, extra);
+    const s = Object.assign(world.survivor, { vx: CONFIG.SURVIVOR_SPEED, vy: 0 });
+    let now = 1;
+    const tick = (n) => { for (let i = 0; i < n; i++, now += 0.05) { updateHunter(h, world, now, 0.05, r); s.x += s.vx * 0.05; } };
+    tick(4);
+    return { h, s, tick };
+  };
+  const yes = go(() => 0.1);
+  assert.deepEqual(yes.h.guess?.to, { x: 16.5, y: 7.5 });
+  const no = go(() => 0.5);
+  assert.equal(no.h.guess ?? null, null); assert.ok(yes.h.x > no.h.x + 0.02, `${yes.h.x} vs ${no.h.x}`);
+  assert.equal(go(() => 0.1, { guessChance: 0 }).h.guess ?? null, null);
+  yes.s.vx = 0; yes.s.vy = -CONFIG.SURVIVOR_SPEED; // turns away north
+  yes.tick(Math.round((CONFIG.HUNTER_READ_DELAY - 0.1) / 0.05));
+  assert.ok(yes.h.guess, 'still on the guess while reading');
+  yes.tick(Math.round((CONFIG.HUNTER_REACTION + 0.2) / 0.05));
+  assert.equal(yes.h.guess, null);
+});

@@ -585,6 +585,6 @@ test('medium: hard speed and spawn, plain tricks only, never bait; reaction by d
   const m = mk({ difficulty: 'medium' }), hd = mk({ difficulty: 'hard' }), e = mk({ difficulty: 'easy' });
   assert.equal(m.hunterAt, 0); assert.equal(m.hunter.speedMult ?? 1, 1); assert.equal(m.hunter.giveUpTime ?? CONFIG.CHASE_GIVE_UP, CONFIG.CHASE_GIVE_UP);
   assert.deepEqual(m.hunter.tricks, { plain: 1 }); assert.equal(m.hunter.baitChance, 0); assert.equal(m.hunter.pressureBonus ?? 0, 0);
-  assert.equal(hd.hunter.tricks, undefined); assert.equal(hd.hunter.baitChance ?? CONFIG.PALLET_BAIT_CHANCE, CONFIG.PALLET_BAIT_CHANCE);
+  assert.equal(hd.hunter.tricks, undefined); assert.equal(m.hunter.guessChance, 0); assert.equal(e.hunter.guessChance, 0); assert.equal(hd.hunter.guessChance ?? CONFIG.GUESS_VAULT_CHANCE, CONFIG.GUESS_VAULT_CHANCE); assert.equal(hd.hunter.baitChance ?? CONFIG.PALLET_BAIT_CHANCE, CONFIG.PALLET_BAIT_CHANCE);
   assert.equal(e.hunter.reaction, CONFIG.EASY_HUNTER_REACTION); assert.equal(m.hunter.reaction, CONFIG.MEDIUM_HUNTER_REACTION); assert.equal(hd.hunter.reaction ?? CONFIG.HUNTER_REACTION, CONFIG.HUNTER_REACTION);
 });

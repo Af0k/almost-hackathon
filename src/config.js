@@ -54,7 +54,10 @@ export const CONFIG = {
   BAIT_BACK_TIME: 0.6, // s he steps back each feint
   CUT_RADIUS: 8, // chase in the open: windows/standing pallets this near the survivor are cut off
   CUT_HEADING_DEG: 45, // ...only one he runs at, within this course
-  CUT_OFFSET: 2, // tiles the aim shifts toward that resource
+  CUT_OFFSET: 2,
+  GUESS_VAULT_CHANCE: 0.3, // hard: per run-up at a window he guesses the vault and goes to the landing
+  GUESS_VAULT_RANGE: 4, // tiles from the window
+  GUESS_VAULT_DEG: 30, // survivor's course off the window // tiles the aim shifts toward that resource
   WINDOW_VAULT_LIMIT: 3,
   WINDOW_VAULT_WINDOW: 60,
   WINDOW_LOCK_TIME: 30,
