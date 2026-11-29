@@ -56,7 +56,7 @@ const editor = createEditor({
       editor.showMessage(`Етап ${gen.stage} з ${CONFIG.GEN_STAGES} полагоджено`);
     } else editor.showResult(visibleResult(state, r));
   },
-  onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n); },
+  onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n, openGen.task.bugHint); },
   onClose: () => { if (training) { training = null; trainSeq++; trainEnd(); return; } if (openGen) openGen.code = editor.getCode(); openGen = null; },
 });
 

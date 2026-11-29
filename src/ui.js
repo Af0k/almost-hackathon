@@ -183,8 +183,8 @@ export function createEditor({ onRun, onClose, onTool }) {
     focus: () => ta.focus(),
     setTool: (n) => { tool.textContent = `Інструменти (${n})`; tool.disabled = n <= 0; },
     // marks line n of the task text; the code itself is never touched (selection only)
-    showHint(n) {
-      hint.textContent = `Інструменти: помилка в рядку ${n}`;
+    showHint(n, why) {
+      hint.textContent = `Інструменти: помилка в рядку ${n}${why ? `: ${why}` : ""}`;
       const lines = ta.value.split("\n"), start = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
       ta.focus(); ta.setSelectionRange(start, start + (lines[n - 1] ?? "").length);
     },

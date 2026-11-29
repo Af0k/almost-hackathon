@@ -359,6 +359,7 @@ test('buggyLine: first differing line (1-based); toolbox: 3 uses then gone', () 
 test('every real task has a buggy line', async () => {
   const { TASKS } = await import('../data/tasks.js');
   for (const t of TASKS) assert.ok(buggyLine(t) >= 1, t.id);
+  for (const t of TASKS) assert.ok(t.bugHint?.length > 10, `${t.id}: toolbox explains the bug`);
   const line = (id) => { const t = TASKS.find((t) => t.id === id); return t.buggy.split('\n')[buggyLine(t) - 1].trim(); };
   assert.equal(line('join-words'), 's += w + ", "');
   assert.equal(line('all-positive'), 'return True');
