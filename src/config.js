@@ -145,7 +145,6 @@ export const CONFIG = {
   ITEMS: ['medkit', 'flashlight', 'toolbox'],
   ITEM_RARITY_ODDS: [0.6, 0.3, 0.1],
   TREASURE_RARITY_ODDS: [0.25, 0.4, 0.35],
-  ITEM_RARITY_NAMES: ['звичайний', 'рідкісний', 'дуже рідкісний'],
   ITEM_CHARGES: { medkit: [1, 1, 1], flashlight: [2, 3, 3], toolbox: [3, 4, 5] }, // by rarity; // flashlight: seconds of light on the hunter = 2 blinds
   FLASH_RANGE: 4,
   FLASH_HALF_ANGLE_DEG: 30,

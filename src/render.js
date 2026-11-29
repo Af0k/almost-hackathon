@@ -15,7 +15,8 @@ const HIT_FLASH = 0.3, SPLAT_TIME = 0.6;
 const SPLAT = [0.3, 1.1, 1.9, 2.6, 3.5, 4.2, 5.0, 5.8]; // fixed angles: no Math.random in render
 const lastStride = new WeakMap(); // entity -> stride seen on the previous frame, to tell walking from standing
 
-const rar = (i) => CONFIG.ITEM_RARITY_NAMES[i.rarity ?? 0];
+const RARITY = { medkit: ['звичайна', 'рідкісна', 'дуже рідкісна'], flashlight: ['звичайний', 'рідкісний', 'дуже рідкісний'], toolbox: ['звичайні', 'рідкісні', 'дуже рідкісні'] }; // agrees with the item's gender
+const rar = (i) => RARITY[i.kind][i.rarity ?? 0];
 const ITEM_HUD = {
   medkit: (i) => `аптечка (${rar(i)}) — тримай H, щоб лікуватися`,
   flashlight: (i) => `ліхтар (${rar(i)}) — тримай F, світи на мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
