@@ -11,13 +11,15 @@ export function hitSurvivor(s, now) {
   return s.hits >= CONFIG.MAX_HITS ? 'down' : 'injured';
 }
 
-export function vaultPlan(s, map, ws, now) {
+// key of a pallet tile (the one the hunter is breaking): it cannot be vaulted then (DBD)
+export const palletKey = (p) => p ? `${Math.floor(p.x)},${Math.floor(p.y)}` : null;
+export function vaultPlan(s, map, ws, now, busy = null) {
   // vault zone: within VAULT_ZONE_DEPTH of the tile along the crossing axis and VAULT_ZONE_SIDE along the wall, either side
   let t = null, pal = false, best = Infinity;
   const cands = map.windows.filter((w) => !isLockedForSurvivor(ws, w.key, now)).map((w) => ({ ...w }));
   for (let ty = Math.floor(s.y) - 2; ty <= Math.floor(s.y) + 2; ty++)
     for (let tx = Math.floor(s.x) - 2; tx <= Math.floor(s.x) + 2; tx++)
-      if (tileAt(map, tx, ty) === 'D') cands.push({ x: tx + 0.5, y: ty + 0.5, key: `${tx},${ty}`, pallet: true });
+      if (tileAt(map, tx, ty) === 'D' && `${tx},${ty}` !== busy) cands.push({ x: tx + 0.5, y: ty + 0.5, key: `${tx},${ty}`, pallet: true });
   for (const c of cands) {
     const h = isHoriz(map, Math.floor(c.x), Math.floor(c.y)), dn = h ? s.x - c.x : s.y - c.y, dw = h ? s.y - c.y : s.x - c.x, d = Math.hypot(dn, dw);
     if (Math.abs(dn) <= CONFIG.VAULT_ZONE_DEPTH && Math.abs(dw) <= CONFIG.VAULT_ZONE_SIDE && d < best) { best = d; t = c; pal = !!c.pallet; }
@@ -44,7 +46,7 @@ export function vaultPlan(s, map, ws, now) {
   return { from, to, start: now, sillAt, until: sillAt + time, sill, key: t.key, kind, pallet: pal };
 }
 
-export function updateSurvivor(s, input, map, ws, now, dt) {
+export function updateSurvivor(s, input, map, ws, now, dt, busy = null) {
   s.running = false; s.shift = !!input.run; // a pallet vault is fast on Shift alone
   if (s.locker) return; // updateLocker holds the body
   if (s.drop) { s.vx = 0; s.vy = 0; s.spd = 0; return; } // dropping a pallet: input ignored
@@ -60,7 +62,7 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
     return;
   }
   if (input.vault) {
-    s.vault = vaultPlan(s, map, ws, now);
+    s.vault = vaultPlan(s, map, ws, now, busy);
     if (s.vault) { const v = s.vault, m = Math.hypot(v.to.x - v.from.x, v.to.y - v.from.y); if (m > 1e-9) s.dir = { x: (v.to.x - v.from.x) / m, y: (v.to.y - v.from.y) / m }; return; } // faces the jump, as in DBD
   }
   const len = Math.hypot(input.dx, input.dy);

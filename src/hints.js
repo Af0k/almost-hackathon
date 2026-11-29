@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { tileNear } from './map.js';
-import { vaultPlan } from './survivor.js';
+import { vaultPlan, palletKey } from './survivor.js';
 
 const VAULT = { fast: 'швидкий', medium: 'середній', slow: 'повільний' };
 
@@ -9,7 +9,7 @@ export function hints(s) {
   const sv = s.survivor, out = [];
   if (!sv.vault && !sv.drop) {
     if (tileNear(s.map, sv, 'P', CONFIG.PALLET_REACH)) out.push('Пробіл — скинути палету');
-    else { const v = vaultPlan(sv, s.map, s.windows, s.now); if (v) out.push(`Пробіл — ${VAULT[v.kind]} перелаз`); }
+    else { const v = vaultPlan(sv, s.map, s.windows, s.now, palletKey(s.hunter?.breaking)); if (v) out.push(`Пробіл — ${VAULT[v.kind]} перелаз`); }
   }
   const reach = (o) => Math.hypot(o.x - sv.x, o.y - sv.y) <= CONFIG.CHEST_REACH;
   if (s.gens.some((g) => !g.fixed && Math.hypot(g.x - sv.x, g.y - sv.y) <= CONFIG.GEN_REACH)) out.push('E — лагодити генератор'); // E opens it first (main.js)

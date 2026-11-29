@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { createSurvivor, updateSurvivor, updateAction, updateLocker, hitSurvivor } from './survivor.js';
+import { createSurvivor, updateSurvivor, updateAction, updateLocker, hitSurvivor, palletKey } from './survivor.js';
 import { createHunter, updateHunter, blindHunter } from './hunter.js';
 import { createWindowState } from './windows.js';
 import { isSolid, hasLineOfSight } from './map.js';
@@ -213,7 +213,7 @@ export function step(s, input, dt) {
   if (L?.fast && L.start === s.now && !L.quiet && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt') && L.phase === 'enter') s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault; out: no locker to open
   if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   levers(s, input, dt);
-  updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
+  updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt, palletKey(s.hunter.breaking));
   if (J.jump) { const k = Math.min(1, (s.now - J.jump.start) / CONFIG.HATCH_JUMP_TIME); J.x = J.jump.from.x + (hz.x - J.jump.from.x) * k; J.y = J.jump.from.y + (hz.y - J.jump.from.y) * k; J.spd = J.vx = J.vy = 0; }
   updateScratches(s, dt);
   if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running

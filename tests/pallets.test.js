@@ -205,3 +205,11 @@ test('drop from inside the pallet tile: he slides out to his own side during the
     for (let i = 1; i < xs.length; i++) assert.ok(xs[i] <= xs[i - 1] + 1e-9 && xs[i - 1] - xs[i] < 0.3, `x0 ${x0}: smooth, never back: ${xs.join(' ')}`);
   }
 });
+
+test('a pallet the hunter is breaking cannot be vaulted (DBD)', () => {
+  const g = mk(); g.map.tiles[1][4] = 'D'; g.hunter.x = 5.5;
+  g.hunter.breaking = { x: 4.5, y: 1.5, until: 99 };
+  step(g, SPACE, 0.05); assert.equal(g.survivor.vault, null, 'no vault while he breaks it');
+  g.hunter.breaking = null;
+  step(g, SPACE, 0.05); assert.ok(g.survivor.vault, 'free again once he is not breaking it');
+});
