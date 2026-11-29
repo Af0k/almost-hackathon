@@ -139,7 +139,10 @@ function injury(s) {
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
 // Battery drains only while the beam is on the hunter.
 // the cone narrows from FLASH_HALF_ANGLE_DEG to FLASH_NARROW_HALF_ANGLE_DEG as the beam stays on him
-export const flashHalf = (s) => CONFIG.FLASH_HALF_ANGLE_DEG - (CONFIG.FLASH_HALF_ANGLE_DEG - CONFIG.FLASH_NARROW_HALF_ANGLE_DEG) * Math.min(1, (s.flashT ?? 0) / CONFIG.FLASH_BLIND_AFTER);
+export const flashHalf = (s) => { // ease-out, as in DBD: fast at first, slowing to the end
+  const p = Math.min(1, (s.flashT ?? 0) / CONFIG.FLASH_BLIND_AFTER);
+  return CONFIG.FLASH_HALF_ANGLE_DEG - (CONFIG.FLASH_HALF_ANGLE_DEG - CONFIG.FLASH_NARROW_HALF_ANGLE_DEG) * (1 - (1 - p) ** 2);
+};
 function flashlight(s, input, dt) {
   const sv = s.survivor, h = s.hunter, it = sv.item;
   const on = !!input.flash && it?.kind === 'flashlight' && !(sv.locker || sv.vault || sv.drop || sv.action || sv.lever || sv.jump); // DBD: hands busy (locker, vault, pallet, chest, heal, lever, hatch) = no light
