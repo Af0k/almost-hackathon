@@ -446,7 +446,9 @@ export function render(ctx, s, view = {}) {
   const lg = ctx.createRadialGradient(h.x * T, h.y * T, 0, h.x * T, h.y * T, L * T);
   lg.addColorStop(0, PALETTE.light + '0.55)'); lg.addColorStop(1, PALETTE.light + '0)');
   ctx.fillStyle = lg; ctx.beginPath(); trace(cone); ctx.fill();
+  ctx.save(); ctx.beginPath(); trace(visibilityPolygon(m, h, 2, 48)); ctx.clip(); // his sprite (the cleaver) stops at the walls round him (author: seen through walls)
   drawHunter(ctx, s, reduced, T);
+  ctx.restore();
   if (view.debug) { ctx.fillStyle = '#fff'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(s.hunter.state, s.hunter.x * T, (s.hunter.y - 0.5) * T); }
   }
 
