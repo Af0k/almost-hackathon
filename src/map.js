@@ -74,11 +74,17 @@ export function solidRects(map, tx, ty, sight = false) {
   if (c === '#') {
     const r = [[cx - h, cy - h, cx + h, cy + h]];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-      if ('#WPDd'.includes(tileAt(map, tx + dx, ty + dy) ?? '.')) { // 'd' doorway (floor): the jambs leave 1 + DOORWAY_EXTRA clear, as thin walls alone leave 1.6
+      if ('#WPDde'.includes(tileAt(map, tx + dx, ty + dy) ?? '.')) { // 'd' doorway (floor): the jambs leave 1 + DOORWAY_EXTRA clear, as thin walls alone leave 1.6
         const a = tileAt(map, tx + dx, ty + dy) === 'd' ? 0.5 - CONFIG.DOORWAY_EXTRA / 2 : 0.5;
         r.push(dx ? [dx > 0 ? cx : cx - a, cy - h, dx > 0 ? cx + a : cx, cy + h] : [cx - h, dy > 0 ? cy : cy - a, cx + h, dy > 0 ? cy + a : cy]);
       }
     return r;
+  }
+  if (c === 'e') { // a wall end shorter than a tile (author: half-tile steps): a WALL_STUB long band off the '#' it sticks out of; the rest of the tile is floor
+    const s = CONFIG.WALL_STUB, n = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => tileAt(map, tx + dx, ty + dy) === '#');
+    if (!n) return [];
+    const [dx, dy] = n;
+    return [dx ? [dx > 0 ? tx + 1 - s : tx, cy - h, dx > 0 ? tx + 1 : tx + s, cy + h] : [cx - h, dy > 0 ? ty + 1 - s : ty, cx + h, dy > 0 ? ty + 1 : ty + s]];
   }
   if (sight || !'WD'.includes(c)) return [];
   return isHoriz(map, tx, ty) ? [[cx - h, ty, cx + h, ty + 1]] : [[tx, cy - h, tx + 1, cy + h]];

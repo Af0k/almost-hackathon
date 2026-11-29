@@ -337,7 +337,8 @@ export function render(ctx, s, view = {}) {
       for (const [a, b, c2, d] of [r0, ...arms]) fill(PALETTE.wall, a, b, c2 - a, d - b);
       if (!arms.some((r) => r[1] < y0)) fill(PALETTE.wallTop, x0, y0, x1 - x0, 0.06);
       if (!arms.some((r) => r[3] > y1)) fill('rgba(0,0,0,0.25)', x0, y1 - 0.06, x1 - x0, 0.06);
-    } else if (c === 'G' || c === 'X') fill(PALETTE.wall, x, y);
+    } else if (c === 'e') for (const [a, b, c2, d] of solidRects(m, x, y)) fill(PALETTE.wall, a, b, c2 - a, d - b); // a short wall end
+    else if (c === 'G' || c === 'X') fill(PALETTE.wall, x, y);
     if (c === 'C') {
       const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside

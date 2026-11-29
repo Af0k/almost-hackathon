@@ -233,3 +233,11 @@ test('shack top doorway: clear width = pallet gap + DOORWAY_EXTRA, walkable and 
   assert.ok(canWalk(m, { x: 23.5, y: 17.5 }, { x: 23.5, y: 20.5 }, r));
   assert.equal(findPath(m, { x: 23.5, y: 17.5 }, { x: 23.5, y: 19.5 }).length, 2);
 });
+
+test("'e' is a short wall end: a WALL_STUB band off its '#' neighbour, floor otherwise (walkable, half-tile steps for structures)", async () => {
+  const { solidRects } = await import('../src/map.js'), { CONFIG: C } = await import('../src/config.js');
+  const m = parseMap(['#######', '#.e##.#', '#.....#', '#######']), h = C.WALL_THICKNESS / 2;
+  assert.deepEqual(solidRects(m, 2, 1), [[3 - C.WALL_STUB, 1.5 - h, 3, 1.5 + h]]);
+  assert.ok(solidRects(m, 3, 1).some(([x0]) => x0 === 3), "the '#' reaches its edge towards the end");
+  assert.equal(isSolid(m, 2, 1), false);
+});
