@@ -293,7 +293,7 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
 import { useToolbox, buggyLine } from '../src/game.js';
 const F = { ...idle, flash: true };
 const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 25.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.stunUntil = Infinity; };
-const lamp = (g) => { g.survivor.item = { kind: 'flashlight', rarity: 0, charges: CONFIG.ITEM_CHARGES.flashlight[0] }; return g; };
+const lamp = (g) => { g.survivor.item = { kind: 'flashlight', rarity: 0, charges: CONFIG.ITEM_CHARGES.flashlight[0] }; g.hunter.blindSkill = 0; return g; }; // easy: never looks away
 const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
 
 test('game starts with closed chests and empty ground', () => {
@@ -636,7 +636,7 @@ test('healing: movement keys do not cancel it while H is held; let go and the pr
 });
 
 test('flashlight aims at the cursor (input.aim), not the facing', () => {
-  const g = lamp(mk()); place(g, 7.5, 25.5); // behind the survivor's facing
+  const g = lamp(mk()); place(g, 7.5, 25.5, { x: 1, y: 0 }); // behind the survivor's facing, looking at him
   run2(g, { ...F, aim: { x: -1, y: 0 } }, 1.1); assert.equal(events(g, 'blind').length, 1);
 });
 
@@ -664,3 +664,27 @@ test('hits taken are counted for the end-of-match summary', () => {
   assert.equal(g.hitsTaken, 1);
 });
 import { QUESTIONS } from '../data/questions.js';
+
+test('flashlight blinds only a hunter facing the survivor', () => {
+  const g = lamp(mk()); place(g, 13.5, 25.5, { x: 1, y: 0 }); // in the beam, but looking away
+  run2(g, F, 1.5); assert.equal(events(g, 'blind').length, 0);
+});
+
+test('hard hunter may look away from the beam; easy never does', () => {
+  const g = lamp(mk({ rng: () => 0 })); g.hunter.blindSkill = 2; place(g, 13.5, 25.5); g.hunter.stunUntil = 0; g.hunter.speedMult = 0; g.hunter.recoverUntil = Infinity; // free head, standing
+  run2(g, F, 1.5); assert.equal(events(g, 'blind').length, 0, 'looked away in time'); assert.ok(g.hunter.lookAwayUntil > 0);
+  const e = lamp(mk({ rng: () => 0 })); e.hunter.blindSkill = 0; place(e, 13.5, 25.5);
+  run2(e, F, 1.1); assert.equal(events(e, 'blind').length, 1);
+});
+
+test('with the flashlight on the survivor walks, not runs, and faces the beam', () => {
+  const g = lamp(mk()); place(g, 13.5, 25.5);
+  run2(g, { ...F, dx: 1, run: true, aim: { x: 0, y: -1 } }, 0.5);
+  assert.equal(g.survivor.running, false);
+  assert.ok(Math.abs(g.survivor.dir.y + 1) < 1e-6, `faces the beam: ${JSON.stringify(g.survivor.dir)}`);
+});
+
+test('a stunned or breaking hunter cannot turn from the light: hard gets blinded then', () => {
+  const g = lamp(mk({ rng: () => 0 })); g.hunter.blindSkill = 2; place(g, 13.5, 25.5); // place(): stunned
+  run2(g, F, 1.1); assert.equal(events(g, 'blind').length, 1);
+});

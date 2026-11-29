@@ -262,13 +262,14 @@ export function blindHunter(h, map, from, now, until, rng = Math.random) {
 }
 
 // the light points where he walks, except while he hides it from a survivor who cannot see him; a vault locks it over the sill (DBD)
-function look(h, s, map) {
+function look(h, s, map, now = 0) {
   if (h.state !== 'chase') h.trick = null;
   const v = h.vault, vm = v && dist(v.from, v.to);
   if (vm > 1e-9) { h.face = { x: (v.to.x - v.from.x) / vm, y: (v.to.y - v.from.y) / vm }; return; }
   const b = h.breaking, bm = b && dist(h, b);
   if (bm > 1e-9) { h.face = h.dir = { x: (b.x - h.x) / bm, y: (b.y - h.y) / bm }; return; } // chops facing the pallet
   const m = dist(h, s);
+  if (now < (h.lookAwayUntil ?? -1) && m > 1e-9) { h.face = { x: (h.x - s.x) / m, y: (h.y - s.y) / m }; return; } // turned from the flashlight
   h.face = h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
 }
 
@@ -279,9 +280,9 @@ export function updateHunter(h, world, now, dt, rng) {
   const p = h.seen[0].s, R = h.reaction ?? CONFIG.HUNTER_REACTION, q = { x: p.x + (p.vx ?? 0) * R, y: p.y + (p.vy ?? 0) * R }; // he reads the run on: right on a straight line, wrong after a juke
   const seen = !p.vault && !p.drop && canWalk(world.map, p, q, CONFIG.ENTITY_RADIUS) ? { ...p, ...q } : p;
   world = { ...world, survivor: seen, survivorNow: world.survivor };
-  look(h, world.survivor, world.map);
+  look(h, world.survivor, world.map, now);
   const had = h.vault, events = update(h, world, now, dt, rng);
-  look(h, world.survivor, world.map);
+  look(h, world.survivor, world.map, now);
   if (h.vault && !had) events.push({ type: 'hunterVault' });
   return events;
 }
