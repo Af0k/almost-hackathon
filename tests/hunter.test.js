@@ -1162,6 +1162,20 @@ test('window 50/50 (medium/hard): equal ways round, he commits at once (no stand
   tick(e, 0); assert.equal(e.h.wg ?? null, null);
 }));
 
+test('mid-lunge medium/hard swing round sharply at full speed, LUNGE_TURN_DEG a second (author: he flew past my juke); easy turns as before', () => {
+  const rows = ['#'.repeat(12), ...Array(9).fill('#' + '.'.repeat(10) + '#'), '#'.repeat(12)];
+  const go = (skill) => {
+    const { h, world } = mk(rows, 5.5, 7.5, 5.5, 4.5), V = CONFIG.LUNGE_SPEED; h.blindSkill = skill; chaseAt(h, world.survivor);
+    Object.assign(h, { vx: V, vy: 0, dir: { x: 1, y: 0 }, face: { x: 0, y: -1 }, lunge: { until: 0.7, accel: V / CONFIG.LUNGE_RAMP_TIME } });
+    for (let now = 0; now < 0.25 - 1e-9; now += 1 / 60) updateHunter(h, world, now, 1 / 60, () => 0.5);
+    return Math.atan2(-h.dir.y, h.dir.x) * 180 / Math.PI; // 90 = straight at him (north)
+  };
+  assert.ok(CONFIG.LUNGE_TURN_DEG * 0.25 >= 80);
+  const [hard, mid, easy] = [go(2), go(1), go(0)];
+  assert.ok(hard > 75 && mid > 75, `hard ${hard}, medium ${mid}`);
+  assert.ok(easy < 60, `easy ${easy}`);
+});
+
 test('a lunge steers round a corner the survivor hugs (medium/hard, full-strength turn); easy does not turn enough', () => {
   const rows = ['##############', '#............#', '#............#', '#.......###..#', '#.......###..#', '#............#', '#............#', '##############'];
   const go = (skill) => {

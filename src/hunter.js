@@ -375,6 +375,11 @@ function update(h, world, now, dt, rng) {
       const way = findPath(map, h, s, (x, y) => 'WD'.includes(map.tiles[y][x]));
       for (const q of way?.slice(0, CONFIG.PATH_LOOKAHEAD) ?? []) if (canWalk(map, h, q, CONFIG.ENTITY_RADIUS)) aim = q;
     }
+    const pv = Math.hypot(h.pvx, h.pvy), da = Math.atan2(aim.y - h.y, aim.x - h.x) - Math.atan2(h.pvy, h.pvx);
+    if ((h.blindSkill ?? 2) >= 1 && pv > 1e-6 && dist(h, aim) > 1e-6) { // turn the run itself, its speed kept: the ramp below only adds speed
+      const w = Math.atan2(Math.sin(da), Math.cos(da)), a = Math.atan2(h.pvy, h.pvx) + Math.sign(w) * Math.min(Math.abs(w), CONFIG.LUNGE_TURN_DEG * Math.PI / 180 * dt);
+      h.pvx = Math.cos(a) * pv; h.pvy = Math.sin(a) * pv;
+    }
     const bump = stepToward(h, map, aim, CONFIG.LUNGE_SPEED, dt, (h.blindSkill ?? 2) >= 1 ? Math.max(h.lunge.accel ?? Infinity, CONFIG.LUNGE_SPEED / CONFIG.LUNGE_RAMP_TIME) : h.lunge.accel ?? Infinity); // medium/hard steer a lunge at full strength (author: he did not turn enough); easy keeps the weak start
     const sill = over(map, h, r, 'W'), atSill = sill && (r.vault || dist(r, sill) <= 0.55 + CONFIG.ENTITY_RADIUS); // mid-vault or pressed to the sill; the landing spot (1 tile off) is out of reach
     const reach = CONFIG.ATTACK_HIT_RANGE + (atSill || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill

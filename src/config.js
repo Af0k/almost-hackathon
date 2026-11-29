@@ -119,6 +119,7 @@ export const CONFIG = {
   LUNGE_RANGE: 2.3 * PACE, // the lunge closes (LUNGE_SPEED - SURVIVOR_SPEED) * LUNGE_TIME, so its start scales with PACE or a straight runner can never be hit (hit needs <= 1.0)
   LUNGE_SPEED: 6.9 * PACE,
   LUNGE_TIME: 0.7, // with the 0.5 s ramp: hits a straight or 20°-off runner from LUNGE_RANGE, misses a hasted one
+  LUNGE_TURN_DEG: 360, // deg/s medium/hard swing the lunge round at full speed (author: he flew past my juke; a hand on the mouse)
   LUNGE_RAMP_TIME: 0.5, // s from the speed he had to LUNGE_SPEED (author: 0.3 felt like a jolt)
   INTERCEPT_LEAD: 0.8, // max s he aims ahead of a running survivor
   WINDOW_SWING_EXTRA: 1.0, // tiles beyond LUNGE_RANGE where he may swing at a vaulting survivor
