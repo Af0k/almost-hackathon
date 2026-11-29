@@ -384,14 +384,13 @@ export const TASKS = [
   },
   {
     "id": "all-positive",
-    "bugHint": "return True виходить із функції вже на першому додатному числі, решту не перевірено. Повертай False на першому числі <= 0, а True лише після циклу.",
+    "bugHint": "return True виходить із функції вже на першому додатному числі, решту не перевірено. Заміни його на continue, і цикл піде далі.",
     "bugKind": "передчасний return",
-    "bugLine": 4,
     "title": "Усі додатні",
     "description": "Функція all_positive має повертати True, лише якщо всі числа списку більші за нуль (для порожнього списку — True). Іноді відповідь дається надто рано.",
     "fnName": "all_positive",
     "buggy": "def all_positive(xs):\n    for x in xs:\n        if x > 0:\n            return True\n        else:\n            return False\n    return True\n",
-    "solution": "def all_positive(xs):\n    for x in xs:\n        if x <= 0:\n            return False\n    return True\n",
+    "solution": "def all_positive(xs):\n    for x in xs:\n        if x > 0:\n            continue\n        else:\n            return False\n    return True\n",
     "tests": [
       {
         "args": "([1, -1],)",
@@ -414,14 +413,13 @@ export const TASKS = [
   },
   {
     "id": "drop-negatives",
-    "bugHint": "xs.remove(x) видаляє зі списку, по якому йде цикл, і цикл перескакує наступний елемент. Збирай невід'ємні числа в новий список.",
+    "bugHint": "xs.remove(x) видаляє зі списку, по якому йде цикл, і цикл перескакує наступний елемент. Йди циклом по копії: for x in xs[:]",
     "bugKind": "зміна списку під час обходу",
-    "bugLine": 4,
     "title": "Прибрати від'ємні",
     "description": "Функція drop_negatives має видаляти зі списку всі від'ємні числа й повертати список. Деякі від'ємні лишаються.",
     "fnName": "drop_negatives",
     "buggy": "def drop_negatives(xs):\n    for x in xs:\n        if x < 0:\n            xs.remove(x)\n    return xs\n",
-    "solution": "def drop_negatives(xs):\n    result = []\n    for x in xs:\n        if x >= 0:\n            result.append(x)\n    return result\n",
+    "solution": "def drop_negatives(xs):\n    for x in xs[:]:\n        if x < 0:\n            xs.remove(x)\n    return xs\n",
     "tests": [
       {
         "args": "([1, -2, 3],)",

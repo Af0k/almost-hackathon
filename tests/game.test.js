@@ -363,7 +363,7 @@ test('every real task has a buggy line', async () => {
   const line = (id) => { const t = TASKS.find((t) => t.id === id); return t.buggy.split('\n')[buggyLine(t) - 1].trim(); };
   assert.equal(line('join-words'), 'return s');
   assert.equal(line('all-positive'), 'return True');
-  assert.equal(line('drop-negatives'), 'xs.remove(x)');
+  assert.equal(line('drop-negatives'), 'for x in xs:');
 });
 
 test('vault and stage push events', () => {
