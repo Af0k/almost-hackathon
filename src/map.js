@@ -35,7 +35,12 @@ export const isSolid = (map, tx, ty) => {
 // 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G' (body only): whole tile; out of map: whole tile.
 export function solidRects(map, tx, ty, sight = false) {
   const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
-  if (c === 'L') return [[tx + 0.1, ty + 0.05, tx + 0.9, ty + 0.95]]; // a locker blocks bodies and sight
+  if (c === 'L') { // a locker blocks sight as a whole tile; bodies only by its LOCKER_W x LOCKER_D cabinet, back to the wall band
+    if (sight) return [[tx, ty, tx + 1, ty + 1]];
+    const f = map.lockers.find((l) => l.x === cx && l.y === cy)?.face ?? { x: 0, y: 1 }, d = CONFIG.LOCKER_D / 2;
+    const x = cx - f.x * d, y = cy - f.y * d, [hx, hy] = f.x && f.y ? [d, d] : f.x ? [d, CONFIG.LOCKER_W / 2] : [CONFIG.LOCKER_W / 2, d]; // shortcut: the 45° one is an axis box, clips its side tips by ~0.1; a rotated test if it shows
+    return [[x - hx, y - hy, x + hx, y + hy]];
+  }
   if (c === 'G') return sight ? [] : [[tx, ty, tx + 1, ty + 1]]; // author: a generator does not block sight
   if (c === undefined) return [[tx, ty, tx + 1, ty + 1]];
   if (c === '#') {

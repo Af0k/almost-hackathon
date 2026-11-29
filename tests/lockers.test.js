@@ -146,3 +146,13 @@ test('corner locker: he climbs out clear of the lockers and walls, onto the diag
   const y0 = g.survivor.y; run(g, 0.5, { ...idle, dy: 1 });
   assert.ok(g.survivor.y > y0 + 0.3);
 });
+
+test('narrow locker: 0.7 wide, 0.8 deep, back to the wall, for bodies; sight and BFS still see a solid tile (spec: playtest p.3)', async () => {
+  const { canWalk, hasLineOfSight, isSolid } = await import('../src/map.js');
+  const m = parseMap(rows), r = CONFIG.ENTITY_RADIUS;
+  assert.ok(canWalk(m, { x: 5.5, y: 1.5 + 0.02 + r }, { x: 5.5, y: 1.5 + 0.02 + r }, r), 'front at the tile centre');
+  assert.ok(canWalk(m, { x: 5.15 - r - 0.02, y: 1.3 }, { x: 5.15 - r - 0.02, y: 1.3 }, r), 'side at 0.35');
+  assert.ok(!canWalk(m, { x: 5.5, y: 1.5 + r - 0.05 }, { x: 5.5, y: 1.5 + r - 0.05 }, r));
+  assert.ok(!hasLineOfSight(m, { x: 4.5, y: 1.8 }, { x: 6.5, y: 1.8 }));
+  assert.ok(isSolid(m, 5, 1));
+});

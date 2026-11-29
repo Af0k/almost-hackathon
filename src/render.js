@@ -253,17 +253,18 @@ export function drawPallet(ctx, s, x, y, T, reduced) {
   ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
 }
 
-// locker: a 0.8 x 0.9 steel cabinet, local +y = the door side (`face`), so the corner one turns 45°; the hunter opening it swings the door out
+// locker: a LOCKER_W x LOCKER_D steel cabinet, back to the wall band; local +y = the door side (`face`), so the corner one turns 45°; the hunter opening it swings the door out
 export function drawLocker(ctx, s, l, T) {
   const o = s.hunter.opening, open = o?.lockerId === l.id && o.until !== null ? Math.max(0, Math.min(1, 1 - (o.until - s.now) / CONFIG.LOCKER_SEARCH_TIME)) : 0;
-  ctx.save(); ctx.translate(l.x * T, l.y * T); ctx.rotate(Math.atan2(l.face.y, l.face.x) - Math.PI / 2);
-  ctx.fillStyle = '#4a5260'; ctx.fillRect(-0.4 * T, -0.45 * T, 0.8 * T, 0.9 * T);
-  ctx.strokeStyle = '#1a1d24'; ctx.lineWidth = 2; ctx.strokeRect(-0.4 * T, -0.45 * T, 0.8 * T, 0.9 * T);
-  ctx.fillStyle = '#2a2f38'; for (let i = 0; i < 3; i++) ctx.fillRect(-0.25 * T, (-0.3 + i * 0.12) * T, 0.5 * T, 0.05 * T); // vents on the roof
-  if (open) { ctx.fillStyle = '#07090c'; ctx.fillRect(-0.36 * T, 0.3 * T, 0.72 * T, 0.15 * T); } // dark inside
-  else if (s.survivor.locker?.id === l.id && s.survivor.locker.phase === 'in') { ctx.fillStyle = '#000'; ctx.fillRect(-0.3 * T, 0.37 * T, 0.6 * T, 0.04 * T); } // someone holds the door ajar: a slit of shadow
+  const w = CONFIG.LOCKER_W / 2, d = CONFIG.LOCKER_D / 2;
+  ctx.save(); ctx.translate((l.x - l.face.x * d) * T, (l.y - l.face.y * d) * T); ctx.rotate(Math.atan2(l.face.y, l.face.x) - Math.PI / 2);
+  ctx.fillStyle = '#4a5260'; ctx.fillRect(-w * T, -d * T, 2 * w * T, 2 * d * T);
+  ctx.strokeStyle = '#1a1d24'; ctx.lineWidth = 2; ctx.strokeRect(-w * T, -d * T, 2 * w * T, 2 * d * T);
+  ctx.fillStyle = '#2a2f38'; for (let i = 0; i < 3; i++) ctx.fillRect(-0.22 * T, (-0.27 + i * 0.12) * T, 0.44 * T, 0.05 * T); // vents on the roof
+  if (open) { ctx.fillStyle = '#07090c'; ctx.fillRect((-w + 0.04) * T, (d - 0.15) * T, (2 * w - 0.08) * T, 0.15 * T); } // dark inside
+  else if (s.survivor.locker?.id === l.id && s.survivor.locker.phase === 'in') { ctx.fillStyle = '#000'; ctx.fillRect(-0.26 * T, (d - 0.08) * T, 0.52 * T, 0.04 * T); } // someone holds the door ajar: a slit of shadow
   const a = open * 1.2; // the door: a line along the front edge, hinged at its left end
-  ctx.strokeStyle = '#a8b0bd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-0.4 * T, 0.45 * T); ctx.lineTo((-0.4 + 0.8 * Math.cos(a)) * T, (0.45 + 0.8 * Math.sin(a)) * T); ctx.stroke();
+  ctx.strokeStyle = '#a8b0bd'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-w * T, d * T); ctx.lineTo((-w + 2 * w * Math.cos(a)) * T, (d + 2 * w * Math.sin(a)) * T); ctx.stroke();
   ctx.restore(); ctx.lineWidth = 1;
 }
 
@@ -310,8 +311,8 @@ export function render(ctx, s, view = {}) {
     }
     if (c === 'P' || c === 'D') drawPallet(ctx, s, x, y, T, !!view.reducedMotion);
     if (c === 'W') drawWindow(ctx, s, x, y, T);
-    if (c === 'L') drawLocker(ctx, s, m.lockers.find((l) => Math.floor(l.x) === x && Math.floor(l.y) === y), T);
   }));
+  for (const l of m.lockers) drawLocker(ctx, s, l, T); // after all tiles: its back reaches into the wall tiles, the corner one into a later one
 
   const e = m.exit;
   if (s.exitOpen) { fill('#14301c', e.x - 0.5, e.y - 0.5); fill('rgba(107,214,138,0.45)', e.x - 0.4, e.y - 0.4, 0.8, 0.8); ctx.strokeStyle = PALETTE.good; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo((e.x - 0.15) * T, (e.y - 0.25) * T); ctx.lineTo((e.x + 0.15) * T, e.y * T); ctx.lineTo((e.x - 0.15) * T, (e.y + 0.25) * T); ctx.stroke(); ctx.lineWidth = 1; }
