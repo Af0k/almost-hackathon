@@ -203,7 +203,7 @@ test('lockers: solid for body, BFS and sight; door faces away from the walls', (
 test('real map: shack with 1-tile top entry and three lockers, corner one diagonal', () => {
   const m = parseMap(MAP_ROWS);
   assert.equal(MAP_ROWS[13].slice(20, 29), '###d#####');
-  assert.deepEqual(m.lockers.map((l) => [l.x, l.y, l.face.x.toFixed(2), l.face.y.toFixed(2)]),
+  assert.deepEqual(m.lockers.filter((l) => l.x > 20 && l.x < 29 && l.y > 13 && l.y < 20).map((l) => [l.x, l.y, l.face.x.toFixed(2), l.face.y.toFixed(2)]),
     [[25.5, 14.5, '0.00', '1.00'], [26.5, 14.5, '0.00', '1.00'], [27.5, 14.5, '-0.71', '0.71']]);
   for (const l of m.lockers) assert.ok(findPath(m, m.survivorSpawn, { x: l.x + l.face.x, y: l.y + l.face.y }), l.id);
 });

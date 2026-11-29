@@ -89,8 +89,8 @@ export function updateLocker(sv, input, map, now) {
   const press = !!input.interact && !sv.eHeld, L = sv.locker;
   if (!L) {
     if (!press || sv.vault || sv.drop || sv.action) return null;
-    const door = (q) => Math.hypot(q.x + q.face.x - sv.x, q.y + q.face.y - sv.y); // side-by-side lockers: the one whose door he stands at
-    const l = map.lockers.filter((q) => Math.hypot(q.x - sv.x, q.y - sv.y) <= CONFIG.CHEST_REACH && (sv.x - q.x) * q.face.x + (sv.y - q.y) * q.face.y > 0).sort((a, b) => door(a) - door(b))[0];
+    const door = (q) => Math.hypot(q.x + q.face.x - sv.x, q.y + q.face.y - sv.y); // side-by-side lockers: the one whose door he stands at; near the door spot also counts (the corner one's exit tile is 1.41 out)
+    const l = map.lockers.filter((q) => (Math.hypot(q.x - sv.x, q.y - sv.y) <= CONFIG.CHEST_REACH || door(q) <= 0.5) && (sv.x - q.x) * q.face.x + (sv.y - q.y) * q.face.y > 0).sort((a, b) => door(a) - door(b))[0];
     if (!l) return null;
     const fast = !!sv.fastV && now - sv.fastV.t <= CONFIG.VAULT_MOMENTUM_TIME; // a run that just ended at the door still counts, as for a vault
     sv.locker = { id: l.id, phase: 'enter', start: now, until: now + (fast ? CONFIG.LOCKER_ENTER_FAST : CONFIG.LOCKER_ENTER_SLOW), fast };
