@@ -14,7 +14,7 @@ const fix = (g, n) => g.gens.slice(0, n).forEach((x) => { for (let k = 0; k < CO
 const at = (g, p) => Object.assign(g.survivor, { x: p.x, y: p.y });
 
 test('gate: the lever does nothing unpowered; held 10 s (progress kept) it opens loudly and starts the collapse', () => {
-  const g = mk(), x = g.gates[0];
+  const g = mk(), x = g.gates.find((q) => q.y > 20); // the bottom-left one
   at(g, x.lever);
   run(g, 1, E); assert.equal(x.progress, 0);
   fix(g, CONFIG.GENS_REQUIRED); assert.equal(g.powered, true);
@@ -35,9 +35,21 @@ test('gate: the lever does nothing unpowered; held 10 s (progress kept) it opens
   assert.ok(g.noises.some((n) => n.radius === Infinity && n.x === x.lever.x && n.y === x.lever.y), 'exact spot');
   assert.ok(Math.abs(g.collapseUntil - (x.slideStart + CONFIG.ENDGAME_TIME)) < 1e-6, 'from the lever, not the end of the slide');
   at(g, x); step(g, idle, 0.05); assert.equal(g.status, 'playing', 'the gateway is not the exit yet');
-  at(g, { x: x.x, y: 34.9 }); step(g, idle, 0.05); assert.equal(g.status, 'playing');
-  at(g, { x: x.x, y: 35.1 }); step(g, idle, 0.05);
+  at(g, { x: x.x, y: 39.9 }); step(g, idle, 0.05); assert.equal(g.status, 'playing');
+  at(g, { x: x.x, y: 40.1 }); step(g, idle, 0.05);
   assert.equal(g.status, 'won', 'crossed the exit line at the end of the corridor');
+});
+
+test('gates in opposite corners: bottom-left and top-right; out through the top one (up to its line) wins too', () => {
+  const g = mk(), bot = g.gates.find((q) => q.y === 36.5), top = g.gates.find((q) => q.y === 5.5);
+  assert.ok(bot.x < 12 && top.x > 36 && g.gates.length === 2);
+  assert.ok(top.lever.x > top.x && top.lever.y === 6.5, 'lever inside, to the right');
+  fix(g, CONFIG.GENS_REQUIRED); at(g, top.lever);
+  run(g, CONFIG.GATE_OPEN_TIME + 0.1, E); run(g, CONFIG.GATE_SLIDE_TIME); assert.equal(top.open, true);
+  at(g, { x: top.x, y: 4.5 }); step(g, idle, 0.05); assert.equal(g.status, 'playing', 'in the corridor');
+  at(g, { x: top.x, y: 2.1 }); step(g, idle, 0.05); assert.equal(g.status, 'playing');
+  at(g, { x: top.x, y: 1.9 }); step(g, idle, 0.05);
+  assert.equal(g.status, 'won', 'crossed the exit line up at the end of the corridor');
 });
 
 test('gate: when the collapse runs out the survivor loses', () => {
@@ -71,7 +83,7 @@ test('hatch: one spot picked by rng, opens at 2 gens; E jumps in 0.8 s and wins 
 test('hunter: sees the open hatch, walks over and shuts it in 1 s: gates powered, collapse started, the hatch is gone', () => {
   const g = mk(), hz = g.hatch; g.hunter.stunUntil = 0;
   fix(g, CONFIG.HATCH_GENS); assert.equal(g.powered, false);
-  at(g, { x: 46.5, y: 1.5 }); // far away, out of his sight
+  at(g, { x: 46.5, y: 6.5 }); // far away, out of his sight
   Object.assign(g.hunter, { x: hz.x + 3, y: hz.y, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
   run(g, 1.2); assert.ok(g.hunter.closing?.until, 'arrived and closing');
   assert.equal(hz.open, true);
@@ -84,7 +96,7 @@ test('hunter: sees the open hatch, walks over and shuts it in 1 s: gates powered
 test('hunter: with the gates powered he patrols from one lever to the other', () => {
   const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); g.hatch = null; g.noises.length = 0; // not the finished-gen clues
   Object.assign(g.hunter, { target: null, state: 'patrol' });
-  at(g, { x: 24.5, y: 1.5 });
+  at(g, { x: 24.5, y: 6.5 });
   const seen = new Set();
   for (let i = 0; i < 2400 && seen.size < 2; i++) { step(g, idle, 0.05); if (g.hunter.target?.gateId) seen.add(g.hunter.target.gateId); }
   assert.deepEqual([...seen].sort(), ['x0', 'x1']);
@@ -108,7 +120,7 @@ test('render: gates closed/powered/open with lever progress, hatch open/shut, co
 test('hatch shut by the hunter: Adrenaline fires (healed, haste) as when the gates get power', () => {
   const g = mk({ perks: ['adrenaline'] }), hz = g.hatch; g.hunter.stunUntil = 0;
   fix(g, CONFIG.HATCH_GENS); g.survivor.hits = 1;
-  at(g, { x: 46.5, y: 1.5 });
+  at(g, { x: 46.5, y: 6.5 });
   Object.assign(g.hunter, { x: hz.x + 3, y: hz.y, face: { x: -1, y: 0 }, dir: { x: -1, y: 0 } });
   run(g, 1.2 + CONFIG.HATCH_CLOSE_TIME + 0.1);
   assert.equal(hz.closed, true);
@@ -144,8 +156,8 @@ test('render: lever box lights 0..3 red lamps at 1/3, 2/3, full; leaves part whi
 });
 
 test('gate: a hunter who sees newly lit lever lamps goes to check that lever; the same lamps again do not pull him', () => {
-  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); const gt = g.gates[0]; g.noises.length = 0; // not the finished-gen clues
-  at(g, { x: 46.5, y: 1.5 }); // far away, unseen
+  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); const gt = g.gates.find((q) => q.y > 20); g.noises.length = 0; // not the finished-gen clues
+  at(g, { x: 46.5, y: 6.5 }); // far away, unseen
   Object.assign(g.hunter, { x: gt.lever.x + 4, y: gt.lever.y, state: 'patrol', target: null });
   gt.progress = CONFIG.GATE_OPEN_TIME / 3 + 0.1; // one lamp lit
   step(g, idle, 0.05);

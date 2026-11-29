@@ -37,20 +37,20 @@ test('breaks a dropped pallet beside him rather than walking round through a win
 });
 
 test('a survivor hopping the same dropped pallet in a short loop: on the second hop he goes and breaks it', () => {
-  const { h, world, map } = mk(MAP_ROWS, 27.5, 7.5, 26.5, 4.7); // real map: pallet (26,3), loop round the block to its right
-  map.tiles[3][26] = 'D';
-  const s = world.survivor, A = { x: 26.5, y: 2.3 }, B = { x: 26.5, y: 4.7 }, side = (p) => p.y < 3.5;
+  const { h, world, map } = mk(MAP_ROWS, 27.5, 12.5, 26.5, 9.7); // real map: pallet (26,8), loop round the block to its right
+  map.tiles[8][26] = 'D';
+  const s = world.survivor, A = { x: 26.5, y: 7.3 }, B = { x: 26.5, y: 9.7 }, side = (p) => p.y < 8.5;
   chaseAt(h, s); h.face = { x: 0, y: -1 };
   let hops = 0, broke = null, now = 0;
   for (let i = 0; i < 600 && !broke; i++, now += 0.05) {
     if (s.vault && now >= s.vault.until) { Object.assign(s, s.vault.to); s.vault = null; }
     if (!s.vault && side(h) === side(s) && Math.hypot(h.x - s.x, h.y - s.y) < 3) { // he comes round: hop back
-      s.vault = { from: { x: s.x, y: s.y }, to: side(s) ? B : A, start: now, sillAt: now, until: now + CONFIG.PALLET_VAULT_TIME_FAST, kind: 'fast', pallet: true, key: '26,3' }; hops++;
+      s.vault = { from: { x: s.x, y: s.y }, to: side(s) ? B : A, start: now, sillAt: now, until: now + CONFIG.PALLET_VAULT_TIME_FAST, kind: 'fast', pallet: true, key: '26,8' }; hops++;
     }
     if (s.vault) { const k = Math.min(1, (now - s.vault.start) / CONFIG.PALLET_VAULT_TIME_FAST); s.x = s.vault.from.x + (s.vault.to.x - s.vault.from.x) * k; s.y = s.vault.from.y + (s.vault.to.y - s.vault.from.y) * k; }
     for (const e of updateHunter(h, world, now, 0.05, rng)) if (e.type === 'palletBreak') broke = { ...e, hops };
   }
-  assert.ok(broke && broke.x === 26.5 && broke.y === 3.5 && broke.hops <= 3, `hops ${hops}, broke ${JSON.stringify(broke)}`);
+  assert.ok(broke && broke.x === 26.5 && broke.y === 8.5 && broke.hops <= 3, `hops ${hops}, broke ${JSON.stringify(broke)}`);
 });
 
 test('canSee: in view, behind wall, behind back', () => {

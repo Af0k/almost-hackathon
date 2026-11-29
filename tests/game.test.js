@@ -292,7 +292,7 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
 // ---- round 3, task 3: items in the game loop ----
 import { useToolbox, buggyLine } from '../src/game.js';
 const F = { ...idle, flash: true };
-const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 20.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.stunUntil = Infinity; };
+const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 25.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.stunUntil = Infinity; };
 const lamp = (g) => { g.survivor.item = { kind: 'flashlight', rarity: 0, charges: CONFIG.ITEM_CHARGES.flashlight[0] }; return g; };
 const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
 
@@ -318,8 +318,8 @@ test('chest hold in the game loop gives an item and emits chest', () => {
 });
 
 test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter for 2.5 s and ends chase', () => {
-  const g = lamp(mk()); place(g, 13.5, 20.5);
-  g.hunter.state = 'chase'; g.hunter.lastSeen = { x: 20.5, y: 20.5 };
+  const g = lamp(mk()); place(g, 13.5, 25.5);
+  g.hunter.state = 'chase'; g.hunter.lastSeen = { x: 25.5, y: 25.5 };
   run2(g, F, 0.9); assert.equal(events(g, 'blind').length, 0);
   run2(g, F, 0.2); assert.equal(events(g, 'blind').length, 1);
   assert.ok(Math.abs(g.hunter.blindUntil - 3.5) < 0.1);
@@ -329,15 +329,15 @@ test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter f
 });
 
 test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {
-  for (const [x, y] of [[15.5, 20.5], [7.5, 20.5], [13.5, 23.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
-  const w = lamp(mk()); w.survivor.x = 17.5; w.survivor.y = 16.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 20.5; w.hunter.y = 16.5; w.hunter.stunUntil = Infinity;
+  for (const [x, y] of [[15.5, 25.5], [7.5, 25.5], [13.5, 28.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
+  const w = lamp(mk()); w.survivor.x = 17.5; w.survivor.y = 21.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 25.5; w.hunter.y = 21.5; w.hunter.stunUntil = Infinity;
   run2(w, F, 2); assert.equal(events(w, 'blind').length, 0, 'wall between');
-  const n = mk(); place(n, 13.5, 20.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
-  const r = lamp(mk()); place(r, 13.5, 20.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
+  const n = mk(); place(n, 13.5, 25.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
+  const r = lamp(mk()); place(r, 13.5, 25.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
 });
 
 test('flashlight battery gives two blinds and is then gone', () => {
-  const g = lamp(mk()); place(g, 13.5, 20.5);
+  const g = lamp(mk()); place(g, 13.5, 25.5);
   run2(g, F, 1.1); assert.equal(g.survivor.item.charges > 0, true);
   g.hunter.blindUntil = 0; // blind over
   run2(g, F, 1.2); assert.equal(events(g, 'blind').length, 2); assert.equal(g.survivor.item, null);
@@ -431,12 +431,12 @@ test('Самолікування: heals without a medkit in 20 s; medkit still 1
 });
 
 test('Мороз по шкірі: facing within 30 deg and 24 tiles, through walls; not behind or far', () => {
-  const g = park(mk({ perks: ['spineChill'] })); g.survivor.x = 14.5; g.survivor.y = 11.5;
-  g.hunter.x = 24.5; g.hunter.y = 11.5; g.hunter.face = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
+  const g = park(mk({ perks: ['spineChill'] })); g.survivor.x = 14.5; g.survivor.y = 16.5;
+  g.hunter.x = 24.5; g.hunter.y = 16.5; g.hunter.face = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
   g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false);
   g.hunter.face = { x: -1, y: 0 }; g.hunter.x = 40.5; step(g, idle, 0.05); assert.equal(g.spineChill, false);
   g.hunter.x = 24.5; g.hunter.dir = { x: -1, y: 0 }; g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false); // follows face, not dir
-  const n = park(mk({ perks: [] })); n.survivor.x = 14.5; n.survivor.y = 11.5; n.hunter.x = 24.5; n.hunter.y = 11.5; n.hunter.face = { x: -1, y: 0 };
+  const n = park(mk({ perks: [] })); n.survivor.x = 14.5; n.survivor.y = 16.5; n.hunter.x = 24.5; n.hunter.y = 16.5; n.hunter.face = { x: -1, y: 0 };
   step(n, idle, 0.05); assert.equal(n.spineChill, false);
 });
 
@@ -457,7 +457,7 @@ test('Шукач скарбів: chest items are rarer, charges follow rarity', 
 });
 
 test('very rare flashlight blinds the hunter for 2.9 s', () => {
-  const g = lamp(mk()); g.survivor.item.rarity = 2; place(g, 12.5, 20.5);
+  const g = lamp(mk()); g.survivor.item.rarity = 2; place(g, 12.5, 25.5);
   run2(g, F, 1.1);
   assert.ok(Math.abs(g.hunter.blindUntil - g.now - 2.9) < 0.2 && g.hunter.blindUntil - g.now > 2.5);
 });
@@ -498,21 +498,21 @@ test('hit through a window pushes hitWindow and hitFx; open hit pushes hit', () 
   assert.ok(events(g, 'hitWindow').length === 1 && !events(g, 'hit').length);
   assert.deepEqual(g.hitFx, { x: g.survivor.x, y: g.survivor.y, t: g.now, viaWindow: true });
   const o = mk({ rng: () => 0.5 });
-  o.survivor.x = 10.5; o.survivor.y = 20.5; o.hunter.x = 11.5; o.hunter.y = 20.5; o.hunter.dir = { x: -1, y: 0 }; o.hunter.lunge = { until: 1 };
+  o.survivor.x = 10.5; o.survivor.y = 25.5; o.hunter.x = 11.5; o.hunter.y = 25.5; o.hunter.dir = { x: -1, y: 0 }; o.hunter.lunge = { until: 1 };
   step(o, idle, 0.05);
   assert.equal(events(o, 'hit').length, 1);
 });
 
 test('a lunge start pushes exactly one swing', () => {
   const g = mk({ rng: () => 0.5 });
-  g.survivor.x = 10.5; g.survivor.y = 20.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 20.5; g.hunter.dir = { x: -1, y: 0 };
+  g.survivor.x = 10.5; g.survivor.y = 25.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 25.5; g.hunter.dir = { x: -1, y: 0 };
   let swings = 0, started = false;
   for (let i = 0; i < 6; i++) { step(g, idle, 0.05); swings += events(g, 'swing').length; g.events.length = 0; started ||= !!g.hunter.lunge; }
   assert.ok(started); assert.equal(swings, 1);
 });
 
 const tmIn = { dx: 0, dy: 0, run: false, vault: false, editorGenId: null };
-const chaseFor = (g, secs, state = 'chase', input = tmIn) => { for (let i = 0; i < Math.round(secs / 0.05); i++) { g.hunter.state = state; g.hunter.lastSeen = { x: 20.5, y: 20.5 }; step(g, input, 0.05); } };
+const chaseFor = (g, secs, state = 'chase', input = tmIn) => { for (let i = 0; i < Math.round(secs / 0.05); i++) { g.hunter.state = state; g.hunter.lastSeen = { x: 25.5, y: 25.5 }; step(g, input, 0.05); } };
 const staged = (g) => g.gens.filter((x) => x.stage === 1);
 
 test('teammates: TEAM_STAGE_TIME of chase gives one non-final stage', () => {
@@ -548,7 +548,7 @@ test('teammates: stops a regression', () => {
 
 test('a missed lunge pushes a miss sound event', () => {
   const g = mk({ rng: () => 0.5 });
-  g.survivor.x = 10.5; g.survivor.y = 20.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 20.5; g.hunter.dir = { x: -1, y: 0 };
+  g.survivor.x = 10.5; g.survivor.y = 25.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 25.5; g.hunter.dir = { x: -1, y: 0 };
   let misses = 0;
   for (let i = 0; i < 30; i++) { if (g.hunter.lunge) g.survivor.x -= 0.4; step(g, idle, 0.05); misses += events(g, 'miss').length; g.events.length = 0; } // dodges away during the lunge
   assert.equal(misses, 1);

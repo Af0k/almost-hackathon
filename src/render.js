@@ -355,10 +355,10 @@ export function render(ctx, s, view = {}) {
     ctx.lineWidth = 1;
     const v = e.lever;
     if (!v) continue;
-    const p = e.slideStart != null ? 1 : e.progress / CONFIG.GATE_OPEN_TIME;
-    fill('#3a3f4c', v.x - 0.32, v.y - 0.1, 0.64, 0.55); fill('#22252e', v.x - 0.06, v.y - 0.4, 0.12, 0.35); // the box on the wall and its handle
-    for (let i = 0; i < 3; i++) dot(p >= (i + 1) / 3 - 1e-6 ? '#ff3030' : s.powered ? '#5a1c1c' : '#2a1010', v.x - 0.2 + i * 0.2, v.y + 0.1, 0.07); // DBD: a red light at 1/3, 2/3 and full
-    if (e.progress > 0 && e.slideStart == null) fill(PALETTE.good, v.x - 0.3, v.y + 0.3, 0.6 * Math.min(1, p), 0.08);
+    const p = e.slideStart != null ? 1 : e.progress / CONFIG.GATE_OPEN_TIME, d = e.y > v.y ? 1 : -1, fy = (a, h) => d > 0 ? v.y + a : v.y - a - h; // d: toward the gate's wall (down or up)
+    fill('#3a3f4c', v.x - 0.32, fy(-0.1, 0.55), 0.64, 0.55); fill('#22252e', v.x - 0.06, fy(-0.4, 0.35), 0.12, 0.35); // the box on the wall and its handle
+    for (let i = 0; i < 3; i++) dot(p >= (i + 1) / 3 - 1e-6 ? '#ff3030' : s.powered ? '#5a1c1c' : '#2a1010', v.x - 0.2 + i * 0.2, v.y + d * 0.1, 0.07); // DBD: a red light at 1/3, 2/3 and full
+    if (e.progress > 0 && e.slideStart == null) fill(PALETTE.good, v.x - 0.3, fy(0.3, 0.08), 0.6 * Math.min(1, p), 0.08);
   }
 
   const reduced = !!view.reducedMotion;

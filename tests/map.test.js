@@ -84,7 +84,7 @@ test('moveWithCollision slides off a wall corner instead of sticking', () => {
 
 test('real map is valid and fully reachable', () => {
   const m = parseMap(MAP_ROWS);
-  assert.equal(m.w, 48); assert.equal(m.h, 37);
+  assert.equal(m.w, 48); assert.equal(m.h, 42);
   assert.equal(m.gens.length, 5);
   for (const a of m.gens) for (const b of m.gens) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 12, `${a.id}-${b.id}`);
   assert.ok(m.windows.length >= 9 && m.pallets.length >= 7);
@@ -108,10 +108,13 @@ test('real map is valid and fully reachable', () => {
   assert.ok(Math.hypot(m.survivorSpawn.x - m.hunterSpawn.x, m.survivorSpawn.y - m.hunterSpawn.y) >= 20);
   assert.equal(m.gates.length, 2);
   assert.ok(Math.hypot(m.gates[0].x - m.gates[1].x, m.gates[0].y - m.gates[1].y) >= 30);
-  for (const g of m.gates) { // DBD: 3 wide in the arena's outer wall, a 3-deep corridor to the exit line, the lever on the wall beside it
-    assert.equal(g.tiles.length, 3); assert.ok(g.tiles.every(([, y]) => y === 31), 'in the outer wall');
-    for (const [x] of g.tiles) { for (const y of [32, 33, 34]) assert.equal(m.tiles[y][x], '.'); assert.equal(m.tiles[35][x], '='); }
-    assert.ok(g.lever.y === 30.5 && Math.abs(g.lever.x - g.x) <= 3.5 && !g.tiles.some(([x]) => x + 0.5 === g.lever.x), 'lever beside, not in front');
+  const [bot, top] = [m.gates.find((g) => g.y === 36.5), m.gates.find((g) => g.y === 5.5)]; // opposite corners: bottom-left, top-right
+  assert.ok(bot && top && bot.x < 12 && top.x > 36, 'bottom-left and top-right');
+  for (const g of m.gates) { // DBD: 3 wide in the arena's outer wall, a 3-deep corridor out to the exit line, the lever on the wall beside it
+    const y0 = Math.floor(g.y), out = g === top ? -1 : 1;
+    assert.equal(g.tiles.length, 3); assert.ok(g.tiles.every(([, y]) => y === y0), 'in the outer wall');
+    for (const [x] of g.tiles) { for (const k of [1, 2, 3]) assert.equal(m.tiles[y0 + out * k][x], '.'); assert.equal(m.tiles[y0 + out * 4][x], '='); }
+    assert.ok(g.lever.y === y0 - out + 0.5 && Math.abs(g.lever.x - g.x) <= 3.5 && !g.tiles.some(([x]) => x + 0.5 === g.lever.x), 'lever beside, not in front');
   }
   assert.ok(m.hatchSpots.length >= 8);
   for (const a of m.hatchSpots) for (const b of m.hatchSpots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10);
@@ -126,7 +129,7 @@ test('real map is valid and fully reachable', () => {
   assert.ok(findPath(m, from, m.hunterSpawn));
   const o = parseMap(MAP_ROWS.map((r) => r.replaceAll('X', '.'))); // the corridors are reached through the open gates
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++)
-    if (!isSolid(o, x, y)) assert.ok(x === 1 && y === 1 || findPath(o, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
+    if (!isSolid(o, x, y)) assert.ok(x === 1 && y === 6 || findPath(o, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
   for (const [x, y] of m.gates[0].tiles) assert.ok(isSolid(m, x, y), 'closed gate');
   assert.equal(CONFIG.ENTITY_RADIUS, 0.3);
 });
@@ -215,18 +218,18 @@ test('lockers: solid for body, BFS and sight; door faces away from the walls', (
 });
 test('real map: shack with 1-tile top entry and three lockers, corner one diagonal', () => {
   const m = parseMap(MAP_ROWS);
-  assert.equal(MAP_ROWS[13].slice(20, 29), '###d#####');
-  assert.deepEqual(m.lockers.filter((l) => l.x > 20 && l.x < 29 && l.y > 13 && l.y < 20).map((l) => [l.x, l.y, l.face.x.toFixed(2), l.face.y.toFixed(2)]),
-    [[25.5, 14.5, '0.00', '1.00'], [26.5, 14.5, '0.00', '1.00'], [27.5, 14.5, '-0.71', '0.71']]);
+  assert.equal(MAP_ROWS[18].slice(20, 29), '###d#####');
+  assert.deepEqual(m.lockers.filter((l) => l.x > 20 && l.x < 29 && l.y > 18 && l.y < 25).map((l) => [l.x, l.y, l.face.x.toFixed(2), l.face.y.toFixed(2)]),
+    [[25.5, 19.5, '0.00', '1.00'], [26.5, 19.5, '0.00', '1.00'], [27.5, 19.5, '-0.71', '0.71']]);
   for (const l of m.lockers) assert.ok(findPath(m, m.survivorSpawn, { x: l.x + l.face.x, y: l.y + l.face.y }), l.id);
 });
 
 test('shack top doorway: clear width = pallet gap + DOORWAY_EXTRA, walkable and on the BFS (spec: playtest p.5)', async () => {
   const { MAP_ROWS } = await import('../src/map-data.js');
-  const m = parseMap(MAP_ROWS), r = CONFIG.ENTITY_RADIUS, at = (x) => canWalk(m, { x, y: 13.5 }, { x, y: 13.5 }, r);
+  const m = parseMap(MAP_ROWS), r = CONFIG.ENTITY_RADIUS, at = (x) => canWalk(m, { x, y: 18.5 }, { x, y: 18.5 }, r);
   const w = 1 + CONFIG.DOORWAY_EXTRA;
   assert.ok(at(23.5 - w / 2 + r + 0.02) && at(23.5 + w / 2 - r - 0.02));
   assert.ok(!at(23.5 - w / 2 + r - 0.03) && !at(23.5 + w / 2 - r + 0.03));
-  assert.ok(canWalk(m, { x: 23.5, y: 12.5 }, { x: 23.5, y: 15.5 }, r));
-  assert.equal(findPath(m, { x: 23.5, y: 12.5 }, { x: 23.5, y: 14.5 }).length, 2);
+  assert.ok(canWalk(m, { x: 23.5, y: 17.5 }, { x: 23.5, y: 20.5 }, r));
+  assert.equal(findPath(m, { x: 23.5, y: 17.5 }, { x: 23.5, y: 19.5 }).length, 2);
 });
