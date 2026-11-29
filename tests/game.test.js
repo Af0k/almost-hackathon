@@ -600,4 +600,5 @@ test('toolText: line and kind first, the explanation on request; reviewText name
   assert.equal(toolText(t, false), 'Інструменти: помилка в рядку 2 (вид)');
   assert.equal(toolText(t, true), 'Інструменти: помилка в рядку 2 (вид): чому');
   assert.equal(reviewText(t), 'Розбір: вид. чому');
+  assert.equal(reviewText(t, true), 'Розбір попередньої задачі: вид. чому');
 });

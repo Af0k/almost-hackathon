@@ -166,7 +166,7 @@ export function toolText(task, full) {
   return `Інструменти: помилка в рядку ${buggyLine(task)} (${task.bugKind})${full ? `: ${task.bugHint}` : ""}`;
 }
 
-export const reviewText = (task) => `Розбір: ${task.bugKind}. ${task.bugHint}`;
+export const reviewText = (task, prev) => `Розбір${prev ? " попередньої задачі" : ""}: ${task.bugKind}. ${task.bugHint}`;
 
 export function useToolbox(s, task) {
   const sv = s.survivor, it = sv.item;

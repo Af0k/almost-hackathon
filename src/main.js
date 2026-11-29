@@ -54,7 +54,8 @@ const editor = createEditor({
     if (gen.stage > stage && !gen.fixed) { // next stage: new task, new bug
       shownTask = gen.task; editor.open(gen);
       editor.showMessage(`Етап ${gen.stage} з ${CONFIG.GEN_STAGES} полагоджено`);
-    } else editor.showResult(visibleResult(state, r));
+      editor.showReview(task, true); // open() cleared the hint
+    } else { editor.showResult(visibleResult(state, r)); if (r.passed === r.total && !r.error && !r.timeout) editor.showReview(task); }
   },
   onTool: () => { const n = openGen && useToolbox(state, openGen.task); if (n) editor.showHint(n, toolText(openGen.task, true)); },
   onClose: () => { if (training) { training = null; trainSeq++; trainEnd(); return; } if (openGen) openGen.code = editor.getCode(); openGen = null; },
@@ -70,8 +71,10 @@ async function runTraining(code) {
   if (seq !== trainSeq) return; // the task was closed or reopened meanwhile
   editor.setRunEnabled(true);
   if (r === null) return;
-  if (r.passed === r.total && !r.error && !r.timeout) solved.add(task.id);
+  const ok = r.passed === r.total && !r.error && !r.timeout;
+  if (ok) solved.add(task.id);
   editor.showResult({ passed: r.passed, total: r.total, error: r.error, firstFail: r.firstFail ?? null });
+  if (ok) editor.showReview(task);
 }
 
 const trainTask = (task) => new Promise((res) => { training = task; trainEnd = res; trainSeq++; editor.openTraining(task); });

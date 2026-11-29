@@ -190,6 +190,7 @@ export function createEditor({ onRun, onClose, onTool }) {
       const lines = ta.value.split("\n"), start = lines.slice(0, n - 1).join("\n").length + (n > 1 ? 1 : 0);
       ta.focus(); ta.setSelectionRange(start, start + (lines[n - 1] ?? "").length);
     },
+    showReview: (task, prev) => { hint.textContent = reviewText(task, prev); }, // after a pass: what the bug was
     setRunEnabled: (b) => { run.disabled = !b; },
     isOpen: () => !root.hidden,
     hasFocus: () => !root.hidden && root.contains(document.activeElement), // a just-hidden panel may still hold focus
