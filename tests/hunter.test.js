@@ -725,6 +725,19 @@ test('hide: light turned away until the ambush', () => {
 // a square loop: window on the top run, the short side is the left one
 const loop = ['##########', '#.....W..#', '#.######.#', '#........#', '##########'];
 
+test('a double-back on a loop (a bet against the run, a fake) holds off the next for DOUBLE_BACK_COOLDOWN: he follows the run (author: no commitment)', () => {
+  const o = mk(loop, 2.5, 3.5, 5.5, 1.5), g = o.world.survivor;
+  const roll = (now, seq) => { o.h.trick = null; let i = 0; const r = () => seq[i++ % seq.length]; o.h.state = 'chase'; o.h.lastSeen = { x: g.x, y: g.y }; o.h.lastSeenAt = now; o.h.tricks = { plain: 0.5, fake: 0.5 };
+    updateHunter(o.h, o.world, now, 0.05, r); return o.h.trick; };
+  g.vx = 0; g.vy = 0.6;
+  const first = roll(0, [0.1, 0.99]); // plain, against the run
+  assert.ok(first && first.kind === 'plain' && first.follow === false, JSON.stringify(first));
+  const next = roll(1, [0.9, 0.99]); // would be a fake against the run: on cooldown
+  assert.ok(next && next.kind === 'plain' && next.follow === true, JSON.stringify(next));
+  const later = roll(1 + CONFIG.DOUBLE_BACK_COOLDOWN, [0.9, 0.99]);
+  assert.equal(later?.kind, 'fake');
+});
+
 test('fake: starts on the long side, turns on the vault', instant(() => {
   const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9; s.vx = 0; s.vy = 0.6; // moving, not waiting at the window (a still one gets the window 50/50 hold)
   const short = findPath(o.map, o.h, s), cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((p) => `${p.x},${p.y}`));

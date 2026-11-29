@@ -275,6 +275,8 @@ function trick(h, map, goal, now, rng) {
   let r = rng(), kind;
   for (const [k, w] of Object.entries(h.tricks ?? CONFIG.TRICKS)) { kind = k; if ((r -= w) < 0) break; }
   h.trick = { kind, since: now, follow: rng() < CONFIG.GUESS_FOLLOW_CHANCE }; // the side he bets on: where the run goes, or a double-think
+  if (now < (h.doubleBackUntil ?? -Infinity)) { if (kind === 'fake') h.trick.kind = 'plain'; h.trick.follow = true; return; } // a double-back just now: he commits to the run for a while
+  if (!h.trick.follow && kind === 'plain') h.doubleBackUntil = now + CONFIG.DOUBLE_BACK_COOLDOWN;
   if (kind !== 'fake') return;
   const cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`));
   const alt = findPath(map, h, goal, (x, y) => cut.has(`${x},${y}`), hunterCost(map));
@@ -582,7 +584,7 @@ function update(h, world, now, dt, rng) {
       const D = h.trick.side, far = CONFIG.SURVIVOR_SPEED * CONFIG.GUESS_LEAD;
       for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
-    if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
+    if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) { h.trick.kind = 'plain'; h.doubleBackUntil = now + CONFIG.DOUBLE_BACK_COOLDOWN; } // vault: cut to the landing spot; the turn is a double-back
     const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
     const ps = sees ? s : h.lastSeen; // out of sight he goes by where he saw him last; only a survivor holding at a window (a runner is the loop tricks' work)
