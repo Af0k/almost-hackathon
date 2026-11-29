@@ -212,7 +212,7 @@ export function step(s, input, dt) {
 
   const sv = s.survivor;
   if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase !== 'in' && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in or out
-  if (s.status === 'playing' && s.exitOpen && Math.floor(sv.x) === Math.floor(s.map.exit.x) && Math.floor(sv.y) === Math.floor(s.map.exit.y)) s.status = 'won';
+  if (s.status === 'playing' && s.exitOpen && s.map.gates.some((g) => Math.floor(sv.x) === Math.floor(g.lever.x) && Math.floor(sv.y) === Math.floor(g.lever.y))) s.status = 'won'; // shortcut: the lever tile wins until the gates work
 }
 
 const grab = (s) => { s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health

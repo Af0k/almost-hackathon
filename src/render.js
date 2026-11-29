@@ -323,7 +323,7 @@ export function render(ctx, s, view = {}) {
       for (const [a, b, c2, d] of [r0, ...arms]) fill(PALETTE.wall, a, b, c2 - a, d - b);
       if (!arms.some((r) => r[1] < y0)) fill(PALETTE.wallTop, x0, y0, x1 - x0, 0.06);
       if (!arms.some((r) => r[3] > y1)) fill('rgba(0,0,0,0.25)', x0, y1 - 0.06, x1 - x0, 0.06);
-    } else if (c === 'G') fill(PALETTE.wall, x, y);
+    } else if (c === 'G' || c === 'X') fill(PALETTE.wall, x, y);
     if (c === 'C') {
       const o = s.chests.find((q) => Math.floor(q.x) === x && Math.floor(q.y) === y)?.opened;
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
@@ -333,10 +333,6 @@ export function render(ctx, s, view = {}) {
     if (c === 'W') drawWindow(ctx, s, x, y, T);
   }));
   for (const l of m.lockers) drawLocker(ctx, s, l, T); // after all tiles: its back reaches into the wall tiles, the corner one into a later one
-
-  const e = m.exit;
-  if (s.exitOpen) { fill('#14301c', e.x - 0.5, e.y - 0.5); fill('rgba(107,214,138,0.45)', e.x - 0.4, e.y - 0.4, 0.8, 0.8); ctx.strokeStyle = PALETTE.good; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo((e.x - 0.15) * T, (e.y - 0.25) * T); ctx.lineTo((e.x + 0.15) * T, e.y * T); ctx.lineTo((e.x - 0.15) * T, (e.y + 0.25) * T); ctx.stroke(); ctx.lineWidth = 1; }
-  else { fill('#2a1214', e.x - 0.5, e.y - 0.5); ctx.strokeStyle = '#a03030'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((e.x - 0.35 + i * 0.23) * T, (e.y - 0.45) * T); ctx.lineTo((e.x - 0.35 + i * 0.23) * T, (e.y + 0.45) * T); ctx.stroke(); } ctx.lineWidth = 1; }
 
   const reduced = !!view.reducedMotion;
   for (const g of s.gens) {

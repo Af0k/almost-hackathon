@@ -24,7 +24,7 @@ test('success fixes silently; third opens exit; standing on E wins', () => {
   for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) applyRunResult(g, g.gens[i].id, ok);
   assert.equal(g.noises.length, 0);
   assert.equal(g.exitOpen, true);
-  g.survivor.x = map.exit.x; g.survivor.y = map.exit.y;
+  g.survivor.x = map.gates[0].lever.x; g.survivor.y = map.gates[0].lever.y;
   step(g, idle, 0.05);
   assert.equal(g.status, 'won');
 });

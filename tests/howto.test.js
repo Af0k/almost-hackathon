@@ -9,7 +9,7 @@ test('every scene id in HOWTO builds a valid state', () => {
   for (const { scene } of HOWTO) {
     if (!scene || scene === 'keys') continue; // null: no picture; keys: HTML diagram
     const s = buildScene(scene);
-    assert.ok(s.map.exit && s.survivor && s.hunter, scene);
+    assert.ok(s.map && s.survivor && s.hunter, scene);
     assert.ok(s.survivor.x > 0 && s.survivor.y > 0 && s.survivor.x < s.map.w && s.survivor.y < s.map.h, scene);
   }
 });

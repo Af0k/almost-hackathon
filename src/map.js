@@ -1,10 +1,10 @@
 import { CONFIG } from './config.js';
 
-const solidCh = (c) => c === '#' || c === 'G' || c === 'L';
+const solidCh = (c) => c === '#' || c === 'G' || c === 'L' || c === 'X'; // 'X' = a closed exit gate in the outer wall; it opens to '.'
 
 export function parseMap(rows) {
   const map = { w: rows[0].length, h: rows.length, tiles: rows.map((r) => [...r]),
-    gens: [], windows: [], pallets: [], chests: [], lockers: [], exit: null, survivorSpawn: null, hunterSpawn: null };
+    gens: [], windows: [], pallets: [], chests: [], lockers: [], gates: [], hatchSpots: [], survivorSpawn: null, hunterSpawn: null };
   map.tiles.forEach((row, y) => row.forEach((c, x) => {
     const p = { x: x + 0.5, y: y + 0.5 };
     if (c === 'G') map.gens.push({ id: `g${map.gens.length}`, ...p });
@@ -17,10 +17,14 @@ export function parseMap(rows) {
     }
     else if (c === 'W') map.windows.push({ key: `${x},${y}`, ...p });
     else if (c === 'P') map.pallets.push({ key: `${x},${y}`, ...p });
-    else if (c === 'E') map.exit = p;
+    else if (c === 'X') map.gates.push({ id: `x${map.gates.length}`, ...p });
+    else if (c === 'O') map.hatchSpots.push(p);
     else if (c === 'S') map.survivorSpawn = p;
     else if (c === 'H') map.hunterSpawn = p;
   }));
+  const levers = [];
+  map.tiles.forEach((row, y) => row.forEach((c, x) => { if (c === 'V') levers.push({ x: x + 0.5, y: y + 0.5 }); }));
+  for (const g of map.gates) g.lever = levers.sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0] ?? null; // 'V' = the lever beside a gate: the nearest one
   return map;
 }
 
@@ -41,6 +45,7 @@ export function solidRects(map, tx, ty, sight = false) {
     const x = cx - f.x * d, y = cy - f.y * d, [hx, hy] = f.x && f.y ? [d, d] : f.x ? [d, CONFIG.LOCKER_W / 2] : [CONFIG.LOCKER_W / 2, d]; // shortcut: the 45° one is an axis box, clips its side tips by ~0.1; a rotated test if it shows
     return [[x - hx, y - hy, x + hx, y + hy]];
   }
+  if (c === 'X') return [[tx, ty, tx + 1, ty + 1]];
   if (c === 'G') return sight ? [] : [[tx, ty, tx + 1, ty + 1]]; // author: a generator does not block sight
   if (c === undefined) return [[tx, ty, tx + 1, ty + 1]];
   if (c === '#') {

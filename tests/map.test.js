@@ -9,14 +9,16 @@ const small = parseMap([
   '#######',
   '#S..W.#',
   '#.#.#G#',
-  '#H#.#E#',
+  '#H#.#V#',
+  '#####X#',
   '#######',
 ]);
 
 test('parseMap finds objects', () => {
   assert.equal(small.w, 7);
-  assert.equal(small.h, 5);
-  assert.deepEqual(small.exit, { x: 5.5, y: 3.5 });
+  assert.equal(small.h, 6);
+  assert.deepEqual(small.gates, [{ id: 'x0', x: 5.5, y: 4.5, lever: { x: 5.5, y: 3.5 } }]);
+  assert.ok(isSolid(small, 5, 4));
   assert.deepEqual(small.survivorSpawn, { x: 1.5, y: 1.5 });
   assert.deepEqual(small.hunterSpawn, { x: 1.5, y: 3.5 });
   assert.deepEqual(small.gens, [{ id: 'g0', x: 5.5, y: 2.5 }]);
@@ -103,7 +105,11 @@ test('real map is valid and fully reachable', () => {
     assert.ok(findPath(m, m.survivorSpawn, a) && findPath(m, m.survivorSpawn, b), `reach pallet ${p.key}`);
   }
   assert.ok(Math.hypot(m.survivorSpawn.x - m.hunterSpawn.x, m.survivorSpawn.y - m.hunterSpawn.y) >= 20);
-  assert.ok(Math.hypot(m.survivorSpawn.x - m.exit.x, m.survivorSpawn.y - m.exit.y) >= 15);
+  assert.equal(m.gates.length, 2);
+  assert.ok(Math.hypot(m.gates[0].x - m.gates[1].x, m.gates[0].y - m.gates[1].y) >= 30);
+  assert.ok(m.gates.every((g) => g.x < 1 || g.x > m.w - 1 || g.y < 1 || g.y > m.h - 1), 'gates in the outer wall');
+  assert.ok(m.hatchSpots.length >= 3 && m.hatchSpots.length <= 4);
+  for (const a of m.hatchSpots) for (const b of m.hatchSpots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10);
   const from = m.survivorSpawn;
   for (const g of m.gens) {
     const gx = Math.floor(g.x), gy = Math.floor(g.y);
@@ -111,7 +117,7 @@ test('real map is valid and fully reachable', () => {
       !isSolid(m, gx + dx, gy + dy) && findPath(m, from, { x: gx + dx + 0.5, y: gy + dy + 0.5 }));
     assert.ok(ok, g.id);
   }
-  assert.ok(findPath(m, from, m.exit));
+  for (const p of [...m.gates.map((g) => g.lever), ...m.hatchSpots]) assert.ok(findPath(m, from, p));
   assert.ok(findPath(m, from, m.hunterSpawn));
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++)
     if (!isSolid(m, x, y)) assert.ok(x === 1 && y === 1 || findPath(m, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
