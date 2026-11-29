@@ -84,6 +84,34 @@ function windowGame(h, s, map, now, rng, locked = () => false) {
   return h.wg.to;
 }
 
+// by a window (author, medium/hard): he closes in from the side the survivor has room to run to, so the window or a dead corner
+// is all that is left to him (over a T bar the survivor just slips down). The open side: the free runs from him in 8 directions, summed.
+// He keeps off the closed side near the survivor (lunge range), if the way round is not too long.
+// Once there, or the play is off (no window by him), he goes for the survivor himself. Returns a goal or null; h.press.zone: tiles to keep off
+function press(h, s, map, locked = () => false) {
+  const w = map.windows.find((q) => dist(q, s) <= CONFIG.WG_NEAR && !locked(q.key));
+  if (!w) return (h.press = null);
+  if (h.press?.key === w.key && h.press.done) return null;
+  let ox = 0, oy = 0;
+  for (let i = 0; i < 8; i++) {
+    const ux = Math.cos(i * Math.PI / 4), uy = Math.sin(i * Math.PI / 4); let f = 0;
+    for (let t = 0.25; t <= CONFIG.PRESS_LOOK && canWalk(map, s, { x: s.x + ux * t, y: s.y + uy * t }, CONFIG.ENTITY_RADIUS); t += 0.25) f = t;
+    ox += ux * f; oy += uy * f;
+  }
+  const m = Math.hypot(ox, oy);
+  if (m < 1e-6) return null;
+  let P = s;
+  for (let t = 0.25; t <= CONFIG.PRESS_DIST; t += 0.25) { const q = { x: s.x + ox / m * t, y: s.y + oy / m * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; P = q; }
+  const zone = new Set(), r = CONFIG.LUNGE_RANGE + 0.5;
+  for (let y = Math.floor(s.y - r); y <= s.y + r; y++) for (let x = Math.floor(s.x - r); x <= s.x + r; x++) {
+    const cx = x + 0.5 - s.x, cy = y + 0.5 - s.y;
+    if (Math.hypot(cx, cy) <= r && cx * ox + cy * oy < 0 && !(x === Math.floor(h.x) && y === Math.floor(h.y))) zone.add(`${x},${y}`);
+  }
+  const pZ = findPath(map, h, P, (x, y) => zone.has(`${x},${y}`)), p0 = findPath(map, h, P);
+  h.press = { key: w.key, done: dist(h, P) < 0.7, zone: pZ && p0 && pZ.length - p0.length <= CONFIG.PRESS_DETOUR ? zone : null };
+  return h.press.done ? null : P;
+}
+
 // hard: a survivor running straight at a near window may get a guess, once per run-up: he goes round to the landing at once.
 // The survivor turning or stopping proves him wrong: he keeps on for HUNTER_READ_DELAY, then drops it
 function guessVault(h, s, map, now, rng) {
@@ -526,10 +554,13 @@ function update(h, world, now, dt, rng) {
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
     const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
+    const ps = sees ? s : h.lastSeen; // out of sight he goes by where he saw him last; only a survivor holding at a window (a runner is the loop tricks' work)
+    const pr = (h.blindSkill ?? 2) >= 1 && !wg && !gv && ps && !s.vault && Math.hypot(s.vx ?? 0, s.vy ?? 0) <= 0.5 && dist(h, ps) > CONFIG.LUNGE_RANGE ? press(h, ps, map, world.windowLocked) : (h.press = null);
+    if (pr) { goal = pr; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
     const way = p && findPath(map, h, goal, blocked, hunterCost(map)), detour = !!way && way.length <= CONFIG.PALLET_DETOUR_MAX; // a long way round: he waits at the edge instead, no back-and-forth as the survivor switches sides
-    const avoid = (x, y) => (detour && blocked(x, y)) || (cut && cut.has(`${x},${y}`)); // a live pallet and the faked short side
+    const zone = pr && h.press?.zone, avoid = (x, y) => (detour && blocked(x, y)) || (cut && cut.has(`${x},${y}`)) || (zone && zone.has(`${x},${y}`)); // a live pallet, the faked short side, the survivor's closed side
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
     const overD = over(map, h, s, 'D'); // his body stops at its near edge
@@ -552,9 +583,9 @@ function update(h, world, now, dt, rng) {
     } else if (kill) { // go to the pallet on his side and break it, even when a way round is shorter
       if (dist(h, kill) <= 1.05 && !slow) h.breaking = { x: kill.x, y: kill.y, until: now + CONFIG.PALLET_BREAK_TIME };
       else advance(h, map, { x: kill.x, y: kill.y, [kill.ax]: kill[kill.ax] + Math.sign(h[kill.ax] - kill[kill.ax] || 1) }, now, dt, speed);
-    } else if (!cut && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
+    } else if (!cut && !pr && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
     else {
-      const r = advance(h, map, goal, now, dt, speed, detour || cut ? avoid : undefined);
+      const r = advance(h, map, goal, now, dt, speed, detour || cut || zone ? avoid : undefined);
       if (r === 'nopath' && cut) h.trick.kind = 'plain'; // the long side closed: take the short one next tick
       else if (r === 'nopath') toPatrol(h, world, rng);
       else if (r === 'arrived' && !known) startSearch(h, map, now, true); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME

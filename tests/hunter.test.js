@@ -1162,6 +1162,18 @@ test('window 50/50 (medium/hard): equal ways round, he commits at once (no stand
   tick(e, 0); assert.equal(e.h.wg ?? null, null);
 }));
 
+test('by a window medium/hard close in from the survivor open side, not over the T bar (author: he can just slip down); easy comes straight', instant(() => {
+  const rows = ['###########', '#.........#', '#..#####..#', '#....W....#', '#....#....#', '#....#....#', '#.........#', '#.........#', '###########'];
+  const go = (skill) => { // survivor in the corner under the bar, right of the stem window; he starts top left, above the bar
+    const o = chasing(mk(rows, 2.5, 1.5, 6.5, 3.5)); o.h.blindSkill = skill; o.h.tricks = { plain: 1 };
+    for (let now = 0; now < 4; now += 0.05) { tick(o, now, () => 0.9); if (Math.hypot(o.h.x - o.world.survivor.x, o.h.y - o.world.survivor.y) <= CONFIG.LUNGE_RANGE + 0.1 || o.h.lunge) break; }
+    return o.h.y;
+  };
+  const [hard, mid, easy] = [go(2), go(1), go(0)];
+  assert.ok(hard > 4 && mid > 4, `from below: hard y ${hard}, medium y ${mid}`);
+  assert.ok(easy < 3.5, `easy over the bar: y ${easy}`);
+}));
+
 test('mid-lunge medium/hard swing round sharply at full speed, LUNGE_TURN_DEG a second (author: he flew past my juke); easy turns as before', () => {
   const rows = ['#'.repeat(12), ...Array(9).fill('#' + '.'.repeat(10) + '#'), '#'.repeat(12)];
   const go = (skill) => {
