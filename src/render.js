@@ -210,18 +210,22 @@ export function drawHunter(ctx, s, reduced, T) {
 }
 
 const PERK_ICON = { debugger: 'Нл', ironWill: 'ЗВ', technician: 'Тх', sprint: 'Сп', lightStep: 'ЛК', quietVault: 'ТШ', selfHeal: 'См', spineChill: 'МШ', adrenaline: 'Ад', treasure: 'ШС', codeReview: 'РК', lightFoot: 'ЛХ', pathfinder: 'Сл' };
-// DBD-style perk icons, bottom-right: on cooldown dimmed with a sector of the time left and its seconds, ready = bright
+// DBD-style perk icons, bottom-right in a diamond (1 top, 2 left, 3 right, 4 bottom): on cooldown dimmed with a sector of the time left and its seconds, ready = bright
+const PERK_SLOTS = [[0, -1], [-1, 0], [1, 0], [0, 1]];
 function drawPerks(ctx, s, W, H) {
+  const r = 26, d = 32, ox = W - r - d - 8, oy = H - r - d - 8;
   [...s.perks].forEach((p, i) => {
-    const cx = W - 30 - i * 50, cy = H - 30, r = 20;
+    const [sx, sy] = PERK_SLOTS[i] ?? [0, 0], cx = ox + sx * d, cy = oy + sy * d;
     const [left, full] = p === 'quietVault' ? [CONFIG.QUIET_VAULT_COOLDOWN - (s.now - s.quietVaultAt), CONFIG.QUIET_VAULT_COOLDOWN]
       : p === 'sprint' || p === 'lightStep' ? [s.exhaustLeft, CONFIG.EXHAUSTION_TIME] : [0, 1];
     const cool = left > 0;
-    ctx.fillStyle = cool ? 'rgba(10,12,18,0.85)' : 'rgba(40,34,20,0.9)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
-    if (cool) { ctx.fillStyle = 'rgba(200,200,200,0.25)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * left / full); ctx.closePath(); ctx.fill(); }
-    ctx.lineWidth = 2; ctx.strokeStyle = cool ? '#555' : PALETTE.amber; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
-    ctx.fillStyle = cool ? '#777' : PALETTE.bone; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(PERK_ICON[p] ?? '?', cx, cy + 5);
-    if (cool) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 12px ${FONT}`; ctx.fillText(Math.ceil(left), cx, cy - r - 4); }
+    const rhomb = () => { ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); };
+    ctx.fillStyle = cool ? 'rgba(10,12,18,0.85)' : 'rgba(40,34,20,0.9)'; rhomb(); ctx.fill();
+    if (cool) { ctx.save(); rhomb(); ctx.clip(); ctx.fillStyle = 'rgba(200,200,200,0.25)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * left / full); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    ctx.lineWidth = 2; ctx.strokeStyle = cool ? '#555' : PALETTE.amber; rhomb(); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = cool ? '#777' : PALETTE.bone; ctx.font = `bold 13px ${FONT}`; ctx.fillText(PERK_ICON[p] ?? '?', cx, cool ? cy + 1 : cy + 5);
+    if (cool) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 11px ${FONT}`; ctx.fillText(Math.ceil(left), cx, cy + 14); }
   });
 }
 
