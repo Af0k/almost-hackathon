@@ -253,10 +253,23 @@ export function drawPallet(ctx, s, x, y, T, reduced) {
   ctx.restore(); ctx.lineWidth = 1; ctx.globalAlpha = 1;
 }
 
+// climbing in or out: the door swings open and shut (a run-in snaps it) while the body moves between the door spot and inside
+function lockerAnim(s) {
+  const k = s.survivor.locker, l = k && k.phase !== 'in' && s.map.lockers.find((q) => q.id === k.id);
+  if (!l || !(k.until > k.start)) return null;
+  const u = Math.max(0, Math.min(1, (s.now - k.start) / (k.until - k.start))), sv = s.survivor;
+  const w = Math.max(0, Math.min(1, (u - 0.2) / 0.6)), t = k.phase === 'enter' ? w : 1 - w, e = t * t * (3 - 2 * t);
+  const ix = l.x - l.face.x * CONFIG.LOCKER_D / 2, iy = l.y - l.face.y * CONFIG.LOCKER_D / 2;
+  return { l, door: Math.min(1, (k.fast ? 3 : 1.6) * Math.sin(Math.PI * u)), x: sv.x + (ix - sv.x) * e, y: sv.y + (iy - sv.y) * e, e,
+    dir: k.phase === 'enter' ? { x: -l.face.x, y: -l.face.y } : { ...l.face } };
+}
+
 // locker: a LOCKER_W x LOCKER_D steel cabinet, back to the wall band; local +y = the door side (`face`), so the corner one turns 45°; the hunter opening it swings the door out
 export function drawLocker(ctx, s, l, T) {
-  const o = s.hunter.opening, open = o?.lockerId === l.id && o.until !== null ? Math.max(0, Math.min(1, 1 - (o.until - s.now) / CONFIG.LOCKER_SEARCH_TIME)) : 0;
-  const w = CONFIG.LOCKER_W / 2, d = CONFIG.LOCKER_D / 2;
+  const o = s.hunter.opening;
+  let open = o?.lockerId === l.id && o.until !== null ? Math.max(0, Math.min(1, 1 - (o.until - s.now) / CONFIG.LOCKER_SEARCH_TIME)) : 0;
+  const w = CONFIG.LOCKER_W / 2, d = CONFIG.LOCKER_D / 2, an = lockerAnim(s);
+  if (an?.l === l) open = Math.max(open, an.door);
   ctx.save(); ctx.translate((l.x - l.face.x * d) * T, (l.y - l.face.y * d) * T); ctx.rotate(Math.atan2(l.face.y, l.face.x) - Math.PI / 2);
   ctx.fillStyle = '#4a5260'; ctx.fillRect(-w * T, -d * T, 2 * w * T, 2 * d * T);
   ctx.strokeStyle = '#1a1d24'; ctx.lineWidth = 2; ctx.strokeRect(-w * T, -d * T, 2 * w * T, 2 * d * T);
@@ -394,7 +407,9 @@ export function render(ctx, s, view = {}) {
   ctx.restore();
   if (s.perks.has('treasure')) for (const c of s.chests) if (!c.opened) { ctx.fillStyle = PALETTE.amber; ctx.beginPath(); ctx.arc(c.x * T, c.y * T, 0.3 * T, 0, 7); ctx.fill(); } // seen through the shadow
   if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
-  if (sv.locker?.phase !== 'in') drawSurvivor(ctx, s, reduced, T); // hidden in a locker
+  const an = !reduced && lockerAnim(s);
+  if (an) { ctx.globalAlpha = 1 - 0.75 * an.e; drawSurvivor(ctx, { ...s, survivor: { ...sv, x: an.x, y: an.y, dir: an.dir, vx: 0, vy: 0 } }, reduced, T); ctx.globalAlpha = 1; } // fades as the cabinet swallows him
+  else if (sv.locker?.phase !== 'in') drawSurvivor(ctx, s, reduced, T); // hidden in a locker
   ctx.restore();
 
   const hitAge = s.now - sv.lastHitAt;
