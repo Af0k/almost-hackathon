@@ -9,7 +9,8 @@ export const QUESTIONS = [
       "7",
       "12"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "Множення виконується раніше за додавання: y * 2 = 6, потім 2 + 6 = 8."
   },
   {
     "id": "q-print-len",
@@ -21,7 +22,8 @@ export const QUESTIONS = [
       "5",
       "Помилка"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "len(\"кіт\") рахує символи: їх 3, плюс 1 дає 4."
   },
   {
     "id": "q-floordiv",
@@ -33,7 +35,8 @@ export const QUESTIONS = [
       "4",
       "1"
     ],
-    "answer": 0
+    "answer": 0,
+    "explain": "// ділить націло й відкидає дробову частину: 10 // 3 = 3."
   },
   {
     "id": "q-mod",
@@ -45,7 +48,8 @@ export const QUESTIONS = [
       "2",
       "1"
     ],
-    "answer": 3
+    "answer": 3,
+    "explain": "% дає остачу від ділення: 10 = 3 * 3 + 1, остача 1."
   },
   {
     "id": "q-str-mul",
@@ -57,7 +61,8 @@ export const QUESTIONS = [
       "aaabbb",
       "Помилка"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "Рядок, помножений на число, повторюється стільки разів: \"ab\" три рази."
   },
   {
     "id": "q-append",
@@ -69,7 +74,8 @@ export const QUESTIONS = [
       "4",
       "Помилка"
     ],
-    "answer": 2
+    "answer": 2,
+    "explain": "append додає один елемент у кінець списку: було 3, стало 4."
   },
   {
     "id": "q-slice",
@@ -81,7 +87,8 @@ export const QUESTIONS = [
       "ytho",
       "yt"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "Зріз s[1:4] бере символи з індексами 1, 2, 3 (кінець не входить): y, t, h."
   },
   {
     "id": "q-pow",
@@ -93,7 +100,8 @@ export const QUESTIONS = [
       "9",
       "5"
     ],
-    "answer": 0
+    "answer": 0,
+    "explain": "** це піднесення до степеня: 2 * 2 * 2 = 8."
   },
   {
     "id": "q-range-end",
@@ -105,7 +113,8 @@ export const QUESTIONS = [
       "012",
       "0 1 2"
     ],
-    "answer": 2
+    "answer": 2,
+    "explain": "range(3) дає 0, 1, 2 (без 3), а end=\"\" прибирає перенос рядка між ними."
   },
   {
     "id": "q-sorted",
@@ -117,7 +126,8 @@ export const QUESTIONS = [
       "2",
       "[1, 2, 3]"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "sorted повертає новий відсортований список [1, 2, 3], а [0] бере перший елемент."
   },
   {
     "id": "q-dict-key",
@@ -129,7 +139,8 @@ export const QUESTIONS = [
       "None",
       "1"
     ],
-    "answer": 0
+    "answer": 0,
+    "explain": "Ключа \"b\" у словнику нема, тому d[\"b\"] кидає KeyError. Без помилки працює d.get(\"b\")."
   },
   {
     "id": "q-truediv",
@@ -141,7 +152,8 @@ export const QUESTIONS = [
       "4",
       "3.0"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "/ завжди ділить «по-справжньому» й повертає float: 7 / 2 = 3.5."
   },
   {
     "id": "q-str-immutable",
@@ -153,7 +165,8 @@ export const QUESTIONS = [
       "x",
       "Помилка"
     ],
-    "answer": 3
+    "answer": 3,
+    "explain": "Рядки в Python незмінні: s[0] = \"x\" кидає TypeError."
   },
   {
     "id": "q-alias",
@@ -165,7 +178,8 @@ export const QUESTIONS = [
       "[4]",
       "Помилка"
     ],
-    "answer": 0
+    "answer": 0,
+    "explain": "ys = xs не копіює список, а дає йому друге ім'я. append через ys змінює той самий список."
   },
   {
     "id": "q-bool-empty",
@@ -177,7 +191,8 @@ export const QUESTIONS = [
       "0",
       "None"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "Порожній рядок вважається хибним, тому bool(\"\") дає False."
   },
   {
     "id": "q-range-len",
@@ -189,7 +204,8 @@ export const QUESTIONS = [
       "5",
       "7"
     ],
-    "answer": 2
+    "answer": 2,
+    "explain": "range(2, 7) дає 2, 3, 4, 5, 6: п'ять чисел, бо 7 не входить."
   },
   {
     "id": "q-accum",
@@ -201,7 +217,8 @@ export const QUESTIONS = [
       "10",
       "7"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "range(1, 4) дає 1, 2, 3, а сума 1 + 2 + 3 = 6."
   },
   {
     "id": "q-count",
@@ -213,7 +230,8 @@ export const QUESTIONS = [
       "3",
       "4"
     ],
-    "answer": 1
+    "answer": 1,
+    "explain": "lower() робить \"hello\", у ньому дві літери l."
   },
   {
     "id": "q-scope",
@@ -225,7 +243,8 @@ export const QUESTIONS = [
       "15",
       "Помилка"
     ],
-    "answer": 0
+    "answer": 0,
+    "explain": "x = 5 усередині функції створює нову локальну змінну. Глобальна x лишається 10."
   },
   {
     "id": "q-int-add",
@@ -237,6 +256,7 @@ export const QUESTIONS = [
       "15",
       "Помилка"
     ],
-    "answer": 2
+    "answer": 2,
+    "explain": "int перетворює рядки на числа, тому це 12 + 3 = 15, а не склеювання рядків."
   }
 ];

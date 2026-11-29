@@ -208,10 +208,17 @@ export function showQuiz(q) {
   const done = new Promise((resolve) => { finish = resolve; });
   el.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (b) { el.remove(); finish(Number(b.dataset.i) === q.answer); }
+    if (!b) return;
+    if (b.dataset.ok !== undefined) { el.remove(); return; }
+    const ok = Number(b.dataset.i) === q.answer;
+    finish(ok);
+    if (ok) { el.remove(); return; }
+    // wrong: the noise already went off; leave the right answer and why on screen for a moment
+    el.querySelector(".box").innerHTML = `<h2>Неправильно</h2><pre>${esc(q.code)}</pre><p>Правильна відповідь: <b>${esc(q.options[q.answer])}</b></p><p>${esc(q.explain ?? "")}</p><div class="row"><button type="button" data-ok>Зрозуміло</button></div>`;
+    setTimeout(() => el.remove(), 8000);
   });
   el.querySelector("button").focus();
-  return { done, setLeft: (sec) => { el.querySelector(".t").textContent = sec; }, cancel: () => el.remove() };
+  return { done, setLeft: (sec) => { el.querySelector(".t").textContent = sec; }, cancel: () => el.remove(), isOpen: () => el.isConnected };
 }
 
 // tutorial panel at the top: step N of M, what to do, skip / exit
@@ -237,10 +244,11 @@ export function showTutorDone(onMenu) {
   b.focus();
 }
 
-export function showEnd(status, onRestart, onMenu) {
+export function showEnd(status, onRestart, onMenu, sum) {
   const won = status === "won";
+  const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
   const el = overlay(
-    `<h2>${won ? "Ти втік!" : "Тебе спіймали"}</h2><div class="row"><button type="button">Грати знову</button><button type="button">Меню</button></div>`
+    `<h2>${won ? "Ти втік!" : "Тебе спіймали"}</h2>${sum ? `<p>Час: ${mmss(sum.time)} · Генератори: ${sum.gens} з ${sum.need} · Ударів отримано: ${sum.hits}</p>` : ""}<div class="row"><button type="button">Грати знову</button><button type="button">Меню</button></div>`
   );
   const [again, menu] = el.querySelectorAll("button");
   again.onclick = () => { el.remove(); onRestart(); };

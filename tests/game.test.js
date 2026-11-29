@@ -652,3 +652,15 @@ test('flashlight chain: blinding again while he is still blind, timed from the n
   run2(g, F, 1.0); assert.equal(events(g, 'blind').length, 2);
   assert.ok(Math.abs(g.hunter.blindUntil - g.now - 2.5) < 0.1);
 });
+
+test('every quiz question explains its answer', () => {
+  for (const q of QUESTIONS) assert.ok(q.explain?.length > 10, `${q.id}: explain`);
+});
+
+test('hits taken are counted for the end-of-match summary', () => {
+  const g = mk(); assert.equal(g.hitsTaken, 0); const h = g.hunter;
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 };
+  for (let i = 0; i < 400 && !events(g, 'hit').length; i++) step(g, idle, 0.05);
+  assert.equal(g.hitsTaken, 1);
+});
+import { QUESTIONS } from '../data/questions.js';

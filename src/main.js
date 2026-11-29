@@ -19,6 +19,7 @@ const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
 let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'medium';
+let explain = null; // the quiz panel left open with the explanation after a wrong answer
 let tutor = null, panel = null; // tutorial: its steps and the top panel
 let training = null, trainSeq = 0, trainEnd; // training: the task open in the editor; trainSeq voids runs started for an earlier opening
 let solved; // training tasks passed, kept across reloads
@@ -154,15 +155,17 @@ async function askQuiz(q) {
   const ok = await h.done;
   if (shownQuiz?.h !== h) return;
   shownQuiz = null;
+  if (!ok) explain = h;
   if (state.quiz === q) answerQuiz(state, ok);
   if (openGen) editor.focus();
 }
 
 // the overlay follows state.quiz: closes on match end / restart / timeout, timer from game time
 function syncQuiz() {
+  if (explain && (!explain.isOpen() || state.status !== 'playing')) { explain.cancel(); explain = null; }
   if (shownQuiz && (shownQuiz.q !== state.quiz || state.status !== 'playing')) { shownQuiz.h.cancel(); shownQuiz = null; if (openGen && state.status === 'playing') editor.focus(); }
   if (shownQuiz) shownQuiz.h.setLeft(Math.ceil(state.quiz.until - state.now));
-  else if (state.quiz && state.status === 'playing') askQuiz(state.quiz);
+  else if (state.quiz && state.status === 'playing' && !explain) askQuiz(state.quiz); // the tutorial's next question waits for the explanation
 }
 
 function frame(t) {
@@ -181,7 +184,7 @@ function frame(t) {
   } else if (tutor) tutorTick();
   else if (!ended) {
     ended = true; editor.close(); sound.tick(state); // the killing hit still sounds
-    showEnd(state.status, () => start(difficulty), menu);
+    showEnd(state.status, () => start(difficulty), menu, { time: state.now, gens: state.gens.filter((g) => g.fixed).length, need: CONFIG.GENS_REQUIRED, hits: state.hitsTaken });
   }
   syncQuiz();
   render(ctx, state, { debug, reducedMotion: reduceMq.matches });
