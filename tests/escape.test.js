@@ -142,3 +142,15 @@ test('render: lever box lights 0..3 red lamps at 1/3, 2/3, full; leaves part whi
   a.open = true; draw(); assert.equal(leaves(), shut - 2, 'open: no leaves left');
   b.progress = 0; draw(); assert.ok(rects.some((r) => r[0] === '#6bd68a'), 'exit line');
 });
+
+test('gate: a hunter who sees newly lit lever lamps goes to check that lever; the same lamps again do not pull him', () => {
+  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); const gt = g.gates[0];
+  at(g, { x: 46.5, y: 1.5 }); // far away, unseen
+  Object.assign(g.hunter, { x: gt.lever.x + 4, y: gt.lever.y, state: 'patrol', target: null });
+  gt.progress = CONFIG.GATE_OPEN_TIME / 3 + 0.1; // one lamp lit
+  step(g, idle, 0.05);
+  assert.equal(g.hunter.state, 'investigate');
+  assert.ok(Math.hypot(g.hunter.target.x - gt.lever.x, g.hunter.target.y - gt.lever.y) < 0.01);
+  Object.assign(g.hunter, { state: 'patrol', target: null }); step(g, idle, 0.05);
+  assert.notEqual(g.hunter.state, 'investigate', 'already seen');
+});

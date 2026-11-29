@@ -318,6 +318,13 @@ function update(h, world, now, dt, rng) {
   const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);
 
   for (const g of world.gens) if (g.stage >= 1 && !h.knownGens.has(g.id) && seesGen(h, g, map)) h.knownGens.add(g.id);
+  for (const q of world.gates ?? []) { // newly lit lever lamps he can see: someone was just there (DBD), he goes to check
+    const lit = q.slideStart == null ? Math.floor((3 * q.progress) / CONFIG.GATE_OPEN_TIME + 1e-6) : 0;
+    if (lit > ((h.seenLamps ??= {})[q.id] ?? 0) && seesGen(h, q.lever, map)) {
+      h.seenLamps[q.id] = lit;
+      if (h.state !== 'chase' && !h.opening) { h.state = 'investigate'; h.target = { x: q.lever.x, y: q.lever.y }; h.stateUntil = null; h.breakUntil = null; }
+    }
+  }
 
   let sees = canSee(h, s, map);
   if (sees && h.state !== 'chase' && now < h.ignoreUntil && dist(h, s) > CONFIG.CHASE_GIVE_UP_NEAR) sees = false; // just gave up on him
