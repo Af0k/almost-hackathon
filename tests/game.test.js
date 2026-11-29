@@ -735,3 +735,12 @@ test('a flick of the light does not bait an early lunge: only when nearly blind 
     assert.equal(!!h.lunge, want, `flashT ${flashT}`);
   }
 });
+
+test('Shift makes a quick action at once (author): a vault from a standstill with Shift held is medium, not slow; fast still needs the run-up', () => {
+  const g = vaultGame(); g.survivor.runup = 0;
+  step(g, { ...idle, run: true, vault: true }, 0.05);
+  assert.equal(g.survivor.vault.kind, 'medium');
+  const w = vaultGame(); w.survivor.runup = 0;
+  step(w, { ...idle, vault: true }, 0.05);
+  assert.equal(w.survivor.vault.kind, 'slow', 'no Shift: slow');
+});

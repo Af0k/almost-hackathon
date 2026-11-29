@@ -237,7 +237,7 @@ test('fast vault keeps momentum for a moment after the body hits the window', ()
     return s.vault?.kind;
   };
   assert.equal(kindAfter(0.1), 'fast');
-  assert.equal(kindAfter(0.5), 'slow');
+  assert.equal(kindAfter(0.5), 'medium'); // the momentum is gone, Shift is still held: medium (author)
 });
 
 // vault zone: depth 1.5 along the crossing axis, side 1.0 along the wall; body snaps to the sill first

@@ -263,3 +263,10 @@ test('a moan from inside a locker: the hunter within earshot opens that locker a
   run(g, 5);
   assert.equal(g.status, 'lost');
 });
+
+test('locker: Shift held at the door makes it a fast (loud) entry at once, no run needed (author)', () => {
+  const g = mk(true);
+  step(g, { ...E, run: true }, 0.05);
+  assert.equal(g.survivor.locker.until - g.survivor.locker.start, CONFIG.LOCKER_ENTER_FAST);
+  assert.equal(g.noises.at(-1).radius, Infinity);
+});
