@@ -588,6 +588,18 @@ test('impatience: each side switch at the pallet re-rolls, pressure likelier per
   assert.equal(go(CONFIG.PALLET_PRESSURE_CHANCE + CONFIG.PALLET_IMPATIENCE + 0.01), 'respect');
 }));
 
+test('a side switch at the pallet: he stands HUNTER_READ_DELAY before acting on it', instant(() => {
+  const { h, world } = mk(['####################', '#.........P........#', '####################'], 6.5, 1.5, 11.5, 1.5);
+  chaseAt(h, world.survivor);
+  let now = 0;
+  for (; now < 0.3; now += 0.05) updateHunter(h, world, now, 0.05, () => 0.5);
+  world.survivor.x = 9.7; const t0 = now, x0 = h.x;
+  for (; now < t0 + CONFIG.HUNTER_READ_DELAY - 0.05; now += 0.05) updateHunter(h, world, now, 0.05, () => 0.9);
+  assert.equal(h.x, x0, 'stood while reading');
+  for (; now < t0 + CONFIG.HUNTER_READ_DELAY + CONFIG.HUNTER_READ_SPREAD + 0.3; now += 0.05) updateHunter(h, world, now, 0.05, () => 0.9);
+  assert.ok(h.x > x0 + 0.1, `moves after: ${h.x}`);
+}));
+
 test('pressureBonus (easy) makes pressure likelier at a standing pallet', () => {
   const go = (bonus) => {
     const { h, world } = mk(['####################', '#.........P........#', '####################'], 6.5, 1.5, 11.5, 1.5);

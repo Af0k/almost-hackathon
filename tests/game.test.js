@@ -577,6 +577,6 @@ test('easy: no flashlight blind and no remembered noise before he appears', () =
 test('easy: hunter walks 8 % slower, trick is always plain; normal unchanged', () => {
   const e = mk({ difficulty: 'easy' }).hunter, n = mk().hunter;
   assert.equal(e.speedMult, CONFIG.EASY_SPEED_MULT); assert.deepEqual(e.tricks, { plain: 1 });
-  assert.equal(e.pressureBonus, CONFIG.EASY_PALLET_PRESSURE_BONUS); assert.equal(n.pressureBonus ?? 0, 0);
+  assert.equal(e.pressureBonus, CONFIG.EASY_PALLET_PRESSURE_BONUS); assert.equal(n.pressureBonus ?? 0, 0); assert.equal(e.readBonus, CONFIG.EASY_READ_BONUS);
   assert.equal(n.speedMult ?? 1, 1); assert.equal(mk().hunterAt, 0);
 });

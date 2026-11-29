@@ -109,7 +109,7 @@ function livePallet(h, map, s, now, rng) {
   if (!p) { h.palletRoll = null; h.respectSince = null; return null; }
   const k = isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y', side = Math.sign(s[k] - p[k]), r0 = h.palletRoll;
   if (r0?.key === p.key && r0.side && side && side !== r0.side) { // impatience: each side switch re-rolls, pressure likelier
-    r0.sw = (r0.sw ?? 0) + 1; if (rng() < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) + CONFIG.PALLET_IMPATIENCE * r0.sw) r0.kind = 'pressure';
+    r0.sw = (r0.sw ?? 0) + 1; h.readUntil = now + CONFIG.HUNTER_READ_DELAY + CONFIG.HUNTER_READ_SPREAD * rng() + (h.readBonus ?? 0); if (rng() < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) + CONFIG.PALLET_IMPATIENCE * r0.sw) r0.kind = 'pressure';
   }
   if (r0?.key === p.key && side) r0.side = side;
   if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
@@ -381,6 +381,7 @@ function update(h, world, now, dt, rng) {
       else if (r === 'arrived' && !known) startSearch(h, map, now, true); // nothing to see here: read the scratches at once, don't idle out CHASE_LOSE_TIME
     }
     const R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;
+    if (p && now < h.readUntil && !h.lunge) { Object.assign(h, from); h.vx = h.vy = h.pvx = h.pvy = 0; } // reading a side switch: he stands a moment
     if (hold && !h.lunge && cheb(h, p) < R && cheb(h, p) < cheb(from, p)) { // wait outside the stun zone, facing the survivor
       Object.assign(h, from); h.vx = h.vy = 0; h.vault = null; h.breaking = null;
       const m = dist(h, s); if (m > 1e-9) h.dir = { x: (s.x - h.x) / m, y: (s.y - h.y) / m };
