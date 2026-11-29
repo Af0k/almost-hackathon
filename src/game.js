@@ -12,7 +12,7 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity, lastLockerNoiseAt: -Infinity,
-    exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
+    exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
   s.hunterAt = 0;
   if (difficulty === 'easy') { s.hunterAt = CONFIG.EASY_HUNTER_DELAY; s.hunter.speedMult = CONFIG.EASY_SPEED_MULT; s.hunter.tricks = { plain: 1 }; s.hunter.pressureBonus = CONFIG.EASY_PALLET_PRESSURE_BONUS; s.hunter.readBonus = CONFIG.EASY_READ_BONUS; s.hunter.giveUpTime = CONFIG.EASY_CHASE_GIVE_UP; s.hunter.reaction = CONFIG.EASY_HUNTER_REACTION; s.hunter.guessChance = 0; s.hunter.baitChance = 0; } // predictable: no pallet feints either
   if (difficulty === 'medium') { s.hunter.tricks = { plain: 1 }; s.hunter.baitChance = 0; s.hunter.reaction = CONFIG.MEDIUM_HUNTER_REACTION; s.hunter.guessChance = 0; } // predictable, but no debuffs
@@ -185,7 +185,7 @@ export function step(s, input, dt) {
   const hush = v && v.start === s.now && v.kind === 'fast' && s.perks.has('quietVault') && s.now - s.quietVaultAt >= CONFIG.QUIET_VAULT_COOLDOWN;
   if (hush) s.quietVaultAt = s.now;
   if (v && v.start === s.now && !hush) {
-    if (v.kind === 'fast') { emitNoise(s, s.survivor, 0, Infinity, 'lastFastVaultAt'); s.revealAt = s.now; s.events.push({ type: 'reveal' }); } // loud: the hunter learns the exact spot
+    if (v.kind === 'fast') { emitNoise(s, s.survivor, 0, Infinity, 'lastFastVaultAt'); } // loud: the hunter learns the exact spot
     else if (v.kind === 'medium') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
   }
 

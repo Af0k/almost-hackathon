@@ -24,7 +24,6 @@ export const CONFIG = {
   VAULT_FAST_RUNUP: 1.0, // tiles: run-up already run toward the window + the auto-approach to the sill
   VAULT_NOISE_RADIUS: 12,
   VAULT_NOISE_ERROR: 1,
-  REVEAL_SHOW_TIME: 1.5,
   VAULT_TIME_HUNTER: 1.7,
   VAULT_ZONE_DEPTH: 1.5, // vault zone: max distance from a window / dropped pallet along the crossing axis
   VAULT_ZONE_SIDE: 1.0, // ... and along the wall

@@ -12,7 +12,6 @@ const SOUNDS = {
   vaultMedium: [['noise', 900, 300, 0, 0.3, 0.5], ['square', 140, 60, 0, 0.3, 0.4], ['sine', 90, 45, 0, 0.3, 0.5]],
   vaultSlow: [['noise', 900, 300, 0, 0.3, 0.2], ['sine', 90, 45, 0, 0.3, 0.2]],
   hunterVault: [['noise', 700, 250, 0, 0.35, 0.9], ['square', 110, 50, 0, 0.35, 0.7], ['sine', 80, 40, 0, 0.35, 0.9]],
-  reveal: [['sawtooth', 700, 350, 0, 0.4, 0.4], ['sine', 1400, 700, 0, 0.3, 0.3]],
   stage: [['square', 523, 523, 0, 0.12, 0.3], ['square', 784, 784, 0.12, 0.3, 0.3]],
   chest: [['square', 220, 180, 0, 0.15, 0.3], ['noise', 1500, 800, 0.1, 0.2, 0.3]],
   quizOk: [['triangle', 660, 660, 0, 0.1, 0.4], ['triangle', 990, 990, 0.1, 0.25, 0.4]], // a short rising chime, the opposite of failBang

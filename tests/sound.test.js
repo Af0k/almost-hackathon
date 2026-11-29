@@ -14,10 +14,10 @@ test('beatInterval: none beyond the terror radius, faster when closer', () => {
   assert.ok(beatInterval(5) < beatInterval(12));
 });
 
-test('each vault kind, reveal, hunterVault and palletDrop play their own sound', () => {
+test('each vault kind, hunterVault and palletDrop play their own sound', () => {
   const { played, sound } = rig();
-  sound.tick(mk(30, [{ type: 'vault', kind: 'fast' }, { type: 'vault', kind: 'medium' }, { type: 'vault', kind: 'slow' }, { type: 'reveal' }, { type: 'hunterVault' }, { type: 'palletDrop' }]));
-  assert.deepEqual(played, ['vaultFast', 'vaultMedium', 'vaultSlow', 'reveal', 'hunterVault', 'palletDrop']);
+  sound.tick(mk(30, [{ type: 'vault', kind: 'fast' }, { type: 'vault', kind: 'medium' }, { type: 'vault', kind: 'slow' }, { type: 'hunterVault' }, { type: 'palletDrop' }]));
+  assert.deepEqual(played, ['vaultFast', 'vaultMedium', 'vaultSlow', 'hunterVault', 'palletDrop']);
 });
 
 test('events map to sounds and are drained', () => {

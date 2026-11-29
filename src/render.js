@@ -222,17 +222,6 @@ function drawExhaustion(ctx, s, W) {
   ctx.fillStyle = PALETTE.bone; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(Math.ceil(s.exhaustLeft), cx, cy + 18); ctx.lineWidth = 1;
 }
 
-// loud fast vault: red ring around the survivor (not when reduced) + text under the exhaustion badge
-function drawReveal(ctx, s, cam, T, reduced, W) {
-  const age = s.now - s.revealAt;
-  if (age < 0 || age >= CONFIG.REVEAL_SHOW_TIME) return;
-  if (!reduced) {
-    ctx.strokeStyle = `rgba(255,50,40,${1 - age / CONFIG.REVEAL_SHOW_TIME})`; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc((s.survivor.x - cam.x) * T, (s.survivor.y - cam.y) * T, (0.5 + 2.5 * age / CONFIG.REVEAL_SHOW_TIME) * T, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
-  }
-  ctx.fillStyle = '#ff6b6b'; ctx.font = `bold 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Тебе засвітило!', W / 2, 92);
-}
-
 // pallet tile: standing = 0.9 x 0.3 upright board at one end of the gap (passable); dropped = 0.9 x 1.0 planks across the gap, cracked
 export function drawPallet(ctx, s, x, y, T, reduced) {
   const m = s.map, c = m.tiles[y][x];
@@ -450,6 +439,5 @@ export function render(ctx, s, view = {}) {
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
   }
   drawExhaustion(ctx, s, canvas.width);
-  drawReveal(ctx, s, cam, T, reduced, canvas.width);
   if (s.now - s.teamAt < CONFIG.TEAM_SHOW_TIME) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 18px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("Хтось полагодив етап генератора", canvas.width / 2, 120); }
 }
