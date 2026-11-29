@@ -547,14 +547,25 @@ test('pallet respect: survivor far from the pallet → walks through it', () => 
   assert.ok(over);
 });
 
-test('pallet respect ends at lunge range: he swings across a live pallet whatever the roll', () => {
+test('pallet respect ends at lunge range: he swings across a live pallet; pressing it he walks in instead (spec: mistakes A)', () => {
   const go = (r) => {
     const { h, world } = mk(['####################', '#.........P........#', '####################'], 9.3, 1.5, 11.0, 1.5);
     updateHunter(h, world, 0, 0.05, () => r);
     return !!h.lunge;
   };
-  assert.equal(go(0.1), true);
+  assert.equal(go(0.1), false); // 0.1: pressure
   assert.equal(go(0.9), true);
+});
+
+test('pressure through a standing pallet: he walks into the stun zone, no lunge until he is past it', () => {
+  const { h, world } = mk(['####################', '#.........P........#', '####################'], 7.5, 1.5, 11.5, 1.5);
+  const P = { x: 10.5, y: 1.5 }, roll = () => 0.1; // pressure
+  let inZone = false, lungedOutside = false;
+  for (let now = 0; now < 2 && !inZone; now += 0.05) {
+    updateHunter(h, world, now, 0.05, roll);
+    if (cheb(h, P) <= CONFIG.PALLET_STUN_RADIUS) inZone = true; else if (h.lunge) lungedOutside = true;
+  }
+  assert.ok(inZone && !lungedOutside, `in ${inZone} lunged ${lungedOutside}`);
 });
 
 test('hit over a dropped pallet: in lunge range he swings across it instead of walking around', () => {

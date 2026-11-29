@@ -109,7 +109,7 @@ function livePallet(h, map, s, now, rng) {
   if (!p) { h.palletRoll = null; h.respectSince = null; return null; }
   if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
     const r = rng();
-    h.palletRoll = { key: p.key, kind: r < CONFIG.PALLET_PRESSURE_CHANCE ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
+    h.palletRoll = { key: p.key, p, kind: r < CONFIG.PALLET_PRESSURE_CHANCE ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
   }
   if (h.palletRoll.kind === 'pressure' || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
   return p;
@@ -358,8 +358,9 @@ function update(h, world, now, dt, rng) {
     const hopped = Object.keys(h.hops).filter((key) => h.hops[key] >= CONFIG.PALLET_HOPS_TO_BREAK).map((key) => pal(...key.split(',').map(Number)));
     const kill = known && !walk && [...near, ...hopped].find((q) => q && dist(s, q) <= CONFIG.PALLET_LOOP_REACH &&
       (v?.key === q.key || Math.sign(h[q.ax] - q[q.ax]) * Math.sign(s[q.ax] - q[q.ax]) < 0));
+    const walkIn = h.palletRoll?.kind === 'pressure' && map.tiles[Math.floor(h.palletRoll.p.y)][Math.floor(h.palletRoll.p.x)] === 'P' && crosses(h, s, h.palletRoll.p); // pressing a standing pallet he walks into its zone, no lunge past the drop (DBD: he can be stunned)
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing)  && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
+    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
