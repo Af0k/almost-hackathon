@@ -86,3 +86,9 @@ test('tutorial: no random quiz', () => {
   assert.equal(s.quiz, null);
   assert.ok(CONFIG.QUIZ_CHANCE_PER_SEC > 0);
 });
+
+test('tutorial: a hunter put to sleep is no longer chasing (chase music stops)', () => {
+  const { s, t } = mk(); s.hunter.state = 'chase'; s.hunter.lastSeen = { x: s.survivor.x, y: s.survivor.y };
+  t.skip(); frame(s, t); // moving to a step without the hunt puts him to sleep
+  assert.notEqual(s.hunter.state, 'chase');
+});

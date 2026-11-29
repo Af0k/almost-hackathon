@@ -9,10 +9,10 @@ const nearest = (s, list) => list.slice().sort((a, b) => dist(a, s.survivor) - d
 const tilesOf = (s, ch) => s.map.tiles.flatMap((row, y) => [...row].flatMap((c, x) => c === ch ? [{ x: x + 0.5, y: y + 0.5 }] : []));
 const give = (s, kind, rarity = 0) => { s.survivor.item = { kind, rarity, charges: CONFIG.ITEM_CHARGES[kind][rarity] }; };
 
-// asleep: far away, stunned forever (update() returns before moving or swinging)
+// asleep: far away, stunned forever (update() returns before moving or swinging), not chasing (chase music follows the state)
 function sleep(s) {
   const h = s.hunter, p = [s.map.hunterSpawn, s.map.survivorSpawn].sort((a, b) => dist(b, s.survivor) - dist(a, s.survivor))[0];
-  Object.assign(h, { x: p.x, y: p.y, stunUntil: Infinity, lunge: null, opening: null, breaking: null, vault: null, blindUntil: -Infinity });
+  Object.assign(h, { x: p.x, y: p.y, stunUntil: Infinity, state: 'patrol', lastSeen: null, target: null, path: null, lunge: null, opening: null, breaking: null, vault: null, blindUntil: -Infinity });
 }
 
 // awake: a free tile ~8 tiles off (in sight if possible), and a noise on the survivor so he comes
