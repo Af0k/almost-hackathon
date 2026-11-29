@@ -122,6 +122,7 @@ test('hunter who watched a slow walk-in opens that locker: lost', () => {
 
 test('after an empty locker he searches on, not idles in investigate', () => {
   const g = mk(true); Object.assign(g.survivor, { x: 10.5, y: 3.5 });
+  g.hunter.face = g.hunter.dir = { x: -1, y: 0 }; // already facing the locker: turning round he would sweep the survivor
   g.hunter.opening = { lockerId: 'l0', until: null }; g.hunter.state = 'investigate'; g.hunter.target = { x: 5.5, y: 2.5 };
   for (let i = 0; i < 100 && g.hunter.opening; i++) step(g, idle, 0.05);
   assert.equal(g.hunter.state, 'search');

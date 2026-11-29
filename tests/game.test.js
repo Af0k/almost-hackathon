@@ -112,7 +112,7 @@ test('two hits -> lost', () => {
   const g = mk();
   const h = g.hunter;
   // place hunter next to survivor, facing, then step until two hits land
-  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 };
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = h.face = { x: -1, y: 0 };
   for (let i = 0; i < 400 && g.status === 'playing'; i++) step(g, idle, 0.05);
   assert.equal(g.status, "lost"); assert.equal(g.survivor.hits, 2);
 });
@@ -239,7 +239,7 @@ test('fast vault pulls a far hunter to the exact spot', () => {
 test('hunter lunging at a mid-vault survivor hits', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
   g.survivor.x = 3.5; g.survivor.y = 1.7;
-  g.hunter.x = 3.5; g.hunter.y = 3.4; g.hunter.dir = { x: 0, y: -1 }; g.hunter.stunUntil = 0.8; // idle (recovering) until the survivor is mid-window
+  g.hunter.x = 3.5; g.hunter.y = 3.4; g.hunter.dir = g.hunter.face = { x: 0, y: -1 }; g.hunter.stunUntil = 0.8; // idle (recovering) until the survivor is mid-window
   step(g, { ...idle, vault: true }, 0.05); // slow vault, 1.5 s
   while (g.now < 0.75) step(g, idle, 0.05);
   assert.equal(g.survivor.hits, 0);
@@ -283,7 +283,7 @@ test('moan every 3-5 s with a radius-6 noise; ironWill silences it, but not whil
 
 test('a hit pushes a hit event and sets lastHitAt', () => {
   const g = mk(); const h = g.hunter;
-  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 };
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = h.face = { x: -1, y: 0 };
   for (let i = 0; i < 400 && !events(g, 'hit').length; i++) step(g, idle, 0.05);
   assert.equal(events(g, 'hit').length, 1);
   assert.ok(g.survivor.lastHitAt > 0 && g.survivor.lastHitAt <= g.now);
@@ -292,7 +292,7 @@ test('a hit pushes a hit event and sets lastHitAt', () => {
 // ---- round 3, task 3: items in the game loop ----
 import { useToolbox, buggyLine } from '../src/game.js';
 const F = { ...idle, flash: true };
-const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 25.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = dir; g.hunter.stunUntil = Infinity; };
+const place = (g, hx, hy, dir = { x: -1, y: 0 }) => { g.survivor.x = 10.5; g.survivor.y = 25.5; g.survivor.dir = { x: 1, y: 0 }; g.hunter.x = hx; g.hunter.y = hy; g.hunter.dir = g.hunter.face = dir; g.hunter.stunUntil = Infinity; };
 const lamp = (g) => { g.survivor.item = { kind: 'flashlight', rarity: 0, charges: CONFIG.ITEM_CHARGES.flashlight[0] }; g.hunter.blindSkill = 0; return g; }; // easy: never looks away
 const run2 = (g, input, secs) => { for (let i = 0; i < Math.round(secs / 0.05); i++) step(g, input, 0.05); };
 
@@ -436,7 +436,7 @@ test('Мороз по шкірі: facing within 30 deg and 24 tiles, through wal
   g.hunter.x = 24.5; g.hunter.y = 16.5; g.hunter.face = { x: -1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, true);
   g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false);
   g.hunter.face = { x: -1, y: 0 }; g.hunter.x = 40.5; step(g, idle, 0.05); assert.equal(g.spineChill, false);
-  g.hunter.x = 24.5; g.hunter.dir = { x: -1, y: 0 }; g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false); // follows face, not dir
+  g.hunter.x = 24.5; g.hunter.dir = g.hunter.face = { x: -1, y: 0 }; g.hunter.face = { x: 1, y: 0 }; step(g, idle, 0.05); assert.equal(g.spineChill, false); // follows face, not dir
   const n = park(mk({ perks: [] })); n.survivor.x = 14.5; n.survivor.y = 16.5; n.hunter.x = 24.5; n.hunter.y = 16.5; n.hunter.face = { x: -1, y: 0 };
   step(n, idle, 0.05); assert.equal(n.spineChill, false);
 });
@@ -493,20 +493,20 @@ test('pathfinder: walk speed x1.2, a vault at walking speed stays slow', () => {
 
 test('hit through a window pushes hitWindow and hitFx; open hit pushes hit', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
-  g.survivor.x = 3.5; g.survivor.y = 1.7; g.hunter.x = 3.5; g.hunter.y = 3.1; g.hunter.dir = { x: 0, y: -1 };
+  g.survivor.x = 3.5; g.survivor.y = 1.7; g.hunter.x = 3.5; g.hunter.y = 3.1; g.hunter.dir = g.hunter.face = { x: 0, y: -1 };
   g.hunter.lunge = { until: 1 };
   step(g, idle, 0.05);
   assert.ok(events(g, 'hitWindow').length === 1 && !events(g, 'hit').length);
   assert.deepEqual(g.hitFx, { x: g.survivor.x, y: g.survivor.y, t: g.now, viaWindow: true });
   const o = mk({ rng: () => 0.5 });
-  o.survivor.x = 10.5; o.survivor.y = 25.5; o.hunter.x = 11.5; o.hunter.y = 25.5; o.hunter.dir = { x: -1, y: 0 }; o.hunter.lunge = { until: 1 };
+  o.survivor.x = 10.5; o.survivor.y = 25.5; o.hunter.x = 11.5; o.hunter.y = 25.5; o.hunter.dir = o.hunter.face = { x: -1, y: 0 }; o.hunter.lunge = { until: 1 };
   step(o, idle, 0.05);
   assert.equal(events(o, 'hit').length, 1);
 });
 
 test('a lunge start pushes exactly one swing', () => {
   const g = mk({ rng: () => 0.5 });
-  g.survivor.x = 10.5; g.survivor.y = 25.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 25.5; g.hunter.dir = { x: -1, y: 0 };
+  g.survivor.x = 10.5; g.survivor.y = 25.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 25.5; g.hunter.dir = g.hunter.face = { x: -1, y: 0 };
   let swings = 0, started = false;
   for (let i = 0; i < 6; i++) { step(g, idle, 0.05); swings += events(g, 'swing').length; g.events.length = 0; started ||= !!g.hunter.lunge; }
   assert.ok(started); assert.equal(swings, 1);
@@ -549,7 +549,7 @@ test('teammates: stops a regression', () => {
 
 test('a missed lunge pushes a miss sound event', () => {
   const g = mk({ rng: () => 0.5 });
-  g.survivor.x = 10.5; g.survivor.y = 25.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 25.5; g.hunter.dir = { x: -1, y: 0 };
+  g.survivor.x = 10.5; g.survivor.y = 25.5; g.hunter.x = 10.5 + CONFIG.LUNGE_RANGE - 0.1; g.hunter.y = 25.5; g.hunter.dir = g.hunter.face = { x: -1, y: 0 };
   let misses = 0;
   for (let i = 0; i < 30; i++) { if (g.hunter.lunge) g.survivor.x -= 0.4; step(g, idle, 0.05); misses += events(g, 'miss').length; g.events.length = 0; } // dodges away during the lunge
   assert.equal(misses, 1);
@@ -560,7 +560,7 @@ test('easy: hunter absent for 45 s, then acts', () => {
   const g = mk({ difficulty: 'easy', perks: ['spineChill'] });
   assert.equal(g.hunterAt, CONFIG.EASY_HUNTER_DELAY);
   const h = g.hunter;
-  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 }; h.face = { x: -1, y: 0 };
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = h.face = { x: -1, y: 0 }; h.face = { x: -1, y: 0 };
   const p = { x: h.x, y: h.y };
   while (g.now < CONFIG.EASY_HUNTER_DELAY - 0.1) {
     step(g, idle, 0.05);
@@ -660,7 +660,7 @@ test('every quiz question explains its answer', () => {
 
 test('hits taken are counted for the end-of-match summary', () => {
   const g = mk(); assert.equal(g.hitsTaken, 0); const h = g.hunter;
-  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = { x: -1, y: 0 };
+  h.x = g.survivor.x + 0.5; h.y = g.survivor.y; h.dir = h.face = { x: -1, y: 0 };
   for (let i = 0; i < 400 && !events(g, 'hit').length; i++) step(g, idle, 0.05);
   assert.equal(g.hitsTaken, 1);
 });
@@ -706,7 +706,7 @@ test('a stunned or breaking hunter cannot turn from the light: hard gets blinded
 test('backing off while lighting his face: medium/hard lunge in time and the blow lands; easy just gets blinded', () => {
   for (const [difficulty, want] of [['easy', 'blind'], ['medium', 'hit'], ['hard', 'hit']]) for (const seed of [1, 2, 3]) {
     const g = mk({ difficulty, rng: mulberry32(seed) }); g.hunterAt = 0; const sv = g.survivor, h = g.hunter;
-    sv.x = 24.5; sv.y = 26.5; h.x = 29.5; h.y = 26.5; h.dir = { x: -1, y: 0 };
+    sv.x = 24.5; sv.y = 26.5; h.x = 29.5; h.y = 26.5; h.dir = h.face = { x: -1, y: 0 };
     sv.item = { kind: 'flashlight', rarity: 0, charges: 99 };
     let first = null;
     for (let i = 0; i < 120 && !first; i++) {

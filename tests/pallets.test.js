@@ -9,7 +9,7 @@ const SPACE = { ...idle, vault: true };
 const mk = () => {
   const g = createGame({ map: parseMap(['#########', '#S..P..H#', '#########']), tasks: [], rng: () => 0.5 });
   g.survivor.x = 3.5; g.survivor.y = 1.5;
-  g.hunter.x = 7.5; g.hunter.y = 1.5; g.hunter.dir = { x: -1, y: 0 };
+  g.hunter.x = 7.5; g.hunter.y = 1.5; g.hunter.dir = g.hunter.face = { x: -1, y: 0 };
   g.hunter.stunUntil = Infinity; // parked unless a test wakes him
   return g;
 };

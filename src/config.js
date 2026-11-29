@@ -12,6 +12,9 @@ export const CONFIG = {
   EASY_PALLET_PRESSURE_BONUS: 0.15, // easy: likelier to press a standing pallet, so a drop stuns him more often
   EASY_HUNTER_DELAY: 45, // easy: s after the start before he exists on the map
   HUNTER_ACCEL_TIME: 0.25,
+  FLICK_MIN_DEG: 30, // a turn wider than this is a flick: after HUNTER_REACTION, in FLICK_TIME (x2 for 180 deg), easing out
+  FLICK_TIME: 0.12,
+  FACE_FOLLOW: 10, // 1/s: smaller turns ease in like a hand on a mouse
   HASTE_MULT: 1.5, // 150 % (DBD Sprint Burst); runs and walks
   HASTE_TIME: 1.8,
   HIT_RECOVERY: 2.7,
@@ -177,5 +180,5 @@ export const CONFIG = {
   HEARTBEAT_FAST: 0.4,
   MASTER_VOLUME: 0.5,
   HUNTER_LIGHT_SPREAD_DEG: 40,
-  HUNTER_LIGHT_MULT: 1.4, // light length = LUNGE_RANGE x this (author: a bit longer than the lunge, it fades out at the tip)
+  HUNTER_LIGHT_MULT: 1.54, // light length = LUNGE_RANGE x this (author: a bit longer than the lunge, it fades out at the tip; +10 % after playtest)
 };

@@ -262,16 +262,37 @@ export function blindHunter(h, map, from, now, until, rng = Math.random) {
 }
 
 // the light points where he walks, except while he hides it from a survivor who cannot see him; a vault locks it over the sill (DBD)
-function look(h, s, map, now = 0) {
+function look(h, s, map, now = 0, dt = 0) {
   if (h.state !== 'chase') h.trick = null;
   const v = h.vault, vm = v && dist(v.from, v.to);
-  if (vm > 1e-9) { h.face = { x: (v.to.x - v.from.x) / vm, y: (v.to.y - v.from.y) / vm }; return; }
+  if (vm > 1e-9) { h.face = { x: (v.to.x - v.from.x) / vm, y: (v.to.y - v.from.y) / vm }; h.flick = null; return; }
   const b = h.breaking, bm = b && dist(h, b);
-  if (bm > 1e-9) { h.face = h.dir = { x: (b.x - h.x) / bm, y: (b.y - h.y) / bm }; return; } // chops facing the pallet
-  const m = dist(h, s);
-  if (now < (h.lookAwayUntil ?? -1) && m > 1e-9) { h.face = { x: (h.x - s.x) / m, y: (h.y - s.y) / m }; return; } // turned from the flashlight
-  h.face = h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
+  if (bm > 1e-9) { h.face = h.dir = { x: (b.x - h.x) / bm, y: (b.y - h.y) / bm }; h.flick = null; return; } // chops facing the pallet
+  const m = dist(h, s), away = now < (h.lookAwayUntil ?? -1) && m > 1e-9; // turned from the flashlight
+  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : h.dir;
+  turnFace(h, want, now, dt, away);
 }
+
+const ang = (v) => Math.atan2(v.y, v.x), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// like a human with a mouse (author): a big turn is a flick after his reaction, fast and easing into the aim; a small one is a smooth follow
+function turnFace(h, want, now, dt, quick) {
+  const cur = ang(h.face ?? want), wa = ang(want), gap = wrap(wa - cur);
+  if (h.flick) {
+    const k = Math.min(1, (now - h.flick.t) / h.flick.dur), a = h.flick.a + wrap(wa - h.flick.a) * (1 - (1 - k) ** 3); // ease-out, the aim follows what he wants now
+    h.face = { x: Math.cos(a), y: Math.sin(a) };
+    if (k >= 1) h.flick = null;
+    return;
+  }
+  if (Math.abs(gap) > CONFIG.FLICK_MIN_DEG * Math.PI / 180) {
+    h.flickWant ??= now;
+    if (quick || now - h.flickWant >= (h.reaction ?? CONFIG.HUNTER_REACTION) - 1e-9) { h.flick = { a: cur, t: now, dur: CONFIG.FLICK_TIME * (1 + Math.abs(gap) / Math.PI) }; h.flickWant = null; }
+    return; // until then he still looks the old way
+  }
+  h.flickWant = null;
+  const a = cur + gap * Math.min(1, CONFIG.FACE_FOLLOW * dt);
+  h.face = { x: Math.cos(a), y: Math.sin(a) };
+}
+
 
 // he acts on the survivor as seen HUNTER_REACTION ago (a human's reaction); world.survivorNow is the real one, for judging hits
 export function updateHunter(h, world, now, dt, rng) {
@@ -282,7 +303,7 @@ export function updateHunter(h, world, now, dt, rng) {
   world = { ...world, survivor: seen, survivorNow: world.survivor };
   look(h, world.survivor, world.map, now);
   const had = h.vault, events = update(h, world, now, dt, rng);
-  look(h, world.survivor, world.map, now);
+  look(h, world.survivor, world.map, now, dt);
   if (h.vault && !had) events.push({ type: 'hunterVault' });
   return events;
 }
@@ -418,7 +439,7 @@ function update(h, world, now, dt, rng) {
       h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now;
     }
     if (h.trick && (walk || d > CONFIG.LOOP_RADIUS || now - h.lastSeenAt > 1)) { // the loop is over
-      if (h.trick.kind === 'hide' && walk && d <= CONFIG.LUNGE_RANGE) { h.face = { x: (s.x - h.x) / d, y: (s.y - h.y) / d }; sees = canSee(h, s, map); } // ambush: light on him at once
+      if (h.trick.kind === 'hide' && walk && d <= CONFIG.LUNGE_RANGE) h.flick = { a: ang(h.face ?? h.dir), t: now, dur: CONFIG.FLICK_TIME * 1.5 }; // ambush: a planned flick onto him, no reaction to wait
       h.trick = null;
     }
     const known = sees || heard;

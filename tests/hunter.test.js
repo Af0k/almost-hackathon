@@ -120,11 +120,11 @@ test('lunge: hits through a window, not through a wall', () => {
   // survivor on the far side of a window tile, 1.0 away through it: sight ignores W, so hit
   const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 2.5);
   w.world.map.tiles[1][1] = '#'; w.world.map.tiles[1][3] = '#'; w.world.map.tiles[3][1] = '#'; w.world.map.tiles[3][3] = '#';
-  w.h.dir = { x: 0, y: 1 };
+  w.h.dir = w.h.face = { x: 0, y: 1 };
   assert.ok(run(w.h, w.world, 0, 0.6).ev.some((e) => e.type === 'hit'));
   // survivor behind a wall at distance <= 1.0: the wall blocks the blow
   const c = mk(['#####', '#.#.#', '#.#.#', '#.#.#', '#####'], 1.9, 2.5, 2.9, 2.5); // survivor 1.0 away behind a thin wall
-  c.h.dir = { x: 1, y: 0 };
+  c.h.dir = c.h.face = { x: 1, y: 0 };
   c.h.lunge = { until: 0.5 };
   const { ev } = run(c.h, c.world, 0, 0.6);
   assert.ok(ev.some((e) => e.type === 'miss') && !ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
@@ -141,7 +141,7 @@ test('lunge: chasing a survivor who runs straight away at SURVIVOR_SPEED lands a
 test('direct chase: straight line to a visible survivor', () => {
   const rows = ['#'.repeat(12), ...Array(6).fill('#' + '.'.repeat(10) + '#'), '#'.repeat(12)];
   const { h, world } = mk(rows, 1.5, 1.5, 6.5, 4.5);
-  h.dir = { x: 5 / Math.hypot(5, 3), y: 3 / Math.hypot(5, 3) };
+  h.dir = h.face = { x: 5 / Math.hypot(5, 3), y: 3 / Math.hypot(5, 3) };
   updateHunter(h, world, 0, 0.05, rng);
   const dx = h.x - 1.5, dy = h.y - 1.5;
   assert.ok(dx > 0 && Math.abs(dx / dy - 5 / 3) < 0.01, `${dx},${dy}`);
@@ -227,7 +227,7 @@ test('unreachable gen with a reachable one: still walks around', () => {
 test('hunter vaults a window in 1.7 s', () => {
   const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 99, 99, { noises: [{ x: 2.5, y: 3.5, t: 0.01, radius: Infinity }] });
   world.map.tiles[1][1] = '#'; world.map.tiles[1][3] = '#'; world.map.tiles[3][1] = '#'; world.map.tiles[3][3] = '#';
-  h.dir = { x: 0, y: 1 };
+  h.dir = h.face = { x: 0, y: 1 };
   let started = null, ended = null;
   run(h, world, 0, 4, 0.05, (now) => {
     if (h.vault && started === null) started = now;
@@ -241,7 +241,7 @@ test('hunter vaults a window in 1.7 s', () => {
 test('hunter vault start pushes exactly one hunterVault event', () => {
   const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 99, 99, { noises: [{ x: 2.5, y: 3.5, t: 0.01, radius: Infinity }] });
   world.map.tiles[1][1] = '#'; world.map.tiles[1][3] = '#'; world.map.tiles[3][1] = '#'; world.map.tiles[3][3] = '#';
-  h.dir = { x: 0, y: 1 };
+  h.dir = h.face = { x: 0, y: 1 };
   assert.equal(run(h, world, 0, 4).ev.filter((e) => e.type === 'hunterVault').length, 1);
 });
 
@@ -256,7 +256,7 @@ test('a noise landing on a window tile does not trap the hunter inside the windo
 test('lunge hits a survivor standing behind a window within hit range of the window', () => {
   const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 3.3);
   w.world.map.tiles[1][1] = '#'; w.world.map.tiles[1][3] = '#'; w.world.map.tiles[3][1] = '#'; w.world.map.tiles[3][3] = '#';
-  w.h.dir = { x: 0, y: 1 };
+  w.h.dir = w.h.face = { x: 0, y: 1 };
   w.h.lunge = { until: CONFIG.LUNGE_TIME };
   assert.ok(run(w.h, w.world, 0, 2).ev.some((e) => e.type === 'hit'));
   assert.ok(w.h.y < 2, 'hunter body stays on its side of the window');
@@ -359,12 +359,12 @@ test('search follows a visible scratch mark; an expired mark (not in the list) i
 
 test('recovery: walks at 25% speed, no lunge, lunges again afterwards', () => {
   const rows = ['#'.repeat(20), ...Array(3).fill('#' + '.'.repeat(18) + '#'), '#'.repeat(20)];
-  const a = mk(rows, 1.5, 2.5, 9.5, 2.5); a.h.recoverUntil = 5; a.h.dir = { x: 1, y: 0 };
+  const a = mk(rows, 1.5, 2.5, 9.5, 2.5); a.h.recoverUntil = 5; a.h.dir = a.h.face = { x: 1, y: 0 };
   run(a.h, a.world, 0, 0.5); const x0 = a.h.x; // inertia warm-up
   run(a.h, a.world, 0.5, 1);
   const dx = a.h.x - x0;
   assert.ok(dx > 0.9 && dx < 1.2, dx);
-  const b = mk(rows, 1.5, 2.5, 3.5, 2.5); b.h.recoverUntil = 2; b.h.dir = { x: 1, y: 0 };
+  const b = mk(rows, 1.5, 2.5, 3.5, 2.5); b.h.recoverUntil = 2; b.h.dir = b.h.face = { x: 1, y: 0 };
   const r = run(b.h, b.world, 0, 1.9);
   assert.equal(r.ev.length, 0); assert.equal(b.h.lunge, null);
   assert.ok(run(b.h, b.world, 1.9, 1).ev.some((e) => e.type === 'hit'));
@@ -373,7 +373,7 @@ test('recovery: walks at 25% speed, no lunge, lunges again afterwards', () => {
 test('recovery: the only way is through a window or dropped pallet: stops at it, acts right after', () => {
   for (const ch of ['W', 'D']) {
     const { h, world } = mk(['#######', '#..' + ch + '..#', '#######'], 1.5, 1.5, 5.5, 1.5);
-    h.recoverUntil = 4; h.dir = { x: 1, y: 0 };
+    h.recoverUntil = 4; h.dir = h.face = { x: 1, y: 0 };
     run(h, world, 0, 3.9, 0.05);
     assert.equal(h.vault, null); assert.equal(h.breaking, null); assert.ok(h.x < 3);
     run(h, world, 3.9, 0.3, 0.05);
@@ -410,7 +410,7 @@ test('recovery: a long way round: he waits at the window or pallet', () => {
 
 test('hit through a window is viaWindow; in the open it is not; recovery fields set', () => {
   const w = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 2.5, 2.5);
-  w.h.dir = { x: 0, y: 1 };
+  w.h.dir = w.h.face = { x: 0, y: 1 };
   const hw = run(w.h, w.world, 0, CONFIG.LUNGE_TIME + 0.1).ev.find((e) => e.type === 'hit');
   assert.equal(hw.viaWindow, true); assert.equal(w.h.bloody, true); assert.ok(Math.abs(w.h.recoverStart - hw.at) < 1e-9);
   const o = mk(hall, 1.5, 1.5, 3.7, 1.5);
@@ -478,7 +478,7 @@ test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vau
   updateHunter(no.h, no.world, 0.1, 0.05, no.roll);
   assert.equal(no.n, 1); // same vault: no second roll
   no.world.survivor.vault = { pallet: false }; // new vault: new roll
-  no.h.x = 1.5; no.h.y = 1.5; no.h.dir = { x: 1, y: 0 };
+  no.h.x = 1.5; no.h.y = 1.5; no.h.dir = no.h.face = { x: 1, y: 0 };
   updateHunter(no.h, no.world, 0.15, 0.05, no.roll);
   assert.equal(no.n, 2);
   assert.equal(go(0.1, { pallet: true }).lunged, false);
@@ -505,7 +505,7 @@ test('chase: cuts ahead of a crossing runner', () => {
   const room = ['#'.repeat(22), ...Array(10).fill('#' + '.'.repeat(20) + '#'), '#'.repeat(22)];
   const go = () => {
     const { h, world } = mk(room, 5.5, 1.5, 5.5, 7.5);
-    h.dir = { x: 0, y: 1 };
+    h.dir = h.face = { x: 0, y: 1 };
     const s = Object.assign(world.survivor, { vx: CONFIG.SURVIVOR_SPEED, vy: 0 });
     run(h, world, 1, 0.5, 0.05, () => { s.x += s.vx * 0.05; });
     return h.x;
@@ -629,7 +629,9 @@ test('face follows dir by default; canSee uses face', () => {
   h.face = { x: -1, y: 0 };
   assert.equal(canSee(h, surv(6.5, 1.5), map), false); // dir still +x, face decides
   world.survivor.x = 99; tick({ h, world }, 0);
-  assert.deepEqual(h.face, h.dir);
+  assert.deepEqual(h.face, { x: -1, y: 0 }, 'a 180 deg turn waits for his reaction');
+  for (let now = 0.05; now < CONFIG.HUNTER_REACTION + 2 * CONFIG.FLICK_TIME + 0.05; now += 0.05) tick({ h, world }, now);
+  assert.ok(h.face.x * h.dir.x + h.face.y * h.dir.y > 0.97, `flicked round: ${JSON.stringify(h.face)}`);
 });
 
 test('hearing: in chase, a survivor behind a wall within CHASE_HEAR_RADIUS stays known; outside it the old CHASE_LOSE_TIME rule applies', () => {
@@ -649,7 +651,7 @@ test('hearing in chase: behind a wall 2 tiles off, a still or walking survivor i
   const rows = ['#'.repeat(21), '#' + '.'.repeat(19) + '#', '#.' + '#'.repeat(17) + '.#', '#' + '.'.repeat(19) + '#', '#'.repeat(21)];
   for (const [mode, want] of [['still', false], ['walk', false], ['run', true]]) {
     const o = chasing(mk(rows, 5.5, 3.5, 5.5, 1.5)), s = o.world.survivor; s.running = mode === 'run';
-    let now = 0; for (let i = 0; i < 10; i++, now += 0.05) { if (mode !== 'still') s.x += CONFIG.SURVIVOR_WALK_SPEED * 0.05; o.h.x = s.x; o.h.y = 3.5; o.h.dir = { x: 0, y: 1 }; tick(o, now); }
+    let now = 0; for (let i = 0; i < 10; i++, now += 0.05) { if (mode !== 'still') s.x += CONFIG.SURVIVOR_WALK_SPEED * 0.05; o.h.x = s.x; o.h.y = 3.5; o.h.dir = o.h.face = { x: 0, y: 1 }; tick(o, now); }
     assert.equal(o.h.lastSeenAt > 0, want, mode);
   }
 });
@@ -666,16 +668,16 @@ test('hide: light turned away until the ambush', () => {
   const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5)), s = o.world.survivor;
   let lungeAt = null, openAt = null, now = 0;
   for (; now < 4 && lungeAt === null; now += 0.05) {
-    tick(o, now);
-    if (o.h.lunge) { lungeAt = now; break; }
+    const ev = tick(o, now);
+    if (o.h.lunge || ev.some((e) => e.type === 'swing' || e.type === 'hit')) { lungeAt = now; break; }
     if (canWalk(o.map, o.h, s, R0) && Math.hypot(s.x - o.h.x, s.y - o.h.y) <= CONFIG.LUNGE_RANGE) openAt ??= now;
-    else if (!canWalk(o.map, o.h, s, R0) && !hasLineOfSight(o.map, s, o.h)) { // he hides it only while the survivor cannot see him
+    else if (now >= CONFIG.HUNTER_REACTION + 2 * CONFIG.FLICK_TIME && !canWalk(o.map, o.h, s, R0) && !hasLineOfSight(o.map, s, o.h)) { // he hides it only while the survivor cannot see him (once his flick away is done)
       assert.equal(o.h.trick?.kind, 'hide');
       assert.ok((s.x - o.h.x) * o.h.face.x + (s.y - o.h.y) * o.h.face.y < 0, `light on him at ${now}`);
     }
   }
   assert.ok(lungeAt !== null, 'no lunge');
-  assert.ok(openAt === null || lungeAt - openAt <= 0.1 + 1e-9, `${openAt} ${lungeAt}`);
+  assert.ok(openAt === null || lungeAt - openAt <= 1.5 * CONFIG.FLICK_TIME + 0.1 + 1e-9, `${openAt} ${lungeAt}`); // the ambush flick: quick, not instant
 });
 
 // a square loop: window on the top run, the short side is the left one
@@ -700,10 +702,12 @@ test('trick ends when the survivor runs into the open, and on stun', instant(() 
   const o = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
   tick(o, 0); assert.equal(o.h.trick.kind, 'hide');
   Object.assign(o.world.survivor, { x: 1.5, y: 1.5 }); // open floor, straight line
-  tick(o, 0.05); assert.equal(o.h.trick, null); assert.deepEqual(o.h.face, o.h.dir);
+  tick(o, 0.05); assert.equal(o.h.trick, null); assert.notDeepEqual(o.h.face, o.h.dir, 'the light comes back with a flick, not at once');
+  for (let now = 0.1; now < 0.1 + CONFIG.HUNTER_REACTION + 2 * CONFIG.FLICK_TIME; now += 0.05) tick(o, now);
+  assert.ok(o.h.face.x * o.h.dir.x + o.h.face.y * o.h.dir.y > 0.97, JSON.stringify(o.h.face));
   const b = chasing(mk(tWall, 1.5, 4.5, 4.5, 3.5));
   tick(b, 0); assert.equal(b.h.trick.kind, 'hide');
-  b.h.stunUntil = 1; tick(b, 0.05); assert.equal(b.h.trick, null); assert.deepEqual(b.h.face, b.h.dir);
+  b.h.stunUntil = 1; tick(b, 0.05); assert.equal(b.h.trick, null);
 }));
 
 test('cornering: approaches from the window side', () => {
@@ -749,7 +753,7 @@ test('a runner is still hit when the hunter comes in 20° off his line, at 60 fp
 test('hunter vault: facing is locked along the vault, even with a hide trick', () => {
   const { h, world } = mk(['#####', '#...#', '##W##', '#...#', '#####'], 2.5, 1.5, 99, 99, { noises: [{ x: 2.5, y: 3.5, t: 0.01, radius: Infinity }] });
   world.map.tiles[1][1] = '#'; world.map.tiles[1][3] = '#'; world.map.tiles[3][1] = '#'; world.map.tiles[3][3] = '#';
-  h.dir = { x: 1, y: 0 };
+  h.dir = h.face = { x: 1, y: 0 };
   const faces = [];
   run(h, world, 0, 4, 0.05, () => { if (h.vault) faces.push({ ...h.face }); });
   assert.ok(faces.length > 0 && faces.every((f) => Math.abs(f.x) < 1e-9 && Math.abs(f.y - 1) < 1e-9), JSON.stringify(faces[0]));
@@ -817,7 +821,7 @@ test('loop guess: he bets on the side the survivor runs to, or double-thinks the
   const go = (q) => {
     const { h, world } = mk(block, 4.5, 3.5, 4.5, 1.5);
     Object.assign(world.survivor, { vx: CONFIG.SURVIVOR_SPEED, vy: 0 }); // seen running east, round the block
-    chaseAt(h, world.survivor); h.face = { x: 0, y: -1 }; h.dir = { x: 0, y: -1 };
+    chaseAt(h, world.survivor); h.face = { x: 0, y: -1 }; h.dir = h.face = { x: 0, y: -1 };
     const roll = () => q.shift() ?? 0.5;
     for (let now = 0; now < 0.6; now += 0.05) updateHunter(h, world, now, 0.05, roll);
     return h.x;
@@ -910,11 +914,11 @@ test('chase without sight: a heard noise (a fast vault, radius Infinity) moves h
 test('a survivor who has landed beyond a window is out of reach; mid-vault he is not', () => {
   const rows = ['#####', '#...#', '##W##', '#...#', '#####'];
   const landed = mk(rows, 2.5, 1.9, 2.5, 3.5); // pressed to the sill vs the landing spot: 1.6 apart
-  landed.h.dir = { x: 0, y: 1 }; landed.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
+  landed.h.dir = landed.h.face = { x: 0, y: 1 }; landed.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
   const a = run(landed.h, landed.world, 0, 0.1).ev;
   assert.ok(!a.some((e) => e.type === 'hit'), 'landed: no hit over the window');
   const mid = mk(rows, 2.5, 1.9, 2.5, 3.5);
-  mid.world.survivor.vault = { kind: 'fast' }; mid.h.dir = { x: 0, y: 1 }; mid.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
+  mid.world.survivor.vault = { kind: 'fast' }; mid.h.dir = mid.h.face = { x: 0, y: 1 }; mid.h.lunge = { until: CONFIG.LUNGE_TIME, accel: Infinity };
   assert.ok(run(mid.h, mid.world, 0, 0.1).ev.some((e) => e.type === 'hit'), 'mid-vault: hit');
 });
 
@@ -946,10 +950,10 @@ test('easy: he gives up after EASY_CHASE_GIVE_UP s', () => {
 test('after giving up he ignores a seen survivor beyond CHASE_GIVE_UP_NEAR for CHASE_GIVE_UP_IGNORE s, not one close by', () => {
   const o = giveUpAt(), t = CONFIG.CHASE_GIVE_UP;
   updateHunter(o.h, o.world, t, 0.05, rng);
-  Object.assign(o.world.survivor, { x: o.h.x + 4, y: o.h.y }); o.h.dir = { x: 1, y: 0 }; o.h.seen = [];
+  Object.assign(o.world.survivor, { x: o.h.x + 4, y: o.h.y }); o.h.dir = o.h.face = { x: 1, y: 0 }; o.h.seen = [];
   updateHunter(o.h, o.world, t + 1, 0.05, rng);
   assert.equal(o.h.state, 'patrol');
-  Object.assign(o.world.survivor, { x: o.h.x + 1.5, y: o.h.y }); o.h.dir = { x: 1, y: 0 }; o.h.seen = [];
+  Object.assign(o.world.survivor, { x: o.h.x + 1.5, y: o.h.y }); o.h.dir = o.h.face = { x: 1, y: 0 }; o.h.seen = [];
   updateHunter(o.h, o.world, t + 2, 0.05, rng);
   assert.equal(o.h.state, 'chase');
 });
