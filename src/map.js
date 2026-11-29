@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 
-const solidCh = (c) => c === '#' || c === 'G' || c === 'L' || c === 'X'; // 'X' = a closed exit gate in the outer wall; it opens to '.'
+const solidCh = (c) => c === '#' || c === 'G' || c === 'L' || c === 'X' || c === ' '; // 'X' = a closed exit gate tile in the outer wall (opens to '.'); ' ' = outside the arena; '=' = the exit line (floor)
 
 export function parseMap(rows) {
   const map = { w: rows[0].length, h: rows.length, tiles: rows.map((r) => [...r]),
@@ -17,11 +17,15 @@ export function parseMap(rows) {
     }
     else if (c === 'W') map.windows.push({ key: `${x},${y}`, ...p });
     else if (c === 'P') map.pallets.push({ key: `${x},${y}`, ...p });
-    else if (c === 'X') map.gates.push({ id: `x${map.gates.length}`, ...p });
+    else if (c === 'X') { // a run of 'X' along a wall is one gate
+      const g = map.gates.find((q) => q.tiles.some(([a, b]) => Math.abs(a - x) + Math.abs(b - y) === 1));
+      if (g) g.tiles.push([x, y]); else map.gates.push({ id: `x${map.gates.length}`, tiles: [[x, y]] });
+    }
     else if (c === 'O') map.hatchSpots.push(p);
     else if (c === 'S') map.survivorSpawn = p;
     else if (c === 'H') map.hunterSpawn = p;
   }));
+  for (const g of map.gates) { g.x = g.tiles.reduce((a, [x]) => a + x, 0) / g.tiles.length + 0.5; g.y = g.tiles.reduce((a, [, y]) => a + y, 0) / g.tiles.length + 0.5; }
   const levers = [];
   map.tiles.forEach((row, y) => row.forEach((c, x) => { if (c === 'V') levers.push({ x: x + 0.5, y: y + 0.5 }); }));
   for (const g of map.gates) g.lever = levers.sort((a, b) => Math.hypot(a.x - g.x, a.y - g.y) - Math.hypot(b.x - g.x, b.y - g.y))[0] ?? null; // 'V' = the lever beside a gate: the nearest one
@@ -47,7 +51,7 @@ export function solidRects(map, tx, ty, sight = false) {
   }
   if (c === 'X') return [[tx, ty, tx + 1, ty + 1]];
   if (c === 'G') return sight ? [] : [[tx, ty, tx + 1, ty + 1]]; // author: a generator does not block sight
-  if (c === undefined) return [[tx, ty, tx + 1, ty + 1]];
+  if (c === undefined || c === ' ') return [[tx, ty, tx + 1, ty + 1]];
   if (c === '#') {
     const r = [[cx - h, cy - h, cx + h, cy + h]];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])

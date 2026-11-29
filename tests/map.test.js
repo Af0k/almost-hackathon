@@ -17,7 +17,8 @@ const small = parseMap([
 test('parseMap finds objects', () => {
   assert.equal(small.w, 7);
   assert.equal(small.h, 6);
-  assert.deepEqual(small.gates, [{ id: 'x0', x: 5.5, y: 4.5, lever: { x: 5.5, y: 3.5 } }]);
+  assert.deepEqual(small.gates, [{ id: 'x0', tiles: [[5, 4]], x: 5.5, y: 4.5, lever: { x: 5.5, y: 3.5 } }]);
+  assert.deepEqual(parseMap(['#####', '#.V.#', '#XXX#', '#...#']).gates, [{ id: 'x0', tiles: [[1, 2], [2, 2], [3, 2]], x: 2.5, y: 2.5, lever: { x: 2.5, y: 1.5 } }]);
   assert.ok(isSolid(small, 5, 4));
   assert.deepEqual(small.survivorSpawn, { x: 1.5, y: 1.5 });
   assert.deepEqual(small.hunterSpawn, { x: 1.5, y: 3.5 });
@@ -83,7 +84,7 @@ test('moveWithCollision slides off a wall corner instead of sticking', () => {
 
 test('real map is valid and fully reachable', () => {
   const m = parseMap(MAP_ROWS);
-  assert.equal(m.w, 48); assert.equal(m.h, 32);
+  assert.equal(m.w, 48); assert.equal(m.h, 37);
   assert.equal(m.gens.length, 5);
   for (const a of m.gens) for (const b of m.gens) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 12, `${a.id}-${b.id}`);
   assert.ok(m.windows.length >= 9 && m.pallets.length >= 7);
@@ -107,7 +108,11 @@ test('real map is valid and fully reachable', () => {
   assert.ok(Math.hypot(m.survivorSpawn.x - m.hunterSpawn.x, m.survivorSpawn.y - m.hunterSpawn.y) >= 20);
   assert.equal(m.gates.length, 2);
   assert.ok(Math.hypot(m.gates[0].x - m.gates[1].x, m.gates[0].y - m.gates[1].y) >= 30);
-  assert.ok(m.gates.every((g) => g.x < 1 || g.x > m.w - 1 || g.y < 1 || g.y > m.h - 1), 'gates in the outer wall');
+  for (const g of m.gates) { // DBD: 3 wide in the arena's outer wall, a 3-deep corridor to the exit line, the lever on the wall beside it
+    assert.equal(g.tiles.length, 3); assert.ok(g.tiles.every(([, y]) => y === 31), 'in the outer wall');
+    for (const [x] of g.tiles) { for (const y of [32, 33, 34]) assert.equal(m.tiles[y][x], '.'); assert.equal(m.tiles[35][x], '='); }
+    assert.ok(g.lever.y === 30.5 && Math.abs(g.lever.x - g.x) <= 3.5 && !g.tiles.some(([x]) => x + 0.5 === g.lever.x), 'lever beside, not in front');
+  }
   assert.ok(m.hatchSpots.length >= 3 && m.hatchSpots.length <= 4);
   for (const a of m.hatchSpots) for (const b of m.hatchSpots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10);
   const from = m.survivorSpawn;
@@ -119,8 +124,10 @@ test('real map is valid and fully reachable', () => {
   }
   for (const p of [...m.gates.map((g) => g.lever), ...m.hatchSpots]) assert.ok(findPath(m, from, p));
   assert.ok(findPath(m, from, m.hunterSpawn));
+  const o = parseMap(MAP_ROWS.map((r) => r.replaceAll('X', '.'))); // the corridors are reached through the open gates
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++)
-    if (!isSolid(m, x, y)) assert.ok(x === 1 && y === 1 || findPath(m, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
+    if (!isSolid(o, x, y)) assert.ok(x === 1 && y === 1 || findPath(o, from, { x: x + 0.5, y: y + 0.5 }), `${x},${y}`);
+  for (const [x, y] of m.gates[0].tiles) assert.ok(isSolid(m, x, y), 'closed gate');
   assert.equal(CONFIG.ENTITY_RADIUS, 0.3);
 });
 

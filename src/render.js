@@ -317,6 +317,7 @@ export function render(ctx, s, view = {}) {
   const closedChest = (x, y) => { fill('#8a5a2a', x + 0.18, y + 0.35, 0.64, 0.42); fill('#b9873a', x + 0.18, y + 0.35, 0.64, 0.14); fill(PALETTE.amber, x + 0.44, y + 0.42, 0.12, 0.14); };
   m.tiles.forEach((row, y) => row.forEach((c, x) => {
     if (x + 1 < cam.x || y + 1 < cam.y || x > cam.x + canvas.width / T || y > cam.y + canvas.height / T) return;
+    if (c === ' ') return; // outside the arena: the background
     fill(PALETTE.floor, x, y); fill(PALETTE.grid, x, y, 1, 0.025); fill(PALETTE.grid, x, y, 0.025, 1);
     if (c === '#') { // same rects as collision; highlight/shadow strips only on the centre square's free sides
       const [r0, ...arms] = solidRects(m, x, y), [x0, y0, x1, y1] = r0;
@@ -334,8 +335,11 @@ export function render(ctx, s, view = {}) {
   }));
   for (const l of m.lockers) drawLocker(ctx, s, l, T); // after all tiles: its back reaches into the wall tiles, the corner one into a later one
   for (const e of s.gates ?? []) { // closed: red bars, powered: amber bars, open: a green way out; the lever shows its progress
-    if (e.open) { fill('#14301c', e.x - 0.5, e.y - 0.5); fill('rgba(107,214,138,0.45)', e.x - 0.4, e.y - 0.4, 0.8, 0.8); }
-    else { fill('#2a1214', e.x - 0.5, e.y - 0.5); ctx.strokeStyle = s.powered ? PALETTE.amber : '#a03030'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((e.x - 0.35 + i * 0.23) * T, (e.y - 0.45) * T); ctx.lineTo((e.x - 0.35 + i * 0.23) * T, (e.y + 0.45) * T); ctx.stroke(); } ctx.lineWidth = 1; }
+    for (const [tx, ty] of e.tiles) {
+      const x = tx + 0.5, y = ty + 0.5;
+      if (e.open) { fill('#14301c', x - 0.5, y - 0.5); fill('rgba(107,214,138,0.45)', x - 0.4, y - 0.4, 0.8, 0.8); }
+      else { fill('#2a1214', x - 0.5, y - 0.5); ctx.strokeStyle = s.powered ? PALETTE.amber : '#a03030'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((x - 0.35 + i * 0.23) * T, (y - 0.45) * T); ctx.lineTo((x - 0.35 + i * 0.23) * T, (y + 0.45) * T); ctx.stroke(); } ctx.lineWidth = 1; }
+    }
     const v = e.lever;
     if (!v) continue;
     fill('#3a3f4c', v.x - 0.15, v.y - 0.3, 0.3, 0.6);

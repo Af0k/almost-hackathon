@@ -22,12 +22,14 @@ test('gate: the lever does nothing unpowered; held 10 s (progress kept) it opens
   run(g, CONFIG.GATE_OPEN_TIME - 4 - 0.1, E); assert.equal(x.open, false);
   run(g, 0.15, E);
   assert.equal(x.open, true);
-  assert.equal(g.map.tiles[Math.floor(x.y)][Math.floor(x.x)], '.');
+  for (const [tx, ty] of x.tiles) assert.equal(g.map.tiles[ty][tx], '.');
   assert.ok(g.events.some((e) => e.type === 'gateOpen'));
   assert.ok(g.noises.some((n) => n.radius === Infinity && n.x === x.lever.x && n.y === x.lever.y), 'exact spot');
   assert.ok(Math.abs(g.collapseUntil - (g.now + CONFIG.ENDGAME_TIME)) < 0.06);
-  at(g, x); step(g, idle, 0.05);
-  assert.equal(g.status, 'won');
+  at(g, x); step(g, idle, 0.05); assert.equal(g.status, 'playing', 'the gateway is not the exit yet');
+  at(g, { x: x.x, y: 34.9 }); step(g, idle, 0.05); assert.equal(g.status, 'playing');
+  at(g, { x: x.x, y: 35.1 }); step(g, idle, 0.05);
+  assert.equal(g.status, 'won', 'crossed the exit line at the end of the corridor');
 });
 
 test('gate: when the collapse runs out the survivor loses', () => {

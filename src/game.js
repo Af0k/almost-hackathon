@@ -225,7 +225,7 @@ export function step(s, input, dt) {
   const sv = s.survivor;
   if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase === 'enter' && !s.hunter.opening?.until && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in; climbing out he can only hit; busy opening a locker he does nothing (DBD)
   if (s.status === 'playing' && sv.jump && s.now >= sv.jump.until - 1e-9) s.status = 'won';
-  if (s.status === 'playing' && s.gates.some((g) => g.open && Math.floor(sv.x) === Math.floor(g.x) && Math.floor(sv.y) === Math.floor(g.y))) s.status = 'won';
+  if (s.status === 'playing' && s.map.tiles[Math.floor(sv.y)]?.[Math.floor(sv.x)] === '=') s.status = 'won';
   if (s.status === 'playing' && s.collapseUntil !== null && s.now >= s.collapseUntil - 1e-9) s.status = 'lost';
 }
 
@@ -237,7 +237,7 @@ function levers(s, input, dt) {
     s.gates.find((q) => !q.open && q.lever && Math.hypot(q.lever.x - sv.x, q.lever.y - sv.y) <= CONFIG.CHEST_REACH);
   sv.lever = g ? g.id : null;
   if (!g || (g.progress += dt) < CONFIG.GATE_OPEN_TIME - 1e-6) return;
-  g.open = true; s.map.tiles[Math.floor(g.y)][Math.floor(g.x)] = '.'; sv.lever = null;
+  g.open = true; for (const [x, y] of g.tiles) s.map.tiles[y][x] = '.'; sv.lever = null;
   s.events.push({ type: 'gateOpen' });
   emitNoise(s, g.lever, 0, Infinity, 'lastGateNoiseAt'); // a loud siren: the hunter hears the exact spot
   s.collapseUntil ??= s.now + CONFIG.ENDGAME_TIME;
