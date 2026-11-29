@@ -28,13 +28,40 @@ export function aimPoint(h, s, map) {
   return p;
 }
 
-// in the open he comes in from the side of the nearest window/standing pallet, cutting the survivor off from it
+// the survivor runs at window/pallet q (course within deg), from the side whose crossing leads away from the hunter, with a straight way to it
+function headsFor(h, s, q, map, deg) {
+  const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), d = dist(q, s);
+  if (m < 0.1 || ((q.x - s.x) * s.vx + (q.y - s.y) * s.vy) / (m * d) < Math.cos(deg * Math.PI / 180)) return false;
+  const k = isHoriz(map, q.x | 0, q.y | 0) ? 'x' : 'y', side = Math.sign(s[k] - q[k]);
+  return !!side && Math.sign(h[k] - q[k]) !== -side && canWalk(map, s, { ...q, [k]: q[k] + side }, CONFIG.ENTITY_RADIUS);
+}
+
+// in the open he comes in from the side of the nearest window/standing pallet the survivor is making for, cutting him off from it
 function cutOff(h, s, a, map, d) {
-  const R = [...map.windows, ...map.pallets].filter((q) => map.tiles[q.y | 0][q.x | 0] !== 'D' && dist(q, s) >= 2 && dist(q, s) <= CONFIG.CUT_RADIUS)
+  const R = [...map.windows, ...map.pallets].filter((q) => map.tiles[q.y | 0][q.x | 0] !== 'D' && dist(q, s) >= 2 && dist(q, s) <= CONFIG.CUT_RADIUS && headsFor(h, s, q, map, CONFIG.CUT_HEADING_DEG))
     .sort((p, q) => dist(p, s) - dist(q, s)).find((q) => reachable(map, h, q));
   if (!R) return a;
   const k = Math.min(CONFIG.CUT_OFFSET, dist(a, R) / 2, d - CONFIG.LUNGE_RANGE) / (dist(a, R) || 1), b = { x: a.x + (R.x - a.x) * k, y: a.y + (R.y - a.y) * k };
   return canWalk(map, s, b, CONFIG.ENTITY_RADIUS) ? b : a;
+}
+
+// hard: a survivor running straight at a near window may get a guess, once per run-up: he goes round to the landing at once.
+// The survivor turning or stopping proves him wrong: he keeps on for HUNTER_READ_DELAY, then drops it
+function guessVault(h, s, map, now, rng) {
+  const g = h.guess;
+  if (g) {
+    if (headsFor(h, s, g.w, map, CONFIG.GUESS_VAULT_DEG)) g.wrongAt = null;
+    else if (now - (g.wrongAt ??= now) >= CONFIG.HUNTER_READ_DELAY) return (h.guess = null);
+    return g.to;
+  }
+  const w = map.windows.find((q) => dist(q, s) <= CONFIG.GUESS_VAULT_RANGE && headsFor(h, s, q, map, CONFIG.GUESS_VAULT_DEG));
+  if (!w) return (h.guessKey = null);
+  if (h.guessKey === w.key) return null;
+  h.guessKey = w.key;
+  if (rng() >= (h.guessChance ?? CONFIG.GUESS_VAULT_CHANCE)) return null;
+  const k = isHoriz(map, w.x | 0, w.y | 0) ? 'x' : 'y';
+  h.guess = { w, to: { x: w.x, y: w.y, [k]: w[k] - Math.sign(s[k] - w[k]) }, wrongAt: null };
+  return h.guess.to;
 }
 
 export function canSee(h, s, map) {
@@ -114,7 +141,7 @@ function livePallet(h, map, s, now, rng) {
   if (r0?.key === p.key && side) r0.side = side;
   if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
     const r = rng();
-    h.palletRoll = { key: p.key, p, side, kind: r < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
+    h.palletRoll = { key: p.key, p, side, kind: r < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) ? 'pressure' : r < 1 - (h.baitChance ?? CONFIG.PALLET_BAIT_CHANCE) ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
   }
   if (h.palletRoll.kind === 'pressure' || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
   return p;
@@ -241,8 +268,8 @@ function look(h, s, map) {
 // he acts on the survivor as seen HUNTER_REACTION ago (a human's reaction); world.survivorNow is the real one, for judging hits
 export function updateHunter(h, world, now, dt, rng) {
   (h.seen ??= []).push({ t: now, s: { ...world.survivor } });
-  while (h.seen.length > 1 && h.seen[1].t <= now - CONFIG.HUNTER_REACTION + 1e-9) h.seen.shift();
-  const p = h.seen[0].s, R = CONFIG.HUNTER_REACTION, q = { x: p.x + (p.vx ?? 0) * R, y: p.y + (p.vy ?? 0) * R }; // he reads the run on: right on a straight line, wrong after a juke
+  while (h.seen.length > 1 && h.seen[1].t <= now - (h.reaction ?? CONFIG.HUNTER_REACTION) + 1e-9) h.seen.shift();
+  const p = h.seen[0].s, R = h.reaction ?? CONFIG.HUNTER_REACTION, q = { x: p.x + (p.vx ?? 0) * R, y: p.y + (p.vy ?? 0) * R }; // he reads the run on: right on a straight line, wrong after a juke
   const seen = !p.vault && !p.drop && canWalk(world.map, p, q, CONFIG.ENTITY_RADIUS) ? { ...p, ...q } : p;
   world = { ...world, survivor: seen, survivorNow: world.survivor };
   look(h, world.survivor, world.map);
@@ -342,6 +369,8 @@ function update(h, world, now, dt, rng) {
     const known = sees || heard;
     let a = known ? aimPoint(h, s, map) : s;
     if (sees && walk && !h.trick && !s.vault && d > CONFIG.LUNGE_RANGE) a = cutOff(h, s, a, map, d); // the shift shrinks as he closes in, or he would park out of lunge range
+    const gv = sees && !s.vault && d > CONFIG.LUNGE_RANGE ? guessVault(h, s, map, now, rng) : (h.guess = null);
+    if (gv) a = gv;
     let swing = false; // one roll per window vault, just beyond lunge range
     if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     const p = livePallet(h, map, s, now, rng);
@@ -351,9 +380,9 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; t <= far; t += 0.25) { const q = { x: L.x + D.x * t, y: L.y + D.y * t }; if (!canWalk(map, L, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (known) h.goal = goal;
-    else if (h.goal && now - h.lastSeenAt < CONFIG.HUNTER_REACTION) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
-    if (!h.trick && known && !walk && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
-    if (h.trick?.kind === 'plain' && known && !walk) { // round a loop he meets the survivor from the side he bets on
+    else if (h.goal && now - h.lastSeenAt < (h.reaction ?? CONFIG.HUNTER_REACTION)) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
+    if (!h.trick && !gv && known && !walk && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
+    if (h.trick?.kind === 'plain' && known && !walk && !gv) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;
       if (!h.trick.side && m > 0.1) h.trick.side = { x: f * s.vx / m, y: f * s.vy / m }; // fixed once: a reversal can beat his bet
       const D = h.trick.side, far = CONFIG.SURVIVOR_SPEED * CONFIG.GUESS_LEAD;

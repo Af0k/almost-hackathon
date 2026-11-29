@@ -40,6 +40,8 @@ export const CONFIG = {
   HUNTER_READ_DELAY: 0.4, // s: a side switch at a pallet takes reading, 0.4–0.6 s (simple moves keep HUNTER_REACTION)
   HUNTER_READ_SPREAD: 0.2,
   EASY_READ_BONUS: 0.15, // easy: he reads a switch this much slower
+  EASY_HUNTER_REACTION: 0.3,
+  MEDIUM_HUNTER_REACTION: 0.25,
   HUNTER_REACTION: 0.2, // s: he acts on the survivor as seen this long ago, like a human; hits use the real position
   PALLET_HOPS_TO_BREAK: 2, // the survivor hops the same dropped pallet this many times in a chase: he goes and breaks it (no infinite loop)
   PALLET_LOOP_REACH: 4, // the survivor this near a dropped pallet (far side) keeps the loop live: he breaks it; farther, he just chases
@@ -51,7 +53,11 @@ export const CONFIG = {
   PALLET_BAIT_CHANCE: 0.25, // per live pallet encounter: he feints at the stun edge, backing off and coming again, to waste the drop
   BAIT_BACK_TIME: 0.6, // s he steps back each feint
   CUT_RADIUS: 8, // chase in the open: windows/standing pallets this near the survivor are cut off
-  CUT_OFFSET: 2, // tiles the aim shifts toward that resource
+  CUT_HEADING_DEG: 45, // ...only one he runs at, within this course
+  CUT_OFFSET: 2,
+  GUESS_VAULT_CHANCE: 0.3, // hard: per run-up at a window he guesses the vault and goes to the landing
+  GUESS_VAULT_RANGE: 4, // tiles from the window
+  GUESS_VAULT_DEG: 30, // survivor's course off the window // tiles the aim shifts toward that resource
   WINDOW_VAULT_LIMIT: 3,
   WINDOW_VAULT_WINDOW: 60,
   WINDOW_LOCK_TIME: 30,
