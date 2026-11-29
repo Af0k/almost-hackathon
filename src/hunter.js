@@ -497,6 +497,14 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
+    const pw = !slow && h.wg?.to && s.vault?.key === h.wg.key && map.windows.find((q) => q.key === h.wg.key);
+    if (pw && dist(h, pw) <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_REACH) { // pre-fire (author): he bet on the landing and the survivor is vaulting it: swing into the window now, at full reach
+      const m = dist(h, pw) || 1, f = { x: (pw.x - h.x) / m, y: (pw.y - h.y) / m }, L = CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME;
+      h.trick = null; h.wg.to = null;
+      h.lunge = { at: { x: h.x + f.x * L, y: h.y + f.y * L }, until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * f.x - h.pvx, CONFIG.LUNGE_SPEED * f.y - h.pvy) / CONFIG.LUNGE_RAMP_TIME };
+      h.vx = h.pvx; h.vy = h.pvy;
+      return update(h, world, now, dt, rng);
+    }
     const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;

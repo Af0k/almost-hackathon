@@ -209,7 +209,7 @@ async function start(d, tut = false) {
   if (!tut) difficulty = d;
   perks = tut ? [] : await choosePerks(); // every match starts with a fresh pick
   state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random, difficulty: d, tutorial: tut });
-  if (noBlock) state.windows.noBlock = true;
+  if (noBlock && !tut) { state.windows.noBlock = true; state.tutorial = true; } // ?noblock: no window blocks, can't lose
   if (flashSandbox && !tut) { state.tutorial = true; state.survivor.item = { kind: 'flashlight', rarity: 0, charges: 1e6 }; } // ?flash: endless flashlight, can't lose
   if (tut) { tutor = createTutorial(state); panel = showTutor(() => tutor?.skip(), () => { ended = true; leaveTutor(); menu(); }); }
   openGen = null; ended = false; vaultPressed = false; keys.clear();

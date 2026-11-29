@@ -1178,3 +1178,12 @@ test('window 50/50: no play at a blocked window; once picked, a vault or a no-sh
   assert.equal(o.h.wg.to, null, 'he vaulted: just go for him');
   s.vault = null; s.x = 6.5; s.vx = 0; for (let now = 0.1; now < 0.6; now += 0.05) { tick(o, now); assert.equal(o.h.wg.to, null, `no new guess at ${now}`); }
 }));
+
+test('window 50/50 pre-fire: bet on the landing and the survivor vaults it: he swings into the window at once, full reach', instant(() => {
+  const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
+  const o = chasing(mk(T, 7.5, 3.5, 4.5, 4.5)), s = o.world.survivor; s.vx = 2; s.vy = 0; o.h.blindSkill = 2;
+  o.h.wg = { key: '5,4', at: 0, to: { x: 6.5, y: 4.5 } }; // committed: intercept
+  s.vault = { from: { x: 4.5, y: 4.5 }, to: { x: 6.5, y: 4.5 }, start: 0, sillAt: 0.2, until: 0.5, key: '5,4', kind: 'fast' };
+  const ev = tick(o, 0.05);
+  assert.ok(o.h.lunge?.at && o.h.lunge.at.x < o.h.x, `pre-fire into the window: ${JSON.stringify(o.h.lunge)} ${JSON.stringify(ev)}`);
+}));
