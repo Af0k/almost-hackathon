@@ -30,7 +30,10 @@ test('tutorial: every step counts from its own state or event', () => {
   assert.equal(s.hunter.stunUntil, -Infinity, 'awake for the pallet');
   assert.equal(ev(s, t, 'palletDrop').n, 8);
   assert.equal(s.hunter.stunUntil, Infinity, 'asleep again');
-  s.events.push({ type: 'lockerIn' }); frame(s, t, idle, 0); assert.equal(ev(s, t, 'lockerOut').n, 9);
+  let lr = ev(s, t, 'lockerOut'); assert.equal(lr.n, 8, 'out before he passed: not yet'); assert.match(lr.text, /Зарано/);
+  sv.locker = { phase: 'in' }; t.tick([]); assert.equal(s.hunter.stunUntil, -Infinity, 'climbing in wakes him');
+  Object.assign(s.hunter, { x: sv.x + 1, y: sv.y }); t.tick([]); Object.assign(s.hunter, { x: sv.x + 6, y: sv.y }); lr = t.tick([]);
+  assert.match(lr.text, /пішов/); sv.locker = null; assert.equal(ev(s, t, 'lockerOut').n, 9);
   assert.equal(sv.item.kind, 'flashlight');
   assert.equal(ev(s, t, 'blind').n, 10);
   sv.hits = 1; frame(s, t, idle, 0); assert.equal(sv.item.kind, 'medkit');

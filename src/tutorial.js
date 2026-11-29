@@ -55,8 +55,17 @@ export const STEPS = [
   { text: 'Палета: мисливець іде на тебе. Біля стоячої палети натисни пробіл, щоб скинути її. Якщо він під нею, він оглушений.', hunt: true,
     mark: (s) => nearest(s, tilesOf(s, 'P')), done: (s, ev) => hasEv(ev, 'palletDrop') },
   { text: 'Шафа: стань перед дверцятами й натисни E, щоб залізти. Мисливець пройде повз. Потім E, щоб вилізти.', mark: (s) => nearest(s, s.map.lockers),
-    tick: (s, t) => { if (s.survivor.locker?.phase === 'in' && !t.woke) { t.woke = true; wake(s); } if (t.woke) s.hunter.opening = null; }, // he walks by but never opens it
-    enter: (s, t) => { t.woke = false; t.in = false; }, done: (s, ev, t) => (t.in ||= hasEv(ev, 'lockerIn')) && hasEv(ev, 'lockerOut') },
+    tick: (s, t, ev) => {
+      if (s.survivor.locker?.phase === 'in' && !t.woke) { t.woke = true; wake(s); }
+      if (t.woke) s.hunter.opening = null; // he walks by but never opens it
+      if (t.woke && !t.passed) { // passed: he came to the locker, then walked 5 tiles off (or stood there 6 s: then he leaves)
+        const d = dist(s.hunter, s.survivor);
+        if (d < 2.5) t.near ??= s.now;
+        if (t.near != null && (d > 5 || s.now - t.near > 6)) { t.passed = true; sleep(s); t.note = 'Він пішов. Тепер E, щоб вилізти. '; }
+      }
+      if (hasEv(ev, 'lockerOut') && !t.passed) { sleep(s); Object.assign(t, { woke: false, near: null, note: 'Зарано: дочекайся, поки мисливець пройде повз. Залізь у шафу ще раз. ' }); }
+    },
+    enter: (s, t) => { Object.assign(t, { woke: false, near: null, passed: false }); }, done: (s, ev, t) => t.passed && hasEv(ev, 'lockerOut') },
   { text: 'Ліхтарик: тобі дали ліхтарик. Тримай F і світи мисливцеві в обличчя, поки він не осліпне.', hunt: true,
     enter: (s) => { if (s.survivor.item?.kind !== 'flashlight') give(s, 'flashlight', 2); }, done: (s, ev) => hasEv(ev, 'blind') },
   { text: 'Поранення: мисливець ударить раз (тут не можна програти). Потім тримай H з аптечкою, щоб вилікуватися.', hunt: true, enter: (s, t) => { t.kit = false; },
