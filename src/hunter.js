@@ -207,7 +207,7 @@ function giveUp(h, world, now, rng) {
 function pickPatrol(h, world, rng) {
   const { map } = world;
   h.target = null; h.breakUntil = null;
-  const gs = world.powered ? (world.gates ?? []).filter((g) => !g.open && g.lever) : [];
+  const gs = world.powered ? (world.gates ?? []).filter((g) => g.slideStart == null && g.lever) : [];
   if (gs.length) { // the gates are powered: he walks from one lever to the other
     const q = gs.find((g) => g.id !== h.lastGen) ?? gs[0];
     h.target = { x: q.lever.x, y: q.lever.y, gateId: q.id }; return;

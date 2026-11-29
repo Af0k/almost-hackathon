@@ -98,3 +98,11 @@ test('the open hatch hums within HATCH_HEAR_RADIUS, more often when closer', () 
   assert.equal(count(6.5), 0);
   assert.ok(count(1) > count(5) && count(5) > 0);
 });
+
+test('a gate: the siren and a rusty grinding as long as the leaves slide', async () => {
+  const { played, sound } = rig();
+  sound.tick(mk(30, [{ type: 'gateOpen' }, { type: 'gateSlide' }]));
+  assert.deepEqual(played, ['siren', 'gateCreak']);
+  const { SOUNDS } = await import('../src/synth.js'), { CONFIG } = await import('../src/config.js');
+  assert.ok(Math.abs(Math.max(...SOUNDS.gateCreak.map(([, , , t, d]) => t + d)) - CONFIG.GATE_SLIDE_TIME) < 1e-9);
+});

@@ -232,13 +232,18 @@ export function step(s, input, dt) {
 // E held still at a powered gate's lever opens it; the first open gate starts the End Game Collapse
 function levers(s, input, dt) {
   const sv = s.survivor;
+  for (const q of s.gates) if (q.slideStart != null && !q.open) { // the leaves part from the middle: its tile is free once the gap is 1 tile wide
+    const k = (s.now - q.slideStart) / CONFIG.GATE_SLIDE_TIME;
+    if (k >= 1 / q.tiles.length - 1e-9) { const [x, y] = q.tiles[Math.floor(q.tiles.length / 2)]; s.map.tiles[y][x] = '.'; }
+    if (k >= 1 - 1e-9) { q.open = true; for (const [x, y] of q.tiles) s.map.tiles[y][x] = '.'; }
+  }
   if (!input.interact) sv.leverStop = false; // let go of E after a hit: the next press works again
   const g = s.powered && input.interact && !sv.leverStop && !input.dx && !input.dy && !sv.vault && !sv.drop && !sv.locker && !sv.action &&
-    s.gates.find((q) => !q.open && q.lever && Math.hypot(q.lever.x - sv.x, q.lever.y - sv.y) <= CONFIG.CHEST_REACH);
+    s.gates.find((q) => q.slideStart == null && q.lever && Math.hypot(q.lever.x - sv.x, q.lever.y - sv.y) <= CONFIG.CHEST_REACH);
   sv.lever = g ? g.id : null;
   if (!g || (g.progress += dt) < CONFIG.GATE_OPEN_TIME - 1e-6) return;
-  g.open = true; for (const [x, y] of g.tiles) s.map.tiles[y][x] = '.'; sv.lever = null;
-  s.events.push({ type: 'gateOpen' });
+  g.slideStart = s.now; sv.lever = null;
+  s.events.push({ type: 'gateOpen' }, { type: 'gateSlide' });
   emitNoise(s, g.lever, 0, Infinity, 'lastGateNoiseAt'); // a loud siren: the hunter hears the exact spot
   s.collapseUntil ??= s.now + CONFIG.ENDGAME_TIME;
 }

@@ -21,11 +21,19 @@ test('gate: the lever does nothing unpowered; held 10 s (progress kept) it opens
   run(g, 4, E); run(g, 1); assert.ok(Math.abs(x.progress - 4) < 1e-6, 'kept after letting go');
   run(g, CONFIG.GATE_OPEN_TIME - 4 - 0.1, E); assert.equal(x.open, false);
   run(g, 0.15, E);
+  const [l, mid, r] = x.tiles, tile = ([tx, ty]) => g.map.tiles[ty][tx];
+  assert.equal(x.open, false, 'the leaves start to part'); assert.ok(x.slideStart != null);
+  assert.ok(g.events.some((e) => e.type === 'gateSlide'), 'the rusty grinding');
+  const upTo = (t) => { while (g.now - x.slideStart < t - 1e-9) step(g, idle, 0.05); };
+  upTo(CONFIG.GATE_SLIDE_TIME / 3 - 0.05); assert.equal(tile(mid), 'X', 'gap under 1 tile: shut');
+  upTo(CONFIG.GATE_SLIDE_TIME / 3 + 0.05); assert.deepEqual([tile(l), tile(mid), tile(r)], ['X', '.', 'X'], 'gap of 1 tile: the middle is free');
+  upTo(CONFIG.GATE_SLIDE_TIME - 0.05); assert.equal(x.open, false);
+  upTo(CONFIG.GATE_SLIDE_TIME);
   assert.equal(x.open, true);
   for (const [tx, ty] of x.tiles) assert.equal(g.map.tiles[ty][tx], '.');
   assert.ok(g.events.some((e) => e.type === 'gateOpen'));
   assert.ok(g.noises.some((n) => n.radius === Infinity && n.x === x.lever.x && n.y === x.lever.y), 'exact spot');
-  assert.ok(Math.abs(g.collapseUntil - (g.now + CONFIG.ENDGAME_TIME)) < 0.06);
+  assert.ok(Math.abs(g.collapseUntil - (x.slideStart + CONFIG.ENDGAME_TIME)) < 1e-6, 'from the lever, not the end of the slide');
   at(g, x); step(g, idle, 0.05); assert.equal(g.status, 'playing', 'the gateway is not the exit yet');
   at(g, { x: x.x, y: 34.9 }); step(g, idle, 0.05); assert.equal(g.status, 'playing');
   at(g, { x: x.x, y: 35.1 }); step(g, idle, 0.05);
@@ -34,9 +42,9 @@ test('gate: the lever does nothing unpowered; held 10 s (progress kept) it opens
 
 test('gate: when the collapse runs out the survivor loses', () => {
   const g = mk(); fix(g, CONFIG.GENS_REQUIRED); at(g, g.gates[1].lever);
-  run(g, CONFIG.GATE_OPEN_TIME + 0.1, E);
+  run(g, CONFIG.GATE_OPEN_TIME + 0.1, E); run(g, CONFIG.GATE_SLIDE_TIME);
   assert.equal(g.gates[1].open, true);
-  run(g, CONFIG.ENDGAME_TIME - 1); assert.equal(g.status, 'playing');
+  run(g, CONFIG.ENDGAME_TIME - CONFIG.GATE_SLIDE_TIME - 1); assert.equal(g.status, 'playing');
   run(g, 1.1); assert.equal(g.status, 'lost');
 });
 
@@ -89,7 +97,8 @@ test('render: gates closed/powered/open with lever progress, hatch open/shut, co
   at(g, a.lever); assert.doesNotThrow(() => render(ctx, g, {}));
   fix(g, CONFIG.GENS_REQUIRED); run(g, 3, E);
   assert.equal(g.survivor.lever, a.id); assert.doesNotThrow(() => render(ctx, g, {}));
-  run(g, CONFIG.GATE_OPEN_TIME, E); assert.equal(a.open, true); b.progress = 4;
+  run(g, CONFIG.GATE_OPEN_TIME - 3 + 0.1, E); assert.equal(a.open, false); assert.doesNotThrow(() => render(ctx, g, {})); // sliding
+  run(g, CONFIG.GATE_SLIDE_TIME); assert.equal(a.open, true); b.progress = 4;
   at(g, g.hatch); assert.doesNotThrow(() => render(ctx, g, {}));
   step(g, idle, 0.05); step(g, E, 0.05); assert.ok(g.survivor.jump); assert.doesNotThrow(() => render(ctx, g, {}));
   g.hatch.open = false; g.hatch.closed = true; g.survivor.jump = null; assert.doesNotThrow(() => render(ctx, g, {}));

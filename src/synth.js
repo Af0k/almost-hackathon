@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 
 // Each sound is a list of parts: [type, freq0, freq1, start, dur, gain] (type 'noise' = filtered white noise).
-const SOUNDS = {
+export const SOUNDS = {
   chaseStart: [['sawtooth', 220, 110, 0, 0.5, 0.45], ['sawtooth', 233, 116, 0, 0.5, 0.35], ['noise', 500, 120, 0, 0.4, 0.4]], // he saw you: a dissonant stab
   chasePulse: [['sawtooth', 73, 70, 0, 0.2, 0.22], ['sine', 146, 140, 0, 0.15, 0.15]], // low driving pulse while he chases
   heartbeat: [['sine', 60, 40, 0, 0.12, 1], ['sine', 55, 38, 0.18, 0.14, 0.8]],
@@ -27,6 +27,7 @@ const SOUNDS = {
   lockerLoud: [['sawtooth', 420, 300, 0, 0.12, 0.25], ['square', 160, 70, 0.1, 0.2, 0.6], ['noise', 1200, 300, 0.1, 0.25, 0.9], ['sine', 90, 40, 0.1, 0.3, 0.8]], // a short creak and a slam
   creak: [['sawtooth', 320, 520, 0, 0.5, 0.25], ['sawtooth', 480, 300, 0.4, 0.5, 0.2]], // the hunter pulls a locker door
   powered: [['square', 110, 110, 0, 0.6, 0.3], ['sine', 220, 220, 0, 0.6, 0.4]], // the gates get power: a low hum switches on
+  gateCreak: [['sawtooth', 70, 95, 0, 0.5, 0.3], ['sawtooth', 95, 62, 0.5, 0.5, 0.3], ['sawtooth', 62, 88, 1, 0.5, 0.3], ['sawtooth', 88, 55, 1.5, 0.5, 0.3], ['square', 340, 410, 0, 0.7, 0.05], ['square', 410, 300, 0.7, 0.7, 0.05], ['square', 300, 380, 1.4, 0.6, 0.05], ['noise', 400, 150, 0, 2, 0.35]], // old rusty metal grinding for the whole GATE_SLIDE_TIME
   siren: [['sawtooth', 500, 900, 0, 0.6, 0.35], ['sawtooth', 900, 500, 0.6, 0.6, 0.35], ['sawtooth', 500, 900, 1.2, 0.6, 0.35]], // a gate opens: the whole map hears it
   hatchOpen: [['sine', 70, 70, 0, 1.2, 0.6], ['triangle', 140, 105, 0, 1.2, 0.25]],
   hatchHum: [['sine', 65, 60, 0, 0.45, 0.35], ['noise', 300, 200, 0, 0.45, 0.1]], // a low drone from below

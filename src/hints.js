@@ -16,7 +16,7 @@ export function hints(s) {
   else if (s.ground.some(reach)) out.push('E — підняти');
   else if (s.chests.some((c) => !c.opened && reach(c))) out.push('E — відкрити сундук');
   if (s.hatch?.open && !sv.jump && reach(s.hatch)) out.push('E — стрибнути в люк');
-  if (s.powered && (s.gates ?? []).some((g) => !g.open && g.lever && reach(g.lever))) out.push('E (тримати) — відчинити ворота');
+  if (s.powered && (s.gates ?? []).some((g) => g.slideStart == null && g.lever && reach(g.lever))) out.push('E (тримати) — відчинити ворота');
   if (sv.locker?.phase === 'in') out.push('E — вилізти з шафи');
   else if (!sv.locker && s.map.lockers.some((l) => reach(l) && (sv.x - l.x) * l.face.x + (sv.y - l.y) * l.face.y > 0)) out.push('E — сховатися в шафу');
   if (sv.hits === 1 && (sv.item?.kind === 'medkit' || s.perks.has('selfHeal'))) out.push('H — лікуватися');

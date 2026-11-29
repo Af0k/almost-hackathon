@@ -62,6 +62,7 @@ export const CONFIG = {
   WINDOW_LOCK_TIME: 30,
   GENS_REQUIRED: 3,
   GATE_OPEN_TIME: 10, // s of E held at a gate's lever; progress is kept when let go
+  GATE_SLIDE_TIME: 2, // s the leaves take to part after the lever
   HATCH_GENS: 2, // fixed gens that open the hatch
   HATCH_JUMP_TIME: 0.8, // once the jump starts the escape is certain, a hit does not stop it
   HATCH_CLOSE_TIME: 1, // s the hunter takes to shut it: then the gates are powered and the collapse starts
