@@ -83,7 +83,7 @@ export function updateSurvivor(s, input, map, ws, now, dt) {
   if (Math.hypot(s.vx, s.vy) >= CONFIG.VAULT_FAST_SPEED_FRAC * CONFIG.SURVIVOR_SPEED) s.fastV = { vx: s.vx, vy: s.vy, t: now };
 }
 
-// E by a locker's door climbs in (walking: LOCKER_ENTER_SLOW, quiet; running: LOCKER_ENTER_FAST, loud), E inside climbs out in front of the door.
+// E by a locker's door climbs in (walking: LOCKER_ENTER_SLOW, quiet; running: LOCKER_ENTER_FAST, loud), E inside climbs out in front of the door (with Shift: LOCKER_EXIT_FAST, loud).
 // Returns 'lockerIn' | 'lockerOut' when that phase ends, else null.
 export function updateLocker(sv, input, map, now) {
   const press = !!input.interact && !sv.eHeld, L = sv.locker;
@@ -97,7 +97,7 @@ export function updateLocker(sv, input, map, now) {
   }
   const k = sv.locker;
   sv.eHeld = !!input.interact; sv.vx = sv.vy = sv.spd = 0;
-  if (k.phase === 'in') { if (press) Object.assign(k, { phase: 'exit', start: now, until: now + CONFIG.LOCKER_EXIT }); return null; }
+  if (k.phase === 'in') { if (press) Object.assign(k, { phase: 'exit', start: now, until: now + (input.run ? CONFIG.LOCKER_EXIT_FAST : CONFIG.LOCKER_EXIT), fast: !!input.run }); return null; }
   if (now < k.until - 1e-6) return null;
   if (k.phase === 'exit') { sv.locker = null; return 'lockerOut'; }
   const l = map.lockers.find((q) => q.id === k.id);

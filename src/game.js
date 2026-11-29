@@ -172,7 +172,7 @@ export function step(s, input, dt) {
   const done = updateLocker(s.survivor, input, s.map, s.now) ?? (s.survivor.locker ? null : updateAction(s.survivor, input, s, s.now));
   const prevVault = s.survivor.vault, wasRunning = s.survivor.running, L = s.survivor.locker;
   if (done) s.events.push({ type: done, loud: !!L?.fast });
-  if (L?.fast && L.start === s.now && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt')) s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault
+  if (L?.fast && L.start === s.now && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt') && L.phase === 'enter') s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault; out: no locker to open
   if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   updateScratches(s, dt);

@@ -156,3 +156,16 @@ test('narrow locker: 0.7 wide, 0.8 deep, back to the wall, for bodies; sight and
   assert.ok(!hasLineOfSight(m, { x: 4.5, y: 1.8 }, { x: 6.5, y: 1.8 }));
   assert.ok(isSolid(m, 5, 1));
 });
+
+test('Shift+E inside climbs out in LOCKER_EXIT_FAST and is loud at the exact spot; plain E stays quiet', () => {
+  const g = mk(true); // the hunter must be present, or noises are dropped
+  step(g, E, 0.05); step(g, idle, 0.05); run(g, CONFIG.LOCKER_ENTER_SLOW);
+  assert.equal(g.survivor.locker.phase, 'in');
+  step(g, { ...E, run: true }, 0.05);
+  assert.ok(Math.abs(g.survivor.locker.until - g.survivor.locker.start - CONFIG.LOCKER_EXIT_FAST) < 1e-9);
+  const loud = g.noises.filter((n) => n.radius === Infinity);
+  assert.equal(loud.length, 1);
+  assert.deepEqual([loud[0].x, loud[0].y, loud[0].lockerId], [g.survivor.x, g.survivor.y, undefined]);
+  g.hunterAt = Infinity; step(g, idle, 0.05); run(g, CONFIG.LOCKER_EXIT_FAST); // he'd grab him climbing out
+  assert.equal(g.status, 'playing'); assert.equal(g.survivor.locker, null);
+});
