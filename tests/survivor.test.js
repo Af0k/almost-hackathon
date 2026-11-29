@@ -321,6 +321,7 @@ test('fast vault counts the run-up: a long run ending at the sill is fast, a sho
   };
   assert.equal(runTo(3.5, 1.5, 0, 1, (s) => s.y >= 4.6), 'fast', 'ran 3 tiles straight, pressed at the sill');
   assert.equal(runTo(1.5, 2.5, 1, 1, (s) => s.y >= 4.4), 'fast', 'a long keyboard diagonal');
+  assert.equal(runTo(3.5, 3.9, 0, 1, (s) => s.y >= 4.6), 'medium', 'under VAULT_FAST_RUNUP all told: medium (author: unfair to him)');
   const s = createSurvivor({ x: 3.5, y: 4.6 }); s.vx = 0; s.vy = CONFIG.SURVIVOR_SPEED; s.runup = 0.1;
   updateSurvivor(s, { dx: 0, dy: 1, run: true, vault: true }, big, createWindowState(), 0, 0.05);
   assert.equal(s.vault?.kind, 'medium', 'full speed but no run-up: just came round a corner');

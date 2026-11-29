@@ -24,7 +24,7 @@ export const CONFIG = {
   VAULT_TIME_MEDIUM: 0.9,
   VAULT_TIME_SLOW: 1.5,
   VAULT_FAST_ANGLE_DEG: 60, // the game straightens the approach, so a run roughly at the window counts
-  VAULT_FAST_RUNUP: 1.0, // tiles: run-up already run toward the window + the auto-approach to the sill
+  VAULT_FAST_RUNUP: 2.0, // tiles: run-up already run toward the window + the auto-approach to the sill (author: 1.0 was unfair to him)
   VAULT_NOISE_RADIUS: 12,
   VAULT_NOISE_ERROR: 1,
   VAULT_TIME_HUNTER: 1.7,
