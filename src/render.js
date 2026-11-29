@@ -330,21 +330,29 @@ export function render(ctx, s, view = {}) {
       if (o) { fill('#3a2a16', x + 0.18, y + 0.35, 0.64, 0.42); fill('#1a120a', x + 0.26, y + 0.42, 0.48, 0.2); fill('#b9873a', x + 0.18, y + 0.14, 0.64, 0.12); } // lid up, empty inside
       else if (seeChests) closedChest(x, y); // without Шукач скарбів: drawn later, only inside his sight
     }
+    if (c === '=') { fill('rgba(107,214,138,0.25)', x, y); fill(PALETTE.good, x, y, 1, 0.08); } // past this line he is out
     if (c === 'P' || c === 'D') drawPallet(ctx, s, x, y, T, !!view.reducedMotion);
     if (c === 'W') drawWindow(ctx, s, x, y, T);
   }));
   for (const l of m.lockers) drawLocker(ctx, s, l, T); // after all tiles: its back reaches into the wall tiles, the corner one into a later one
-  for (const e of s.gates ?? []) { // closed: red bars, powered: amber bars, open: a green way out; the lever shows its progress
-    for (const [tx, ty] of e.tiles) {
-      const x = tx + 0.5, y = ty + 0.5;
-      if (e.open) { fill('#14301c', x - 0.5, y - 0.5); fill('rgba(107,214,138,0.45)', x - 0.4, y - 0.4, 0.8, 0.8); }
-      else { fill('#2a1214', x - 0.5, y - 0.5); ctx.strokeStyle = s.powered ? PALETTE.amber : '#a03030'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo((x - 0.35 + i * 0.23) * T, (y - 0.45) * T); ctx.lineTo((x - 0.35 + i * 0.23) * T, (y + 0.45) * T); ctx.stroke(); } ctx.lineWidth = 1; }
+  for (const e of s.gates ?? []) { // the leaves part from the middle over GATE_SLIDE_TIME; closed: red bars, powered: amber
+    const xs = e.tiles.map(([x]) => x), ys = e.tiles.map(([, y]) => y), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs) + 1, y1 = Math.max(...ys) + 1;
+    const along = x1 - x0 >= y1 - y0, len = along ? x1 - x0 : y1 - y0, half = len / 2;
+    const k = e.open ? 1 : e.slideStart != null ? Math.min(1, (s.now - e.slideStart) / CONFIG.GATE_SLIDE_TIME) : 0, leaf = half * (1 - k);
+    fill('#14301c', x0, y0, x1 - x0, y1 - y0);
+    ctx.strokeStyle = e.slideStart != null ? '#7a5a3a' : s.powered ? PALETTE.amber : '#a03030'; ctx.lineWidth = 3;
+    for (const from of [0, len - leaf]) { // two leaves, each pushed back into its end of the opening
+      if (leaf <= 0.01) break;
+      if (along) fill('#2a1214', x0 + from, y0, leaf, 1); else fill('#2a1214', x0, y0 + from, 1, leaf);
+      for (let t = from + 0.15; t < from + leaf; t += 0.25) { ctx.beginPath(); if (along) { ctx.moveTo((x0 + t) * T, (y0 + 0.05) * T); ctx.lineTo((x0 + t) * T, (y1 - 0.05) * T); } else { ctx.moveTo((x0 + 0.05) * T, (y0 + t) * T); ctx.lineTo((x1 - 0.05) * T, (y0 + t) * T); } ctx.stroke(); }
     }
+    ctx.lineWidth = 1;
     const v = e.lever;
     if (!v) continue;
-    fill('#3a3f4c', v.x - 0.15, v.y - 0.3, 0.3, 0.6);
-    dot(e.open ? PALETTE.good : s.powered ? PALETTE.amber : '#661818', v.x, v.y - 0.15, 0.1);
-    if (e.progress > 0 && !e.open) fill(PALETTE.good, v.x - 0.3, v.y + 0.35, 0.6 * Math.min(1, e.progress / CONFIG.GATE_OPEN_TIME), 0.08);
+    const p = e.slideStart != null ? 1 : e.progress / CONFIG.GATE_OPEN_TIME;
+    fill('#3a3f4c', v.x - 0.32, v.y - 0.1, 0.64, 0.55); fill('#22252e', v.x - 0.06, v.y - 0.4, 0.12, 0.35); // the box on the wall and its handle
+    for (let i = 0; i < 3; i++) dot(p >= (i + 1) / 3 - 1e-6 ? '#ff3030' : s.powered ? '#5a1c1c' : '#2a1010', v.x - 0.2 + i * 0.2, v.y + 0.1, 0.07); // DBD: a red light at 1/3, 2/3 and full
+    if (e.progress > 0 && e.slideStart == null) fill(PALETTE.good, v.x - 0.3, v.y + 0.3, 0.6 * Math.min(1, p), 0.08);
   }
 
   const reduced = !!view.reducedMotion;

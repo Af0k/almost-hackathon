@@ -123,3 +123,22 @@ test('gate: a hit stops the lever until E is pressed again; progress is kept', (
   run(g, 1, E); assert.equal(gt.progress, p, 'held through the hit: no progress');
   run(g, 0.1); run(g, 1, E); assert.ok(gt.progress > p, 'pressed again: goes on from where it was');
 });
+
+test('render: lever box lights 0..3 red lamps at 1/3, 2/3, full; leaves part while sliding; exit line drawn', async () => {
+  const { render } = await import('../src/render.js');
+  let lit = 0, rects = [], fs = '';
+  const ctx = new Proxy({ canvas: { width: 960, height: 640 } }, { get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' || k === 'measureText' ? () => ({ addColorStop() {}, width: 10 }) : k === 'arc' ? () => { if (fs === '#ff3030') lit++; } : k === 'fillRect' ? (...r) => rects.push([fs, ...r]) : () => {}, set: (o, k, v) => { o[k] = v; if (k === 'fillStyle') fs = v; return true; } });
+  const g = mk(), a = g.gates[0], b = g.gates[1];
+  const draw = () => { lit = 0; rects = []; assert.doesNotThrow(() => render(ctx, g, { bare: true })); return lit; };
+  at(g, a.lever);
+  assert.equal(draw(), 0, 'closed');
+  fix(g, CONFIG.GENS_REQUIRED); assert.equal(draw(), 0, 'powered, progress 0');
+  b.progress = 0.01; a.progress = CONFIG.GATE_OPEN_TIME / 3; assert.equal(draw(), 1);
+  a.progress = CONFIG.GATE_OPEN_TIME * 2 / 3; assert.equal(draw(), 2);
+  const leaves = () => rects.filter((r) => r[0] === '#2a1214').length;
+  draw(); const shut = leaves();
+  a.progress = CONFIG.GATE_OPEN_TIME; a.slideStart = g.now - CONFIG.GATE_SLIDE_TIME / 2; assert.equal(draw(), 3, 'sliding');
+  assert.equal(leaves(), shut, 'both leaves still there, half drawn back');
+  a.open = true; draw(); assert.equal(leaves(), shut - 2, 'open: no leaves left');
+  b.progress = 0; draw(); assert.ok(rects.some((r) => r[0] === '#6bd68a'), 'exit line');
+});
