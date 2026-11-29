@@ -435,7 +435,7 @@ export function render(ctx, s, view = {}) {
   }
   for (const n of view.debug ? s.noises : []) { // the survivor does not see noise; only ?debug draws it
     const age = s.now - n.t;
-    if (n.radius === Infinity || age > 2) continue;
+    if (n.radius === Infinity || n.radius === CONFIG.RUN_NOISE_RADIUS || age > 2) continue; // no footstep rings even in ?debug (author: the survivor must not see them)
     ctx.strokeStyle = `rgba(255,255,255,${1 - age / 2})`;
     ctx.beginPath(); ctx.arc(n.x * T, n.y * T, Math.min(n.radius, 1 + age * 4) * T, 0, 7); ctx.stroke();
   }
