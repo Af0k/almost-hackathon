@@ -41,6 +41,7 @@ export const CONFIG = {
   PALLET_HOPS_TO_BREAK: 2, // the survivor hops the same dropped pallet this many times in a chase: he goes and breaks it (no infinite loop)
   PALLET_LOOP_REACH: 4, // the survivor this near a dropped pallet (far side) keeps the loop live: he breaks it; farther, he just chases
   PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
+  PALLET_DETOUR_MAX: 10, // tiles: a longer way round a live pallet is not taken, he waits at the stun edge
   PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour
   PALLET_PRESSURE_CHANCE: 0.4, // per live pallet encounter: he rushes it anyway
   PALLET_IMPATIENCE: 0.15, // each side switch at the same pallet re-rolls, pressure this much likelier per switch

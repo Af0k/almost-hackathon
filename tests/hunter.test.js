@@ -526,6 +526,14 @@ test('pallet respect: detours instead of entering the stun zone', () => {
   assert.ok(top < 2 && best < 2, `detour ${top} ${best}`);
 });
 
+test('pallet respect: a long way round → he waits at the stun edge, no detour', () => {
+  const { h, world } = mk(['##############', '#............#', '#.##########.#', '#.....P......#', '##############'], 2.5, 3.5, 7.5, 3.5);
+  const P = { x: 6.5, y: 3.5 };
+  let top = Infinity, near = Infinity;
+  run(h, world, 0, 2.5, 0.05, () => { top = Math.min(top, h.y); near = Math.min(near, cheb(h, P)); });
+  assert.ok(top > 3 && near >= CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS - 1e-9 && near < 1.5, `top ${top} near ${near}`);
+});
+
 test('pallet respect: no detour → waits, then commits', () => {
   const { h, world } = mk(['####################', '#.........P........#', '####################'], 1.5, 1.5, 11.5, 1.5);
   const P = { x: 10.5, y: 1.5 }, R = CONFIG.PALLET_STUN_RADIUS + CONFIG.ENTITY_RADIUS;

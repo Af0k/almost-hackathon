@@ -349,7 +349,7 @@ function update(h, world, now, dt, rng) {
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
-    const detour = p && findPath(map, h, goal, blocked, hunterCost(map)) !== null;
+    const way = p && findPath(map, h, goal, blocked, hunterCost(map)), detour = !!way && way.length <= CONFIG.PALLET_DETOUR_MAX; // a long way round: he waits at the edge instead, no back-and-forth as the survivor switches sides
     const avoid = (x, y) => (detour && blocked(x, y)) || (cut && cut.has(`${x},${y}`)); // a live pallet and the faked short side
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');
     const hold = p && !detour && Math.sign(h[k] - p[k]) * Math.sign(s[k] - p[k]) <= 0; // on his own side the stun can't hit him
