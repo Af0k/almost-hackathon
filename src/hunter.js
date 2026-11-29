@@ -343,7 +343,7 @@ function update(h, world, now, dt, rng) {
   }
 
   if (sees && s.locker?.phase === 'enter') h.opening = { lockerId: s.locker.id, until: h.opening?.lockerId === s.locker.id ? h.opening.until : null }; // saw him climb in, even slowly
-  if (sees && s.locker?.id !== h.opening?.lockerId) h.opening = null; // seeing him climb into that very locker, he keeps going for it
+  if (sees && h.opening?.until === null && s.locker?.id !== h.opening.lockerId) h.opening = null; // on the way he drops it for the chase; once opening, he finishes (DBD); seeing him climb into that very locker, he keeps going for it
   if (h.opening) { // walk to the door, then LOCKER_SEARCH_TIME to open it; the game decides if someone is inside
     const o = h.opening, l = map.lockers.find((q) => q.id === o.lockerId), f = { x: l.x + l.face.x, y: l.y + l.face.y };
     if (o.until === null) {

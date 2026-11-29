@@ -209,3 +209,18 @@ test('while he is opening a locker he does nothing else: no grab of a survivor c
   step(g, E, 0.05);
   assert.ok(!types(g).includes('grab'));
 });
+
+test('walking to a locker he drops it when he sees the survivor and chases', () => {
+  const g = mk(true); Object.assign(g.survivor, { x: 9.5, y: 2.5 });
+  Object.assign(g.hunter, { x: 7.5, y: 2.5, face: { x: 1, y: 0 }, dir: { x: 1, y: 0 }, opening: { lockerId: 'l0', until: null } });
+  step(g, idle, 0.05);
+  assert.equal(g.hunter.opening, null);
+  assert.equal(g.hunter.state, 'chase');
+});
+
+test('once he has started opening a locker, seeing the survivor does not stop him', () => {
+  const g = mk(true); Object.assign(g.survivor, { x: 9.5, y: 2.5 });
+  Object.assign(g.hunter, { x: 5.5, y: 3.5, face: { x: 1, y: 0 }, dir: { x: 1, y: 0 }, opening: { lockerId: 'l0', until: g.now + 0.5 } });
+  step(g, idle, 0.05);
+  assert.equal(g.hunter.opening?.lockerId, 'l0');
+});
