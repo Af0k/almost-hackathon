@@ -679,9 +679,11 @@ test('hard hunter may look away from the beam; easy never does', () => {
 
 test('with the flashlight on the survivor walks, not runs, and faces the beam', () => {
   const g = lamp(mk()); place(g, 13.5, 25.5);
-  run2(g, { ...F, dx: 1, run: true, aim: { x: 0, y: -1 } }, 0.5);
+  const x0 = g.survivor.x;
+  run2(g, { ...F, dx: -1, run: true, aim: { x: 1, y: 0 } }, 1); // backing off while lighting him
   assert.equal(g.survivor.running, false);
-  assert.ok(Math.abs(g.survivor.dir.y + 1) < 1e-6, `faces the beam: ${JSON.stringify(g.survivor.dir)}`);
+  assert.ok(x0 - g.survivor.x > g.survivor.walkSpeed * 0.8, `full walking pace, moved ${x0 - g.survivor.x}`);
+  assert.deepEqual(g.survivor.aim, { x: 1, y: 0 }, 'the body faces the beam');
 });
 
 test('a stunned or breaking hunter cannot turn from the light: hard gets blinded then', () => {

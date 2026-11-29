@@ -42,7 +42,7 @@ function drawItem(ctx, kind, x, y, T) {
 
 // Local frame: origin at the entity, +x = facing, unit = tile. hop lifts the body (vault); sway is the walk bob.
 function body(ctx, e, T, hop, fn) {
-  const a = Math.atan2(e.dir.y, e.dir.x), z = 1 + hop * 0.6;
+  const f = e.flashOn && e.aim ? e.aim : e.dir, a = Math.atan2(f.y, f.x), z = 1 + hop * 0.6; // holding the light, the body faces the beam (movement keeps its own heading)
   ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse((e.x + hop * 0.5) * T, (e.y + hop * 0.5) * T + 3, 0.34 * T * (1 - hop), 0.2 * T * (1 - hop), 0, 0, 7); ctx.fill(); // a lift only offsets and shrinks the shadow
   ctx.save(); ctx.translate(e.x * T, e.y * T); ctx.rotate(a); ctx.scale(T * z, T * z); fn(); ctx.restore(); // from above a lift must not move the sprite
 }

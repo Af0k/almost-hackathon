@@ -151,7 +151,6 @@ function flashlight(s, input, dt) {
   const am = Math.hypot(input.aim?.x, input.aim?.y);
   const dir = sv.aim = am > 1e-6 ? { x: input.aim.x / am, y: input.aim.y / am } : sv.dir; // cursor aim, else facing
   const d = Math.hypot(h.x - sv.x, h.y - sv.y);
-  if (on) sv.dir = dir; // holding the light, you face where it shines
   const f = h.face ?? h.dir;
   const lit = on && hunterPresent(s) && d <= CONFIG.FLASH_RANGE && // chain: also while he is blind
     (d < 1e-9 || (((h.x - sv.x) * dir.x + (h.y - sv.y) * dir.y) / d >= Math.cos(flashHalf(s) * Math.PI / 180) &&
