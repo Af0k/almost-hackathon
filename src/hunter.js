@@ -258,7 +258,7 @@ export function blindHunter(h, map, from, now, until, rng = Math.random) {
   h.blindUntil = until; h.trick = null; h.blindSwung = false; h.blindEarAt = -Infinity; h.blindFrom = now; // only blinds: a break or a lunge under way goes on
   const c = CONFIG.BLIND_TOWARD_CHANCE[h.blindSkill ?? 2], r = rng(), a = (r - c) / (1 - c) * 2 * Math.PI; // one roll: the rest of it is the random heading
   h.blindGoal = r < c ? aimPoint(h, from, map) : { x: h.x + 3 * Math.cos(a), y: h.y + 3 * Math.sin(a) };
-  if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
+  if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; } // the chase goes on: it ends only the usual way (CHASE_LOSE_TIME unseen)
 }
 
 // the light points where he walks, except while he hides it from a survivor who cannot see him; a vault locks it over the sill (DBD)
@@ -324,7 +324,7 @@ function update(h, world, now, dt, rng) {
     const fresh = world.noises.filter((n) => n.t > h.noiseT);
     if (fresh.length) h.noiseT = Math.max(...fresh.map((n) => n.t));
     const heard = CONFIG.BLIND_USES_EARS[k] && fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
-    if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
+    if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; if (h.state !== 'chase') startSearch(h, map, h.blindUntil); }
     const steps = now >= (h.blindEarAt ?? -Infinity) && !real.locker && Math.hypot(real.vx ?? 0, real.vy ?? 0) > 0.1 && dist(h, real) <= CONFIG.BLIND_HEAR_STEPS[k]; // quiet steps nearby, read now and then
     let ear = null;
     if (steps) { const e = CONFIG.BLIND_HEAR_ERROR; ear = { x: real.x + (rng() - 0.5) * 2 * e, y: real.y + (rng() - 0.5) * 2 * e }; h.blindEarAt = now + CONFIG.BLIND_HEAR_EVERY; } // only roughly where
@@ -332,7 +332,7 @@ function update(h, world, now, dt, rng) {
     if (CONFIG.BLIND_USES_EARS[k] && canSee(h, real, map) && dist(h, real) <= CONFIG.VIEW_RANGE * fade * fade) ear = { x: real.x, y: real.y }; // a dim picture already: medium/hard make use of it
     if (ear) {
       h.blindGoal = ear;
-      if (!h.lastSeen || dist(h.lastSeen, ear) > 1) { h.lastSeen = { ...ear }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
+      if (!h.lastSeen || dist(h.lastSeen, ear) > 1) { h.lastSeen = { ...ear }; h.lastSeenDir = null; if (h.state !== 'chase') startSearch(h, map, h.blindUntil); }
     }
     const at = ear ?? heard, d = at && dist(h, at);
     if (CONFIG.BLIND_SWING[k] && !h.blindSwung && at && d <= CONFIG.LUNGE_RANGE && now >= h.recoverUntil) { // hard: one swing at the sound per blindness

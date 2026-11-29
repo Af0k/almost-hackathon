@@ -106,3 +106,15 @@ test('a gate: the siren and a rusty grinding as long as the leaves slide', async
   const { SOUNDS } = await import('../src/synth.js'), { CONFIG } = await import('../src/config.js');
   assert.ok(Math.abs(Math.max(...SOUNDS.gateCreak.map(([, , , t, d]) => t + d)) - CONFIG.GATE_SLIDE_TIME) < 1e-9);
 });
+
+test('chase music fades only when the survivor got away, not when he just lost them', () => {
+  const { played, sound } = rig(), s = mk(5);
+  s.hunter.state = 'chase';
+  for (let i = 0; i < 10; i++) { s.now += 0.05; sound.tick(s); }
+  s.hunter.state = 'search'; played.length = 0; // lost sight (blinded, round a corner): you are still 5 tiles off
+  for (let i = 0; i < 20; i++) { s.now += 0.05; sound.tick(s); }
+  assert.ok(played.includes('chasePulse'), 'still chased');
+  s.hunter.x = s.survivor.x + 12; played.length = 0; // got away
+  for (let i = 0; i < 20; i++) { s.now += 0.05; sound.tick(s); }
+  assert.ok(!played.includes('chasePulse'), 'faded');
+});

@@ -26,7 +26,8 @@ export function createSound(synth) {
       if (iv !== null && s.now >= nextBeat) { play('heartbeat'); nextBeat = s.now + iv; }
       const hd = s.hatch?.open ? Math.hypot(s.hatch.x - s.survivor.x, s.hatch.y - s.survivor.y) : Infinity;
       if (hd <= CONFIG.HATCH_HEAR_RADIUS && s.now >= nextHum) { play('hatchHum'); nextHum = s.now + 0.5 + hd * 0.25; } // closer: more often, like the heartbeat
-      const chase = hunterPresent(s) && s.hunter.state === 'chase'; // chase music, as in DBD: you know he is on you
+      const hd2 = Math.hypot(s.hunter.x - s.survivor.x, s.hunter.y - s.survivor.y);
+      const chase = hunterPresent(s) && (s.hunter.state === 'chase' || (chasing && hd2 <= CONFIG.CHASE_MUSIC_KEEP)); // chase music, as in DBD; it fades once you got away, not when he merely lost you
       if (chase && !chasing) { play('chaseStart'); nextPulse = s.now + CHASE_PULSE; }
       else if (chase && s.now >= nextPulse) { play('chasePulse'); nextPulse = s.now + CHASE_PULSE; }
       chasing = chase;

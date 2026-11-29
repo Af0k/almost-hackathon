@@ -151,6 +151,7 @@ export const CONFIG = {
   FLASH_BLIND_AFTER: 1,
   FLASH_NARROW_HALF_ANGLE_DEG: 6, // the beam narrows to this while on his face, then flashes
   FLASH_BURST_TIME: 0.2,
+  CHASE_MUSIC_KEEP: 8, // tiles: chase music fades only once the survivor is this far from a hunter who stopped chasing
   FLASH_DECAY: 0.5, // progress lost per s while the beam is off his face (it regresses, no reset)
   FLASH_FACE_HALF_ANGLE_DEG: 60, // the beam must catch his face: he looks this near toward the survivor
   LOOK_AWAY_AFTER: 0.5, // s of beam in the face before he may turn away (DBD players do)

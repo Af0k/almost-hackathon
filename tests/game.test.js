@@ -317,13 +317,13 @@ test('chest hold in the game loop gives an item and emits chest', () => {
   assert.equal(events(g, 'chest').length, 1); assert.ok(g.survivor.item); assert.equal(c.opened, true);
 });
 
-test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter for 2.5 s and ends chase', () => {
+test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter for 2.5 s; the chase goes on', () => {
   const g = lamp(mk()); place(g, 13.5, 25.5);
   g.hunter.state = 'chase'; g.hunter.lastSeen = { x: 25.5, y: 25.5 };
   run2(g, F, 0.9); assert.equal(events(g, 'blind').length, 0);
   run2(g, F, 0.2); assert.equal(events(g, 'blind').length, 1);
   assert.ok(Math.abs(g.hunter.blindUntil - 3.5) < 0.1);
-  assert.equal(g.hunter.state, 'search'); assert.equal(g.hunter.lunge, null);
+  assert.equal(g.hunter.state, 'chase'); assert.equal(g.hunter.lunge, null);
   const p = { x: g.hunter.x, y: g.hunter.y }; g.hunter.stunUntil = 0;
   run2(g, idle, 2.3); assert.ok(Math.hypot(g.hunter.x - p.x, g.hunter.y - p.y) > 0.3, 'blind, he gropes on'); // DBD: no longer stands
 });

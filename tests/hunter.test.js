@@ -1088,3 +1088,12 @@ test('blind: the white screen fades, so late in the blindness medium/hard see a 
     assert.deepEqual(late.h.blindGoal, { x: 7.5, y: 3.5 }, `skill ${skill}: late, sees him`);
   }
 });
+
+test('blinding him mid-chase does not end the chase', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 9.5, 3.5);
+  h.state = 'chase'; h.lastSeen = { x: 9.5, y: 3.5 }; h.lastSeenAt = 0;
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
+  world.noises.push({ x: 9.5, y: 4.5, t: 0.1, radius: 8 });
+  run(h, world, 0, 1);
+  assert.equal(h.state, 'chase');
+});
