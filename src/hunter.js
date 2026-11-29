@@ -184,8 +184,8 @@ function advance(h, map, goal, now, dt, speed, blocked) {
   let path = findPath(map, h, goal, blocked, cost);
   if (!path) return 'nopath';
   if (h.state === 'chase' && h.via && dist(h, h.via) > 0.5 && !path.some((q) => q.x === h.via.x && q.y === h.via.y)) { // the way flipped round the other side: he keeps the side he took (author: a human commits), unless the other is clearly shorter
-    const shut = new Set(path.slice(0, CONFIG.ROUTE_VIA).filter((q) => dist(q, h) > 0.75).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`)); // the new side's way in is shut: what is left is his side
-    const old = findPath(map, h, goal, (x, y) => shut.has(`${x},${y}`) || !!blocked?.(x, y), cost), price = (p) => p.reduce((n, q) => n + 1 + cost(Math.floor(q.x), Math.floor(q.y)), 0); // a vault costs him more than its tiles
+    const p1 = findPath(map, h, h.via, blocked, cost), back = new Set(p1?.slice(0, -1).map((q) => `${Math.floor(q.x)},${Math.floor(q.y)}`).concat(`${Math.floor(h.x)},${Math.floor(h.y)}`)), p2 = p1 && findPath(map, h.via, goal, (x, y) => back.has(`${x},${y}`) || !!blocked?.(x, y), cost); // his side is the way through the tile he took: an equal way a row over is no flip (author: it flickered between equal ways; shutting the new way's start left only the far side); on from it, not back the way he came
+    const old = p1 && p2 && [...p1, ...p2], price = (p) => p.reduce((n, q) => n + 1 + cost(Math.floor(q.x), Math.floor(q.y)), 0); // a vault costs him more than its tiles
     if (old && price(old) <= price(path) + (now < (h.doubleBackUntil ?? -Infinity) || now - (h.routeAt ?? -Infinity) < CONFIG.ROUTE_HOLD ? Infinity : CONFIG.ROUTE_MARGIN)) path = old;
     else h.routeAt = now; // he switched sides: that holds a while // just after a double-back no turning back at all (author: too many double-backs)
   }
@@ -409,7 +409,7 @@ function look(h, s, map, now = 0, dt = 0) {
   const m = dist(h, s), away = now < (h.lookAwayUntil ?? -1) && m > 1e-9; // turned from the flashlight
   const eyes = h.state === 'chase' && (h.trick?.kind !== 'fake' || (h.blindSkill ?? 2) >= 1) && m > 1e-9 && m <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, s); // in a chase his camera stays on the survivor he can see (author: he looked where he walked and lost him); a fake shows the light the long way
   const L = h.lastSeen, l = L && dist(h, L); // medium/hard, out of sight by a window: the camera on the window where he was, to read the vault (author: not along the wall he walks)
-  const atWin = !eyes && h.state === 'chase' && (h.blindSkill ?? 2) >= 1 && l > 1e-9 && l <= CONFIG.LOOP_RADIUS && map.windows.some((w) => dist(w, L) <= CONFIG.WG_NEAR + 0.5);
+  const atWin = !eyes && h.state === 'chase' && (h.blindSkill ?? 2) >= 1 && l > 1e-9 && l <= CONFIG.LOOP_RADIUS && (map.windows.some((w) => dist(w, L) <= CONFIG.WG_NEAR + 0.5) || now - (h.lastSeenAt ?? -Infinity) <= (h.reaction ?? CONFIG.HUNTER_REACTION) + 1e-9); // ... or on the survivor he hears right now, through the wall, like a human holding his aim on the corner (author: he came round it turned away)
   const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !seenBody(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : atWin ? { x: (L.x - h.x) / l, y: (L.y - h.y) / l } : h.dir;
   turnFace(h, want, now, dt, away);
 }
@@ -618,6 +618,7 @@ function update(h, world, now, dt, rng) {
     else if (h.goal && now - h.lastSeenAt < (h.reaction ?? CONFIG.HUNTER_REACTION)) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
     const winVault = s.vault?.to && !s.vault.pallet && (h.blindSkill ?? 2) >= 1; // medium/hard: a window vault shows his side, no more betting: round to it (author)
     if (winVault) h.trick = null;
+    if (s.vault?.to && !s.vault.pallet) h.via = null; // he crossed to the other side: the side the hunter went round by is void (it kept him on a 19-tile way, flickering, 5 tiles from him)
     if (!h.trick && !gv && known && !walk && !winVault && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng, s); // a loop is close work, not a run between structures
     if (h.trick?.kind === 'plain' && known && !walk && !gv) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;

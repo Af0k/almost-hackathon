@@ -1376,3 +1376,29 @@ test('window lunge at a survivor vaulting toward him: timed with the reach the b
   }
   assert.ok(!res.includes("miss"), JSON.stringify(res));
 }));
+
+test('medium/hard, in a chase out of sight: the camera stays on the survivor he hears, not on the way he walks (author: he rounds a corner turned away)', () => {
+  const rows = ['###############', '#.............#', '#.............#', '#.............#', '#...####W###..#', '#.............#', '#.............#', '###############'];
+  for (const skill of [1, 2]) {
+    const { h, world, map } = mk(rows, 9.5, 5.5, 9.5, 2.5);
+    chaseAt(h, world.survivor); Object.assign(h, { face: { x: 1, y: 0 }, dir: { x: 1, y: 0 }, tricks: { plain: 1 }, blindSkill: skill });
+    assert.ok(!hasLineOfSight(map, h, world.survivor));
+    run(h, world, 0, 0.6);
+    const to = Math.atan2(world.survivor.y - h.y, world.survivor.x - h.x), f = Math.atan2(h.face.y, h.face.x);
+    assert.ok(Math.abs(Math.atan2(Math.sin(to - f), Math.cos(to - f))) < 0.35, `skill ${skill}: face ${JSON.stringify(h.face)} at ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
+  }
+});
+
+test('the way round flickers no more: an equal way a row over keeps his side, a vault to the far side voids it (author: the path flickered, he stood shaking)', () => {
+  const rows = ['###############', '#.............#', '#.............#', '#.............#', '#...####W###..#', '#.............#', '#.............#', '#.............#', '###############'];
+  for (const [hx, hy] of [[10.5, 3.5], [11.5, 3.5], [12.0, 4.2]]) {
+    const { h, world } = mk(rows, hx, hy, 8.5, 3.5);
+    const s = world.survivor;
+    chaseAt(h, s); Object.assign(h, { face: { x: -1, y: 0 }, dir: { x: -1, y: 0 }, tricks: { plain: 1 }, via: { x: 8.5, y: 3.5 }, doubleBackUntil: 10, chaseSince: 0 });
+    s.vault = { from: { x: 8.5, y: 3.5 }, to: { x: 8.5, y: 5.5 }, start: 0, until: CONFIG.VAULT_TIME_FAST, pallet: false, key: '8,4' };
+    let longest = 0;
+    run(h, world, 0, 3.5, 1 / 60, (now) => { longest = Math.max(longest, h.path?.length ?? 0); if (s.vault && now >= s.vault.until) { s.vault = null; Object.assign(s, { x: 8.5, y: 7.5 }); } });
+    assert.ok(longest <= 10, `from ${hx},${hy}: a ${longest}-tile way round the far side`);
+    assert.ok(Math.hypot(h.x - s.x, h.y - s.y) < 2, `from ${hx},${hy}: stuck at ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
+  }
+});
