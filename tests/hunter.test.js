@@ -1153,3 +1153,17 @@ test('window 50/50 (medium/hard): equal ways round, he commits at once (no stand
   const e = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)); e.world.survivor.vx = 0; e.world.survivor.vy = 0; e.h.blindSkill = 0; // easy: no 50/50
   tick(e, 0); assert.equal(e.h.wg ?? null, null);
 }));
+
+test('a lunge steers round a corner the survivor hugs (medium/hard, full-strength turn); easy does not turn enough', () => {
+  const rows = ['##############', '#............#', '#............#', '#.......###..#', '#.......###..#', '#............#', '#............#', '##############'];
+  const go = (skill) => {
+    const { h, world } = mk(rows, 8.5, 5.5, 10.5, 5.5), s = world.survivor; h.blindSkill = skill; chaseAt(h, s); h.dir = h.face = { x: 1, y: 0 }; h.tricks = { plain: 1 }; h.reaction = 1e-9;
+    for (let now = 0; now < 1.5; now += 1 / 60) {
+      if (s.x < 11.3) { s.x = Math.min(11.3, s.x + CONFIG.SURVIVOR_SPEED / 60); s.vx = CONFIG.SURVIVOR_SPEED; s.vy = 0; } else { s.y -= CONFIG.SURVIVOR_SPEED / 60; s.vx = 0; s.vy = -CONFIG.SURVIVOR_SPEED; }
+      const ev = updateHunter(h, world, now, 1 / 60, () => 0.5);
+      if (ev.some((e) => e.type === 'hit' || e.type === 'miss')) return ev.find((e) => e.type === 'hit' || e.type === 'miss').type;
+    }
+    return 'none';
+  };
+  assert.deepEqual([go(2), go(1), go(0)], ['hit', 'hit', 'miss']);
+});

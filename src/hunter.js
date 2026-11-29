@@ -344,7 +344,12 @@ function update(h, world, now, dt, rng) {
   }
   if (h.lunge) {
     const r = world.survivorNow ?? s; // aims where he expects the survivor, the blow lands on the real one
-    stepToward(h, map, h.lunge.at ?? s, CONFIG.LUNGE_SPEED, dt, h.lunge.accel ?? Infinity); // blind: at the sound, not at him
+    let aim = h.lunge.at ?? s; // blind: at the sound, not at him
+    if (!h.lunge.at && (h.blindSkill ?? 2) >= 1 && !hasLineOfSight(map, h, s)) { // medium/hard round the corner: like a hand on the mouse, he steers for the farthest point of the way he can reach straight
+      const way = findPath(map, h, s, (x, y) => 'WD'.includes(map.tiles[y][x]));
+      for (const q of way?.slice(0, CONFIG.PATH_LOOKAHEAD) ?? []) if (canWalk(map, h, q, CONFIG.ENTITY_RADIUS)) aim = q;
+    }
+    stepToward(h, map, aim, CONFIG.LUNGE_SPEED, dt, (h.blindSkill ?? 2) >= 1 ? Math.max(h.lunge.accel ?? Infinity, CONFIG.LUNGE_SPEED / CONFIG.LUNGE_RAMP_TIME) : h.lunge.accel ?? Infinity); // medium/hard steer a lunge at full strength (author: he did not turn enough); easy keeps the weak start
     const sill = over(map, h, r, 'W'), atSill = sill && (r.vault || dist(r, sill) <= 0.55 + CONFIG.ENTITY_RADIUS); // mid-vault or pressed to the sill; the landing spot (1 tile off) is out of reach
     const reach = CONFIG.ATTACK_HIT_RANGE + (atSill || over(map, h, r, 'D') ? CONFIG.WINDOW_REACH : 0); // a dropped pallet is a 1-tile band like a sill
     const close = dist(h, r) <= reach && hasLineOfSight(map, h, r) && r.locker?.phase !== 'in';
