@@ -18,6 +18,7 @@ const lastStride = new WeakMap(); // entity -> stride seen on the previous frame
 
 const RARITY = { medkit: ['звичайна', 'рідкісна', 'дуже рідкісна'], flashlight: ['звичайний', 'рідкісний', 'дуже рідкісний'], toolbox: ['звичайні', 'рідкісні', 'дуже рідкісні'] }; // agrees with the item's gender
 const rar = (i) => RARITY[i.kind][i.rarity ?? 0];
+const RARITY_COLOR = [null, '#5fd35f', '#b77cff']; // as in DBD (author): common white (the HUD text), rare green, very rare purple
 const ITEM_HUD = {
   medkit: (i) => `аптечка (${rar(i)}) — тримай ПКМ або H, щоб лікуватися`,
   flashlight: (i) => `ліхтар (${rar(i)}) — тримай ПКМ або F, цілься мишкою в мисливця (батарея ${Math.ceil(i.charges - 1e-6)} с)`,
@@ -488,7 +489,14 @@ export function render(ctx, s, view = {}) {
   ctx.fillStyle = PALETTE.amber; ctx.fillRect(0, 0, 3, 84);
   ctx.fillStyle = PALETTE.bone; ctx.font = `16px ${FONT}`; ctx.textAlign = 'left';
   const it = sv.item;
-  ctx.fillText(`Предмет: ${it ? ITEM_HUD[it.kind](it) : '—'}`, 12, 48);
+  const line = `Предмет: ${it ? ITEM_HUD[it.kind](it) : '—'}`, r = it ? rar(it) : '', k = r ? line.indexOf(r) : -1;
+  if (k < 0) ctx.fillText(line, 12, 48);
+  else { // the rarity word in its colour
+    const a = line.slice(0, k), wa = ctx.measureText(a).width, wr = ctx.measureText(r).width;
+    ctx.fillText(a, 12, 48);
+    ctx.fillStyle = RARITY_COLOR[it.rarity ?? 0] ?? PALETTE.bone; ctx.fillText(r, 12 + wa, 48);
+    ctx.fillStyle = PALETTE.bone; ctx.fillText(line.slice(k + r.length), 12 + wa + wr, 48);
+  }
   ctx.textAlign = 'center';
   hints(s).reverse().forEach((line, i) => { // stacked bottom-centre, clear of the top-centre badges
     const w = ctx.measureText(line).width + 20, y = canvas.height - 24 - i * 30;
