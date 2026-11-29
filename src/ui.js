@@ -1,5 +1,6 @@
 // DOM-інтерфейс: оверлеї, вибір перка, редактор, вікторина, кінець гри.
 import { CONFIG } from "./config.js";
+import { buggyLine } from "./game.js";
 const overlays = () => document.getElementById("overlays");
 
 function overlay(html, cls = "") {
@@ -135,10 +136,10 @@ export function createEditor({ onRun, onClose, onTool }) {
   const close = () => { if (!root.hidden) { root.hidden = true; onClose(); } };
   run.onclick = () => onRun(ta.value);
   $("ed-close").onclick = close;
-  tool.onclick = () => onTool();
+  tool.onclick = () => training ? api.showHint(buggyLine(training), training.bugHint) : onTool(); // training: free and unlimited, it is for learning
   const reset = $("ed-reset");
   reset.onclick = () => { ta.value = training.buggy; ta.focus(); };
-  const mode = (t) => { training = t; tool.hidden = !!t; reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
+  const mode = (t) => { training = t; if (t) { tool.textContent = "Інструменти (∞)"; tool.disabled = false; } reset.hidden = !t; $("ed-close").textContent = t ? "До списку" : "Закрити (Esc / клік по карті)"; };
   root.addEventListener("keydown", (e) => {
     if (!training && e.target !== ta && /^(Key[WASD]|Arrow)/.test(e.code)) { close(); return; } // рух із кнопки панелі: закрити й пустити клавішу в гру
     e.stopPropagation(); // клавіші панелі не керують грою
@@ -149,7 +150,7 @@ export function createEditor({ onRun, onClose, onTool }) {
     }
   });
 
-  return {
+  const api = {
     openTraining(task) {
       mode(task); run.disabled = false; // a run from an earlier opening may have left it off
       $("ed-title").textContent = task.title;
@@ -192,6 +193,7 @@ export function createEditor({ onRun, onClose, onTool }) {
     isOpen: () => !root.hidden,
     hasFocus: () => !root.hidden && root.contains(document.activeElement), // a just-hidden panel may still hold focus
   };
+  return api;
 }
 
 export function showQuiz(q) {
