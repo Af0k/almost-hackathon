@@ -1019,11 +1019,11 @@ test('blind does not cancel a lunge already under way', () => {
   assert.ok(h.lunge);
 });
 
-test('blind medium: always toward the survivor at 75 %, hears steps within 2 tiles, never swings', () => {
+test('blind medium: always toward the survivor at full speed, hears steps within 2 tiles, never swings', () => {
   const { h, world } = mk(blindRoom, 2.5, 3.5, 11.5, 3.5); h.blindSkill = 1;
   blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.99); // easy would grope away
   run(h, world, 0, 2);
-  assert.ok(h.x - 2.5 > CONFIG.HUNTER_SPEED * 0.7 * 2 && h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT[1] * 2 + 0.01, `walked ${h.x - 2.5}`);
+  assert.ok(h.x - 2.5 > CONFIG.HUNTER_SPEED * 0.9 * 2 && h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT[1] * 2 + 0.01, `walked ${h.x - 2.5}`);
   const b = mk(blindRoom, 6.5, 3.5, 6.5, 5.3); b.h.blindSkill = 1; moving(b.world);
   blindHunter(b.h, b.world.map, { x: 11.5, y: 3.5 }, 0, 2.5, () => 0.2);
   const { ev } = run(b.h, b.world, 0, 1);
