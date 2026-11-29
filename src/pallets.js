@@ -7,7 +7,10 @@ export function dropPallet(s) {
   if (!p) return false;
   const sv = s.survivor, k = isHoriz(s.map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y', vk = k === 'x' ? sv.vx ?? 0 : sv.vy ?? 0;
   if (Math.abs(vk) > 0.25 * CONFIG.SURVIVOR_WALK_SPEED && Math.sign(vk) === Math.sign(p[k] - sv[k])) return false; // DBD: never in front of you while running at it; past the centre it drops behind
-  s.survivor.drop = { x: p.x, y: p.y, side: Math.sign(s.survivor[k] - p[k]), start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
+  const side = Math.sign(sv[k] - p[k]) || Math.sign(sv[k] - s.hunter[k]) || 1, edge = 0.5 + CONFIG.ENTITY_RADIUS + 0.01;
+  // like a window sill: he is pulled to the pallet's edge on his side before it lands, never thrown across
+  const to = Math.abs(sv[k] - p[k]) < edge ? p[k] + side * edge : sv[k];
+  s.survivor.drop = { x: p.x, y: p.y, side, k, from: sv[k], to, start: s.now, until: s.now + CONFIG.PALLET_DROP_TIME, fell: false };
   return true;
 }
 
@@ -16,6 +19,7 @@ export function updateDrop(s) {
   checkLinger(s);
   const d = s.survivor.drop;
   if (!d) return;
+  if (d.k) s.survivor[d.k] = d.from + (d.to - d.from) * Math.min(1, (s.now - d.start) / (CONFIG.PALLET_DROP_TIME / 2));
   if (!d.fell && s.now >= d.start + CONFIG.PALLET_DROP_TIME / 2 - 1e-9) { d.fell = true; landPallet(s, d); }
   if (s.now >= d.until - 1e-9) s.survivor.drop = null;
 }

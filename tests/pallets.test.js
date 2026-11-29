@@ -192,3 +192,16 @@ test('guard: standing still or running along the wall drops it, you stay on your
   const a = mk(); tryDrop(a, 3.5, 0, CONFIG.SURVIVOR_SPEED); assert.equal(a.map.tiles[1][4], 'D'); assert.equal(a.survivor.x, 3.5);
   const b = mk(); tryDrop(b, 3.5, -CONFIG.SURVIVOR_SPEED); assert.equal(b.map.tiles[1][4], 'D', 'running away from it');
 });
+
+test('drop from inside the pallet tile: he slides out to his own side during the drop, smoothly, no jump across (spec: playtest p.6)', () => {
+  for (const x0 of [4.3, 4.5]) {
+    const g = mk(); g.survivor.x = x0; g.hunter.x = 5.2; g.hunter.stunUntil = -Infinity; // hunter in the zone on the far side
+    const xs = [g.survivor.x];
+    step(g, SPACE, 0.05); xs.push(g.survivor.x);
+    for (let i = 0; i < Math.round(CONFIG.PALLET_DROP_TIME / 0.05); i++) { step(g, idle, 0.05); xs.push(g.survivor.x); }
+    assert.equal(g.map.tiles[1][4], 'D');
+    assert.ok(types(g).includes('palletStun'), `x0 ${x0}: hunter stunned`);
+    assert.ok(g.survivor.x <= 4.5 - 0.5 - CONFIG.ENTITY_RADIUS + 1e-6, `x0 ${x0}: off the tile on his side: ${g.survivor.x}`);
+    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] <= xs[i - 1] + 1e-9 && xs[i - 1] - xs[i] < 0.3, `x0 ${x0}: smooth, never back: ${xs.join(' ')}`);
+  }
+});
