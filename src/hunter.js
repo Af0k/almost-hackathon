@@ -98,6 +98,7 @@ function windowGame(h, s, map, now, rng, locked = () => false) {
   const pS = findPath(map, h, s, blk, hunterCost(map)), pL = findPath(map, h, L, blk, hunterCost(map));
   if (!pS || !pL || Math.abs(pS.length - pL.length) > CONFIG.WG_MARGIN) return null; // one way is clearly shorter: no 50/50 here
   const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), toW = v > 0.5 && ((w.x - s.x) * (s.vx ?? 0) + (w.y - s.y) * (s.vy ?? 0)) / (v * (dist(w, s) || 1)) > Math.SQRT1_2;
+  if (catches(h, s, w, map, vaultSafe(s), WINDOW_HIT(), rng)) { h.wg = { key: w.key, at: now, to: null }; return null; } // he gets him before the vault is over: rush
   let P = { ...L, [k]: w[k] - side * (1 + CONFIG.WG_SPOT) }; // the movement is pre-fired, not the blow (author): a spot lunge range off the landing; the swing comes when he sees him land
   if (!canWalk(map, L, P, CONFIG.ENTITY_RADIUS)) P = L;
   h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && rng() < 0.5) ? P : null };
@@ -145,6 +146,7 @@ function guessVault(h, s, map, now, rng) {
   if (!w) return (h.guessKey = null);
   if (h.guessKey === w.key) return null;
   h.guessKey = w.key;
+  if (catches(h, s, w, map, vaultSafe(s), WINDOW_HIT(), rng)) return null; // he won't make the window in time: no guessing, run him down
   if (rng() >= (h.guessChance ?? CONFIG.GUESS_VAULT_CHANCE)) return null;
   const k = isHoriz(map, w.x | 0, w.y | 0) ? 'x' : 'y';
   h.guess = { w, to: { x: w.x, y: w.y, [k]: w[k] - Math.sign(s[k] - w[k]) }, wrongAt: null };
@@ -226,6 +228,21 @@ function walkRound(h, map, goal, now, speed, blocked, path) {
 }
 
 // the standing pallet the survivor could drop on him (DBD): one pressure roll per encounter; null if he may rush it
+// medium/hard (author: he must judge whether you make the window, with some accuracy; the same for pallets; mind the hitboxes and the hit
+// through the window or pallet): would his blow land on the survivor at q before he is safe (over the window, the pallet down)? He runs in
+// till a lunge from chase speed reaches q with its tip plus `reach`, then lunges. His own time read off by up to CATCH_ERR, like a human's
+function catches(h, s, q, map, safeAfter, reach, rng) {
+  if ((h.blindSkill ?? 2) < 1) return false;
+  const way = findPath(map, h, q, undefined, hunterCost(map));
+  if (!way) return false;
+  const cov = lungeCovered({ pvx: CONFIG.HUNTER_SPEED, pvy: 0 }), gap = Math.max(0, way.length - reach), full = cov(CONFIG.LUNGE_TIME);
+  let tHit = (Math.max(0, gap - full)) / CONFIG.HUNTER_SPEED + CONFIG.LUNGE_TIME;
+  if (gap <= full) for (let t = 0; t <= CONFIG.LUNGE_TIME + 1e-9; t += 0.05) if (cov(t) >= gap) { tHit = t; break; }
+  return tHit * (1 + (rng() * 2 - 1) * CONFIG.CATCH_ERR) < dist(s, q) / CONFIG.SURVIVOR_SPEED + safeAfter;
+}
+const WINDOW_HIT = () => CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH; // a blow over the sill while he vaults
+const vaultSafe = (s) => s.running ? CONFIG.VAULT_TIME_FAST : CONFIG.VAULT_TIME_MEDIUM;
+
 function livePallet(h, map, s, now, rng) {
   const p = map.pallets.filter((q) => map.tiles[Math.floor(q.y)][Math.floor(q.x)] === 'P' && dist(q, s) <= CONFIG.PALLET_THREAT_RADIUS).sort((a, b) => dist(a, s) - dist(b, s))[0];
   if (!p) { h.palletRoll = null; h.respectSince = null; return null; }
@@ -237,6 +254,7 @@ function livePallet(h, map, s, now, rng) {
   if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
     const r = rng();
     h.palletRoll = { key: p.key, p, side, kind: r < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) ? 'pressure' : r < 1 - (h.baitChance ?? CONFIG.PALLET_BAIT_CHANCE) ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
+    if (h.palletRoll.kind !== 'pressure' && side && Math.sign(h[k] - p[k]) === side && catches(h, s, p, map, CONFIG.PALLET_DROP_TIME / 2, CONFIG.ATTACK_HIT_RANGE, rng)) h.palletRoll.kind = 'pressure'; // he still on this side and won't make the drop in time: no respect, run him down
   }
   if (h.palletRoll.kind === 'pressure' || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
   return p;

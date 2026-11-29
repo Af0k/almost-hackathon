@@ -1342,3 +1342,15 @@ test('a rush he chose in the window 50/50 is not overridden by closing in from t
   const a = Math.atan2(w.h.y - 6.5, w.h.x - 6.5) * 180 / Math.PI;
   assert.ok(Math.abs(a + 90) < 15, `straight at him: ${a}`);
 }));
+
+test('medium/hard judge whether the survivor makes the pallet: a blow (lunge tip + hit range) lands before the drop: run him down; too far: the usual roll (author)', instant(() => {
+  const rows = ['####################', '#.........P........#', '####################'];
+  const go = (hx, skill = 2) => {
+    const o = chasing(mk(rows, hx, 1.5, 9.3, 1.5)); o.h.blindSkill = skill; Object.assign(o.world.survivor, { vx: CONFIG.SURVIVOR_SPEED, vy: 0, running: true });
+    Object.assign(o.h, { vx: CONFIG.HUNTER_SPEED, vy: 0, dir: { x: 1, y: 0 }, face: { x: 1, y: 0 } });
+    tick(o, 0, () => 0.5); return o.h.palletRoll?.kind; // 0.5: respect by the roll, no judging error
+  };
+  assert.equal(go(7.1), "pressure");
+  assert.equal(go(1.5), 'respect');
+  assert.equal(go(7.1, 0), "respect", "easy does not judge");
+}));

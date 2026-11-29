@@ -104,6 +104,7 @@ export const CONFIG = {
   PRESS_LOOK: 4, PRESS_DIST: 1.5, // tiles: by a window he reads the survivor's free way out this far and closes in from that side, this far off him
   PRESS_DETOUR: 6, // tiles: the way round to the open side may be this much longer than the straight one, else he comes the short way
   ROUTE_VIA: 4, ROUTE_MARGIN: 3, // chase: a tile this far along his way marks the side he goes round; a way round the other side must be this many tiles shorter to make him switch
+  CATCH_ERR: 0.2, // medium/hard judge by eye whether they reach the survivor before he is safe at a window/pallet: their own time off by up to this, either way
   WG_MARGIN: 2, // tiles: rush and intercept paths within this of each other: he commits to one at once
   GUESS_LEAD: 1, // s ahead (or behind) the survivor his bet aims at
   FAKE_TIME: 2, // max time he shows the light on the long side
