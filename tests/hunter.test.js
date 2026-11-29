@@ -1052,3 +1052,13 @@ test('blind easy: a dumb player ignores what he hears while blind', () => {
   const y0 = h.y; run(h, world, 0, 1);
   assert.ok(Math.abs(h.y - y0) < 0.1, `kept his way, y ${h.y}`);
 });
+
+test('blind hard: hearing is a rough guide, not a fix on the survivor', () => {
+  const { h, world } = mk(blindRoom, 6.5, 3.5, 6.5, 5.3); h.blindSkill = 2; moving(world); h.recoverUntil = Infinity; // no swing here
+  blindHunter(h, world.map, { x: 11.5, y: 3.5 }, 0, 2.5, () => 0.2);
+  updateHunter(h, world, 0, 0.05, () => 0.99);
+  assert.ok(Math.hypot(h.blindGoal.x - world.survivor.x, h.blindGoal.y - world.survivor.y) > 0.5, `heard ${JSON.stringify(h.blindGoal)}`);
+  const g0 = { ...h.blindGoal }; world.survivor.x += 0.5;
+  updateHunter(h, world, 0.1, 0.05, () => 0.99);
+  assert.deepEqual(h.blindGoal, g0, 'not re-read every frame');
+});

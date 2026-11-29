@@ -161,6 +161,8 @@ export const CONFIG = {
   BLIND_SPEED_MULT: [0.5, 1, 1], // DBD: blindness does not slow him; only easy gropes slower
   BLIND_USES_EARS: [false, true, true], // the light does not dull hearing: easy (a weak player) just ignores it while blind
   BLIND_HEAR_STEPS: [0, 2, 3], // tiles: quiet steps of a moving survivor he hears
+  BLIND_HEAR_ERROR: 1, // tiles: blind, he hears steps only roughly (a guide, not anti-blind)
+  BLIND_HEAR_EVERY: 0.5, // s between his reads of the steps, like a human listening
   BLIND_SWING: [false, false, true], // hard: lunges at a sound in LUNGE_RANGE
   VISION_RADIUS: 10,
   VISION_RAYS: 360,
