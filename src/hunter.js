@@ -45,6 +45,26 @@ function cutOff(h, s, a, map, d) {
   return canWalk(map, s, b, CONFIG.ENTITY_RADIUS) ? b : a;
 }
 
+// the window 50/50 (author, medium/hard): the survivor by a window, a wall between them. Two ways for him: rush round to the survivor,
+// or intercept at the landing on the far side. Neither clearly shorter: he holds and reads the survivor (as seen HUNTER_REACTION ago);
+// going for the sill = intercept, walking off = rush. Hard waits less and then bets on a side. Returns a goal, 'hold' or null
+function windowGame(h, s, map, now, rng) {
+  const w = !s.vault && map.windows.find((q) => dist(q, s) <= CONFIG.WG_NEAR);
+  if (!w) return (h.wg = null);
+  const k = isHoriz(map, w.x | 0, w.y | 0) ? 'x' : 'y', side = Math.sign(s[k] - w[k]);
+  if (!side) return (h.wg = null);
+  const L = { x: w.x, y: w.y, [k]: w[k] - side }, blk = (x, y) => x === (w.x | 0) && y === (w.y | 0); // never through the window itself
+  const pS = findPath(map, h, s, blk, hunterCost(map)), pL = findPath(map, h, L, blk, hunterCost(map));
+  if (!pS || !pL) return (h.wg = null);
+  const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), toW = v > 0.5 && ((w.x - s.x) * s.vx + (w.y - s.y) * s.vy) / (v * (dist(w, s) || 1)) > Math.SQRT1_2;
+  if (toW) return L; // he reads the vault coming: round to the landing
+  if (v > 0.5) return (h.wg = null); // walking off: just go for him
+  if (Math.abs(pS.length - pL.length) > CONFIG.WG_MARGIN) return (h.wg = null); // one way is clearly shorter: no 50/50 here
+  h.wg ??= { since: now };
+  if (now - h.wg.since < CONFIG.WG_HOLD[h.blindSkill ?? 2]) return 'hold';
+  return (h.wg.bet ??= { to: rng() < 0.5 ? L : null }).to; // waited long enough: a bet on a side
+}
+
 // hard: a survivor running straight at a near window may get a guess, once per run-up: he goes round to the landing at once.
 // The survivor turning or stopping proves him wrong: he keeps on for HUNTER_READ_DELAY, then drops it
 function guessVault(h, s, map, now, rng) {
@@ -469,6 +489,9 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) h.trick.kind = 'plain'; // vault: cut to the landing spot
+    const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng) : (h.wg = null);
+    if (wg === 'hold') { const m = d || 1; h.vx = h.vy = 0; h.dir = { x: (s.x - h.x) / m, y: (s.y - h.y) / m }; return events; } // stands where both ways are equal, facing him
+    if (wg) { goal = wg; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
     const way = p && findPath(map, h, goal, blocked, hunterCost(map)), detour = !!way && way.length <= CONFIG.PALLET_DETOUR_MAX; // a long way round: he waits at the edge instead, no back-and-forth as the survivor switches sides

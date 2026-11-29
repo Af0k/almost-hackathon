@@ -684,7 +684,7 @@ test('hide: light turned away until the ambush', () => {
 const loop = ['##########', '#.....W..#', '#.######.#', '#........#', '##########'];
 
 test('fake: starts on the long side, turns on the vault', instant(() => {
-  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9;
+  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9; s.vx = 0; s.vy = 0.6; // moving, not waiting at the window (a still one gets the window 50/50 hold)
   const short = findPath(o.map, o.h, s), cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((p) => `${p.x},${p.y}`));
   const alt = findPath(o.map, o.h, s, (x, y) => cut.has(`${x + 0.5},${y + 0.5}`));
   const d = (p) => Math.hypot(o.h.x - p.x, o.h.y - p.y), a0 = d(alt[2]), s0 = d(short[2]);
@@ -1137,3 +1137,15 @@ test('blinding him mid-chase does not end the chase', () => {
   run(h, world, 0, 1);
   assert.equal(h.state, 'chase');
 });
+
+test('window 50/50 (medium/hard): equal ways round, he holds and reads; the survivor going for the sill sends him to the landing', instant(() => {
+  const T = ['###########', '#.........#', '#..#####..#', '#....#....#', '#....W....#', '#....#....#', '#.........#', '###########'];
+  const o = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)), s = o.world.survivor; s.vx = 0; s.vy = 0; o.h.blindSkill = 1;
+  for (let now = 0; now < 0.5; now += 0.05) tick(o, now);
+  assert.ok(o.h.wg && Math.abs(o.h.x - 5.5) < 0.2, `holds in the middle: ${o.h.x}`);
+  s.vx = 2; // walks at the window
+  for (let now = 0.5; now < 1; now += 0.05) tick(o, now);
+  assert.ok(o.h.x > 6, `went round to the landing side: ${o.h.x}`);
+  const e = chasing(mk(T, 5.5, 1.5, 4.5, 4.5)); e.world.survivor.vx = 0; e.world.survivor.vy = 0; e.h.blindSkill = 0; // easy: no 50/50
+  tick(e, 0); assert.equal(e.h.wg ?? null, null);
+}));
