@@ -469,10 +469,44 @@ test('straight runner from LUNGE_RANGE is still hit', () => {
   assert.ok(ev.some((e) => e.type === 'hit'), JSON.stringify(ev));
 });
 
+test('window swing, medium/hard: the tip of the lunge meets him on the sill from farther than LUNGE_RANGE; from behind a corner no swing (author: better lunges into the window)', instant(() => {
+  const rows = ['#########', '#.......#', '#.......#', '#..#....#', '####W####', '#.......#', '#########'];
+  const go = (hx, hy) => {
+    const { h, world } = mk(rows, hx, hy, 4.5, 3.6), s = world.survivor; chaseAt(h, s); h.tricks = { plain: 1 };
+    Object.assign(h, { vx: 0, vy: CONFIG.HUNTER_SPEED, dir: { x: 0, y: 1 }, face: { x: (4.5 - hx), y: (3.6 - hy) } });
+    s.vault = { from: { x: 4.5, y: 3.6 }, sill: { x: 4.5, y: 4.5 }, to: { x: 4.5, y: 5.5 }, start: 0, sillAt: 0.9 / CONFIG.SURVIVOR_SPEED, until: 0.9 / CONFIG.SURVIVOR_SPEED + CONFIG.VAULT_TIME_FAST, key: '4,4', kind: 'fast' };
+    let lungeAt = null, dAt = null;
+    for (let now = 0; now < 1.4; now += 0.05) {
+      const v = s.vault;
+      if (v && now >= v.until) { Object.assign(s, v.to); s.vault = null; }
+      else if (v) { const [a, b, u] = now < v.sillAt ? [v.from, v.sill, (now - v.start) / (v.sillAt - v.start)] : [v.sill, v.to, (now - v.sillAt) / (v.until - v.sillAt)]; s.x = a.x + (b.x - a.x) * u; s.y = a.y + (b.y - a.y) * u; }
+      const ev = updateHunter(h, world, now, 0.05, () => 0.99);
+      if (h.lunge && lungeAt === null) { lungeAt = now; dAt = Math.hypot(h.x - s.x, h.y - s.y); }
+      const e = ev.find((e) => e.type === 'hit' || e.type === 'miss'); if (e) return { type: e.type, lungeAt, dAt };
+    }
+    return { type: 'none', lungeAt, dAt };
+  };
+  const tip = go(4.5, 1.2);
+  assert.equal(tip.type, 'hit', JSON.stringify(tip));
+  assert.ok(tip.dAt > CONFIG.LUNGE_RANGE, JSON.stringify(tip));
+  const corner = go(3.0, 2.7); // he sees him past the wall stub (3,3), but his body can't get through to the sill
+  assert.equal(corner.lungeAt, null, JSON.stringify(corner));
+}));
+
+test('a survivor seen in a window is last seen where he lands; medium/hard drop a loop bet on a window vault (author: he vaulted, go to his side)', instant(() => {
+  const rows = ['#########', '#.......#', '#.......#', '#.......#', '####W####', '#.......#', '#########'];
+  const o = chasing(mk(rows, 4.5, 1.5, 4.5, 4.4)), s = o.world.survivor; o.h.face = o.h.dir = { x: 0, y: 1 };
+  o.h.trick = { kind: 'plain', since: 0 };
+  s.vault = { from: { x: 4.5, y: 3.6 }, sill: { x: 4.5, y: 4.5 }, to: { x: 4.5, y: 5.5 }, start: 0, sillAt: 0.1, until: 0.6, key: '4,4', kind: 'fast' };
+  tick(o, 0.2);
+  assert.deepEqual(o.h.lastSeen, { x: 4.5, y: 5.5 });
+  assert.equal(o.h.trick, null);
+}));
+
 test('window swing: vaulting survivor just outside LUNGE_RANGE, one roll per vault', instant(() => {
   const d = CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA / 2;
   const go = (r, vault) => {
-    const { h, world } = mk(hall, 1.5, 1.5, 1.5 + d, 1.5);
+    const { h, world } = mk(hall, 1.5, 1.5, 1.5 + d, 1.5); h.blindSkill = 0; // easy: a roll; medium/hard time it (next test)
     world.survivor.vault = vault;
     let n = 0; const roll = () => { n++; return r; };
     updateHunter(h, world, 0, 0.05, roll);
@@ -702,7 +736,7 @@ test('fake: starts on the long side, turns on the vault', instant(() => {
   assert.ok(d(alt[2]) < a0 && d(short[2]) > s0, `alt ${a0}->${d(alt[2])} short ${s0}->${d(short[2])}`);
   s.vault = { from: { x: 5.5, y: 1.5 }, to: { x: 7.5, y: 1.5 }, start: now, until: now + 0.5 };
   for (const t = now + 0.2; now < t; now += 0.05) tick(o, now, fake);
-  assert.equal(o.h.trick.kind, 'plain');
+  assert.notEqual(o.h.trick?.kind, 'fake'); // the vault ends the fake (medium/hard drop the trick altogether: round to his side)
   assert.ok((s.vault.to.x - o.h.x) * o.h.vx + (s.vault.to.y - o.h.y) * o.h.vy > 0, `v ${o.h.vx},${o.h.vy}`);
 }));
 

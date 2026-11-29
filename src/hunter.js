@@ -17,12 +17,32 @@ export const createHunter = (spawn) => ({
 // where to run while he sees the survivor: the landing of a vault, else up to INTERCEPT_LEAD s ahead, clipped to walkable floor
 // medium/hard use the whole lunge at a vault only (author: a runner's course read on made him swing where I turned away):
 // would a lunge started now meet the survivor along his vault, the way bending round corners?
+// how far a lunge started now has run after t s: the ramp from his speed to LUNGE_SPEED, then flat out
+const lungeCovered = (h) => { const V = CONFIG.LUNGE_SPEED, Rt = CONFIG.LUNGE_RAMP_TIME, v0 = Math.min(V, Math.hypot(h.pvx ?? 0, h.pvy ?? 0));
+  return (t) => t < Rt ? v0 * t + (V - v0) * t * t / (2 * Rt) : v0 * Rt + (V - v0) * Rt / 2 + V * (t - Rt); };
+// where a vaulting survivor is at time u
+function vaultAt(v, u) {
+  const sill = v.sill ?? v.from, sAt = v.sillAt ?? v.start; if (u >= v.until) return v.to; const [a, b, k] = u < sAt ? [v.from, sill, (u - v.start) / (sAt - v.start)] : [sill, v.to, (u - sAt) / (v.until - sAt)];
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+}
+
+// medium/hard at a window (author: better lunges into the window, the hit with the last of the reach, not from inside): he swings once
+// the tip of a lunge started now meets the survivor while he is still in the window, the blade straight at him and the way clear up to
+// where the blow lands (else it knocks on the frame). Asked every tick, it fires at the farthest such start
+function windowLunge(h, v, map, now) {
+  const covered = lungeCovered(h), reach = (CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH) * 0.9;
+  for (let t = 0.05; t <= CONFIG.LUNGE_TIME + 1e-9 && now + t < v.until; t += 0.05) {
+    const p = vaultAt(v, now + t), d = dist(h, p);
+    if (d - reach > covered(t)) continue;
+    const k = Math.max(0, d - reach) / (d || 1), q = { x: h.x + (p.x - h.x) * k, y: h.y + (p.y - h.y) * k };
+    if (hasLineOfSight(map, h, p) && canWalk(map, h, q, CONFIG.ENTITY_RADIUS)) return true;
+  }
+  return false;
+}
+
 function lungeReaches(h, s, map, now) {
-  const V = CONFIG.LUNGE_SPEED, Rt = CONFIG.LUNGE_RAMP_TIME, v0 = Math.min(V, Math.hypot(h.pvx, h.pvy));
-  const covered = (t) => t < Rt ? v0 * t + (V - v0) * t * t / (2 * Rt) : v0 * Rt + (V - v0) * Rt / 2 + V * (t - Rt);
-  const at = (t) => { const v = s.vault?.to && s.vault, u = now + t; if (!v) return s;
-    const sill = v.sill ?? v.from, sAt = v.sillAt ?? v.start; if (u >= v.until) return v.to; const [a, b, k] = u < sAt ? [v.from, sill, (u - v.start) / (sAt - v.start)] : [sill, v.to, (u - sAt) / (v.until - sAt)];
-    return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
+  const covered = lungeCovered(h);
+  const at = (t) => { const v = s.vault?.to && s.vault; return v ? vaultAt(v, now + t) : s; };
   const v = s.vault?.to && s.vault, goal = v ? v.to : s; // vaulting: the way to where he lands; the part of the vault before the sill is past is not his to hit yet
   const way = canWalk(map, h, goal, CONFIG.ENTITY_RADIUS) ? 0 : (findPath(map, h, goal, (x, y) => 'WDP'.includes(map.tiles[y][x]))?.length ?? Infinity) - dist(h, goal); // round a corner: the extra of the way over the straight line; never through a window or pallet
   for (let t = 0.05; t <= CONFIG.LUNGE_TIME + 1e-9; t += 0.05) { if (v && now + t < (v.sillAt ?? v.start) + (v.until - (v.sillAt ?? v.start)) * 0.35) continue; const p = at(t); if ((way === 0 ? canWalk(map, h, p, CONFIG.ENTITY_RADIUS) : true) && dist(h, p) + Math.max(0, way) <= covered(t) + CONFIG.ATTACK_HIT_RANGE * 0.8) return true; }
@@ -158,8 +178,14 @@ export const hunterCost = (map, chase = false) => (x, y) => {
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
 function advance(h, map, goal, now, dt, speed, blocked) {
   const slow = now < h.recoverUntil; // wiping the weapon: walk only, no interaction at all, blind or not
-  let path = findPath(map, h, goal, blocked, hunterCost(map, h.state === 'chase'));
+  const cost = hunterCost(map, h.state === 'chase');
+  let path = findPath(map, h, goal, blocked, cost);
   if (!path) return 'nopath';
+  if (h.state === 'chase' && h.via && dist(h, h.via) > 0.5 && !path.some((q) => q.x === h.via.x && q.y === h.via.y)) { // the way flipped round the other side: he keeps the side he took (author: a human commits), unless the other is clearly shorter
+    const a = findPath(map, h, h.via, blocked, cost), b = a && findPath(map, h.via, goal, blocked, cost), price = (p) => p.reduce((n, q) => n + 1 + cost(Math.floor(q.x), Math.floor(q.y)), 0); // a vault costs him more than its tiles
+    if (b && price(a) + price(b) <= price(path) + CONFIG.ROUTE_MARGIN) path = [...a, ...b];
+  }
+  h.via = h.state === 'chase' && path.length > 2 ? path[Math.min(CONFIG.ROUTE_VIA, path.length - 1)] : null;
   const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
   if (slow && path.length && wd(path[0]) && !(path.length === 1 && dist(goal, path[0]) < 0.51)) path = walkRound(h, map, goal, now, speed, blocked, path) ?? path;
   h.path = path;
@@ -472,7 +498,8 @@ function update(h, world, now, dt, rng) {
       h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m };
     }
     if (h.state !== 'chase') { h.state = 'chase'; h.chaseSince = now; h.breakUntil = null; h.stateUntil = null; h.lastSeenDir = null; }
-    h.lastSeen = { x: s.x, y: s.y }; h.lastSeenAt = now;
+    const land = s.vault?.to && !s.vault.pallet && s.vault.to; // seen in a window: the side he lands on, not the sill (on the sill the way snaps to the near side)
+    h.lastSeen = land ? { x: land.x, y: land.y } : { x: s.x, y: s.y }; h.lastSeenAt = now;
   }
 
   const fresh = world.noises.filter((n) => n.t > h.noiseT);
@@ -535,7 +562,9 @@ function update(h, world, now, dt, rng) {
     const gv = sees && !s.vault && d > CONFIG.LUNGE_RANGE ? guessVault(h, s, map, now, rng) : (h.guess = null);
     if (gv) a = gv;
     let swing = false; // one roll per window vault, just beyond lunge range
-    if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
+    const winV = v && !v.pallet && v.to && (h.blindSkill ?? 2) >= 1; // medium/hard time a swing into a window, no roll and no blind swing at it
+    if (winV) swing = !slow && sees && windowLunge(h, v, map, now);
+    else if (!slow && sees && v && !v.pallet && h.swingVault !== v && d > CONFIG.LUNGE_RANGE && d <= CONFIG.LUNGE_RANGE + CONFIG.WINDOW_SWING_EXTRA) { h.swingVault = v; swing = rng() < CONFIG.WINDOW_SWING_CHANCE; }
     const p = livePallet(h, map, s, now, rng);
     let goal = known ? a : h.lastSeen;
     if (!known && h.lastSeenDir) { // lost him: run on to where he should be by now, not to where he was
@@ -544,7 +573,9 @@ function update(h, world, now, dt, rng) {
     }
     if (known) h.goal = goal;
     else if (h.goal && now - h.lastSeenAt < (h.reaction ?? CONFIG.HUNTER_REACTION)) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
-    if (!h.trick && !gv && known && !walk && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
+    const winVault = s.vault?.to && !s.vault.pallet && (h.blindSkill ?? 2) >= 1; // medium/hard: a window vault shows his side, no more betting: round to it (author)
+    if (winVault) h.trick = null;
+    if (!h.trick && !gv && known && !walk && !winVault && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
     if (h.trick?.kind === 'plain' && known && !walk && !gv) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;
       if (!h.trick.side && m > 0.1) h.trick.side = { x: f * s.vx / m, y: f * s.vy / m }; // fixed once: a reversal can beat his bet
@@ -575,7 +606,7 @@ function update(h, world, now, dt, rng) {
       (v?.key === q.key || Math.sign(h[q.ax] - q[q.ax]) * Math.sign(s[q.ax] - q[q.ax]) < 0));
     const walkIn = h.palletRoll?.kind === 'pressure' && map.tiles[Math.floor(h.palletRoll.p.y)][Math.floor(h.palletRoll.p.x)] === 'P' && crosses(h, s, h.palletRoll.p); // pressing a standing pallet he walks into its zone, no lunge past the drop (DBD: he can be stunned)
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && (sees || (heard && (h.blindSkill ?? 2) >= 1)) && ((sees && d <= CONFIG.LUNGE_RANGE + (world.lit && (h.blindSkill ?? 2) >= 1 ? CONFIG.FLASH_LUNGE_EXTRA : 0)) || swing || ((h.blindSkill ?? 2) >= 1 && !p && s.vault?.to && d <= CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME + CONFIG.ATTACK_HIT_RANGE && lungeReaches(h, s, map, now))) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
+    else if (!slow && (sees || (heard && (h.blindSkill ?? 2) >= 1)) && ((sees && !winV && d <= CONFIG.LUNGE_RANGE + (world.lit && (h.blindSkill ?? 2) >= 1 ? CONFIG.FLASH_LUNGE_EXTRA : 0)) || swing || ((h.blindSkill ?? 2) >= 1 && !p && s.vault?.to && d <= CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME + CONFIG.ATTACK_HIT_RANGE && lungeReaches(h, s, map, now))) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null; h.guess = null; // a swing ends any vault guess
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
