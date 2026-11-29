@@ -113,7 +113,7 @@ test('real map is valid and fully reachable', () => {
     for (const [x] of g.tiles) { for (const y of [32, 33, 34]) assert.equal(m.tiles[y][x], '.'); assert.equal(m.tiles[35][x], '='); }
     assert.ok(g.lever.y === 30.5 && Math.abs(g.lever.x - g.x) <= 3.5 && !g.tiles.some(([x]) => x + 0.5 === g.lever.x), 'lever beside, not in front');
   }
-  assert.ok(m.hatchSpots.length >= 3 && m.hatchSpots.length <= 4);
+  assert.ok(m.hatchSpots.length >= 8);
   for (const a of m.hatchSpots) for (const b of m.hatchSpots) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 10);
   const from = m.survivorSpawn;
   for (const g of m.gens) {
