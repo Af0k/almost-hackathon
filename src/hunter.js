@@ -107,9 +107,14 @@ function walkRound(h, map, goal, now, speed, blocked, path) {
 function livePallet(h, map, s, now, rng) {
   const p = map.pallets.filter((q) => map.tiles[Math.floor(q.y)][Math.floor(q.x)] === 'P' && dist(q, s) <= CONFIG.PALLET_THREAT_RADIUS).sort((a, b) => dist(a, s) - dist(b, s))[0];
   if (!p) { h.palletRoll = null; h.respectSince = null; return null; }
+  const k = isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y', side = Math.sign(s[k] - p[k]), r0 = h.palletRoll;
+  if (r0?.key === p.key && r0.side && side && side !== r0.side) { // impatience: each side switch re-rolls, pressure likelier
+    r0.sw = (r0.sw ?? 0) + 1; if (rng() < CONFIG.PALLET_PRESSURE_CHANCE + CONFIG.PALLET_IMPATIENCE * r0.sw) r0.kind = 'pressure';
+  }
+  if (r0?.key === p.key && side) r0.side = side;
   if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
     const r = rng();
-    h.palletRoll = { key: p.key, p, kind: r < CONFIG.PALLET_PRESSURE_CHANCE ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
+    h.palletRoll = { key: p.key, p, side, kind: r < CONFIG.PALLET_PRESSURE_CHANCE ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
   }
   if (h.palletRoll.kind === 'pressure' || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
   return p;

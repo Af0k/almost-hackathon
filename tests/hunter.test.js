@@ -568,6 +568,18 @@ test('pressure through a standing pallet: he walks into the stun zone, no lunge 
   assert.ok(inZone && !lungedOutside, `in ${inZone} lunged ${lungedOutside}`);
 });
 
+test('impatience: each side switch at the pallet re-rolls, pressure likelier per switch', instant(() => {
+  const go = (r) => {
+    const { h, world } = mk(['####################', '#.........P........#', '####################'], 6.5, 1.5, 11.5, 1.5);
+    chaseAt(h, world.survivor);
+    updateHunter(h, world, 0, 0.05, () => 0.5); // respect
+    world.survivor.x = 9.7; updateHunter(h, world, 0.05, 0.05, () => r);
+    return h.palletRoll.kind;
+  };
+  assert.equal(go(CONFIG.PALLET_PRESSURE_CHANCE + CONFIG.PALLET_IMPATIENCE - 0.01), 'pressure');
+  assert.equal(go(CONFIG.PALLET_PRESSURE_CHANCE + CONFIG.PALLET_IMPATIENCE + 0.01), 'respect');
+}));
+
 test('hit over a dropped pallet: in lunge range he swings across it instead of walking around', () => {
   const { h, world } = mk(['#########', '#.......#', '#...D...#', '#.......#', '#########'], 4.5, 1.5, 4.5, 3.1);
   h.dir = h.face = { x: 0, y: 1 };

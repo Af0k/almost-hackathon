@@ -42,6 +42,7 @@ export const CONFIG = {
   PALLET_THREAT_RADIUS: 1.5, // survivor within this of a standing pallet makes it live: the chasing hunter respects it
   PALLET_RESPECT_TIME: 3, // max wait at a live pallet with no detour
   PALLET_PRESSURE_CHANCE: 0.4, // per live pallet encounter: he rushes it anyway
+  PALLET_IMPATIENCE: 0.15, // each side switch at the same pallet re-rolls, pressure this much likelier per switch
   PALLET_BAIT_CHANCE: 0.25, // per live pallet encounter: he feints at the stun edge, backing off and coming again, to waste the drop
   BAIT_BACK_TIME: 0.6, // s he steps back each feint
   CUT_RADIUS: 8, // chase in the open: windows/standing pallets this near the survivor are cut off
