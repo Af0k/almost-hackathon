@@ -15,12 +15,12 @@ export const createHunter = (spawn) => ({
 });
 
 // where to run while he sees the survivor: the landing of a vault, else up to INTERCEPT_LEAD s ahead, clipped to walkable floor
-// medium/hard use the whole lunge (author: it is long enough to come round a corner and still hit; he swung too late):
-// would a lunge started now meet the survivor, his course read on (a vault along its path), the way bending round corners?
+// medium/hard use the whole lunge at a vault only (author: a runner's course read on made him swing where I turned away):
+// would a lunge started now meet the survivor along his vault, the way bending round corners?
 function lungeReaches(h, s, map, now) {
   const V = CONFIG.LUNGE_SPEED, Rt = CONFIG.LUNGE_RAMP_TIME, v0 = Math.min(V, Math.hypot(h.pvx, h.pvy));
   const covered = (t) => t < Rt ? v0 * t + (V - v0) * t * t / (2 * Rt) : v0 * Rt + (V - v0) * Rt / 2 + V * (t - Rt);
-  const at = (t) => { const v = s.vault?.to && s.vault, u = now + t; if (!v) return { x: s.x + (s.vx ?? 0) * t, y: s.y + (s.vy ?? 0) * t };
+  const at = (t) => { const v = s.vault?.to && s.vault, u = now + t; if (!v) return s;
     const sill = v.sill ?? v.from, sAt = v.sillAt ?? v.start; if (u >= v.until) return v.to; const [a, b, k] = u < sAt ? [v.from, sill, (u - v.start) / (sAt - v.start)] : [sill, v.to, (u - sAt) / (v.until - sAt)];
     return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }; };
   const v = s.vault?.to && s.vault, goal = v ? v.to : s; // vaulting: the way to where he lands; the part of the vault before the sill is past is not his to hit yet
@@ -535,7 +535,7 @@ function update(h, world, now, dt, rng) {
       (v?.key === q.key || Math.sign(h[q.ax] - q[q.ax]) * Math.sign(s[q.ax] - q[q.ax]) < 0));
     const walkIn = h.palletRoll?.kind === 'pressure' && map.tiles[Math.floor(h.palletRoll.p.y)][Math.floor(h.palletRoll.p.x)] === 'P' && crosses(h, s, h.palletRoll.p); // pressing a standing pallet he walks into its zone, no lunge past the drop (DBD: he can be stunned)
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && (sees || (heard && (h.blindSkill ?? 2) >= 1)) && ((sees && d <= CONFIG.LUNGE_RANGE + (world.lit && (h.blindSkill ?? 2) >= 1 ? CONFIG.FLASH_LUNGE_EXTRA : 0)) || swing || ((h.blindSkill ?? 2) >= 1 && !p && (s.vault?.to || Math.hypot(s.vx ?? 0, s.vy ?? 0) > 0.5) && d <= CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME + CONFIG.ATTACK_HIT_RANGE && lungeReaches(h, s, map, now))) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
+    else if (!slow && (sees || (heard && (h.blindSkill ?? 2) >= 1)) && ((sees && d <= CONFIG.LUNGE_RANGE + (world.lit && (h.blindSkill ?? 2) >= 1 ? CONFIG.FLASH_LUNGE_EXTRA : 0)) || swing || ((h.blindSkill ?? 2) >= 1 && !p && s.vault?.to && d <= CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME + CONFIG.ATTACK_HIT_RANGE && lungeReaches(h, s, map, now))) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null; h.guess = null; // a swing ends any vault guess
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had

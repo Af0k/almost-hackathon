@@ -1205,9 +1205,9 @@ test('in a chase he keeps his eyes on a survivor he has a line to, not on where 
   assert.ok(o.h.face.x > 0.9, `looks at him: ${JSON.stringify(o.h.face)}`);
 }));
 
-test('medium/hard use the whole lunge: a survivor running in reach is swung at from farther than LUNGE_RANGE; easy waits for LUNGE_RANGE', instant(() => {
+test('a survivor just running is swung at only from LUNGE_RANGE, by all (author: he guessed too far ahead and swung where I turned away)', instant(() => {
   const go = (skill) => { const o = chasing(mk(hall, 2.5, 1.5, 2.5 + 3, 1.5)); o.h.blindSkill = skill; o.h.dir = o.h.face = { x: 1, y: 0 }; o.h.tricks = { plain: 1 };
     Object.assign(o.world.survivor, { vx: -CONFIG.SURVIVOR_WALK_SPEED, vy: 0 }); tick(o, 0); return !!o.h.lunge; };
   assert.ok(3 > CONFIG.LUNGE_RANGE);
-  assert.deepEqual([go(2), go(1), go(0)], [true, true, false]);
+  assert.deepEqual([go(2), go(1), go(0)], [false, false, false]);
 }));
