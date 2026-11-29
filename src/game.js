@@ -133,7 +133,7 @@ function injury(s) {
   if (s.perks.has('ironWill') && s.exhaustLeft <= 0) return; // Iron Will: silent, but not while exhausted (DBD)
   s.events.push({ type: 'moan' });
   const inLocker = sv.locker?.phase === 'in';
-  if (emitNoise(s, sv, CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS * (inLocker ? CONFIG.LOCKER_MOAN_MULT : 1), 'lastMoanNoiseAt') && inLocker) s.noises.at(-1).lockerId = sv.locker.id; // DBD: a groan from a locker gives it away to a hunter in earshot
+  if (emitNoise(s, sv, inLocker ? 0 : CONFIG.MOAN_NOISE_ERROR, CONFIG.MOAN_NOISE_RADIUS * (inLocker ? CONFIG.LOCKER_MOAN_MULT : 1), 'lastMoanNoiseAt') && inLocker) s.noises.at(-1).lockerId = sv.locker.id; // DBD: a groan from a locker gives it away to a hunter in earshot
 }
 
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
@@ -157,8 +157,9 @@ function flashlight(s, input, dt) {
     (d < 1e-9 || (((h.x - sv.x) * dir.x + (h.y - sv.y) * dir.y) / d >= Math.cos(flashHalf(s) * Math.PI / 180) &&
       ((sv.x - h.x) * f.x + (sv.y - h.y) * f.y) / d >= Math.cos(CONFIG.FLASH_FACE_HALF_ANGLE_DEG * Math.PI / 180))) && hasLineOfSight(s.map, sv, h); // in the beam and looking at you: his face
   s.flashLit = lit;
-  if (!lit) { s.flashT = Math.max(0, s.flashT - CONFIG.FLASH_DECAY * dt); return; } // slipped off: progress fades slowly
-  if (s.flashT < CONFIG.LOOK_AWAY_AFTER && s.flashT + dt >= CONFIG.LOOK_AWAY_AFTER && !(h.vault || h.breaking || h.breakUntil !== null || s.now < h.stunUntil) && s.rng() < CONFIG.LOOK_AWAY_CHANCE[h.blindSkill ?? 2]) h.lookAwayUntil = s.now + CONFIG.LOOK_AWAY_TIME; // he turns his face from the light, unless his head is locked: vault, pallet stun, breaking (DBD: that is when you blind)
+  if (!lit) { s.flashLitFor = 0; s.flashT = Math.max(0, s.flashT - CONFIG.FLASH_DECAY * dt); return; } // slipped off: progress fades slowly
+  s.flashLitFor = (s.flashLitFor ?? 0) + dt; // the beam on his face without a break
+  if (s.flashLitFor >= CONFIG.LOOK_AWAY_REACTION[h.blindSkill ?? 2] - 1e-9 && !(h.vault || h.breaking || h.breakUntil !== null || s.now < h.stunUntil)) h.lookAwayUntil = s.now + CONFIG.LOOK_AWAY_TIME; // he turns his face from the light once he reacts, unless his head is locked
   s.flashT += dt;
   if (s.flashT >= CONFIG.FLASH_BLIND_AFTER - 1e-6) {
     s.flashT = 0; sv.flashBurstUntil = s.now + CONFIG.FLASH_BURST_TIME; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME[it.rarity ?? 0], s.rng); s.events.push({ type: 'blind' });

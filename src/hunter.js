@@ -88,8 +88,8 @@ export const hunterCost = (map) => (x, y) => {
 };
 
 // Walks toward goal along a fresh weighted path each tick. Returns 'arrived' | 'moving' | 'nopath'.
-function advance(h, map, goal, now, dt, speed, blocked, cross = false) {
-  const slow = !cross && speed < CONFIG.HUNTER_SPEED * (h.speedMult ?? 1); // cross: slow, yet still vaults and breaks (blind) // cleaning the weapon: walk only, wait at a window or pallet
+function advance(h, map, goal, now, dt, speed, blocked) {
+  const slow = now < h.recoverUntil; // wiping the weapon: walk only, no interaction at all, blind or not
   let path = findPath(map, h, goal, blocked, hunterCost(map));
   if (!path) return 'nopath';
   const wd = (q) => 'WD'.includes(map.tiles[Math.floor(q.y)][Math.floor(q.x)]);
@@ -329,7 +329,7 @@ function update(h, world, now, dt, rng) {
     let ear = null;
     if (steps) { const e = CONFIG.BLIND_HEAR_ERROR; ear = { x: real.x + (rng() - 0.5) * 2 * e, y: real.y + (rng() - 0.5) * 2 * e }; h.blindEarAt = now + CONFIG.BLIND_HEAR_EVERY; } // only roughly where
     const fade = Math.min(1, (now - (h.blindFrom ?? now)) / Math.max(1e-9, h.blindUntil - (h.blindFrom ?? now))); // the white screen clears toward the end
-    if (CONFIG.BLIND_USES_EARS[k] && canSee(h, real, map) && dist(h, real) <= CONFIG.VIEW_RANGE * fade * fade) ear = { x: real.x, y: real.y }; // a dim picture already: medium/hard make use of it
+    if (CONFIG.BLIND_USES_EARS[k] && canSee(h, real, map) && dist(h, real) <= CONFIG.VIEW_RANGE * fade ** 3) ear = { x: real.x, y: real.y }; // a dim picture already: medium/hard make use of it
     if (ear) {
       h.blindGoal = ear;
       if (!h.lastSeen || dist(h.lastSeen, ear) > 1) { h.lastSeen = { ...ear }; h.lastSeenDir = null; if (h.state !== 'chase') startSearch(h, map, h.blindUntil); }
@@ -342,7 +342,7 @@ function update(h, world, now, dt, rng) {
       return update(h, world, now, dt, rng);
     }
     const sp = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * CONFIG.BLIND_SPEED_MULT[k];
-    if (h.blindGoal && advance(h, map, h.blindGoal, now, dt, sp, undefined, true) === 'nopath') stepToward(h, map, h.blindGoal, sp, dt); // blind, he still vaults and breaks on the way; a goal in a wall: just that way
+    if (h.blindGoal && advance(h, map, h.blindGoal, now, dt, sp) === 'nopath') stepToward(h, map, h.blindGoal, sp, dt); // blind, he still vaults and breaks on the way; a goal in a wall: just that way
     return events;
   }
   const slow = now < h.recoverUntil, speed = CONFIG.HUNTER_SPEED * (h.speedMult ?? 1) * (slow ? CONFIG.RECOVERY_SPEED_MULT : 1);
@@ -386,7 +386,7 @@ function update(h, world, now, dt, rng) {
     if (o.until === null) {
       const r = dist(h, f) <= 0.5 ? 'arrived' : advance(h, map, f, now, dt, speed);
       if (r === 'nopath') h.opening = null;
-      else if (r === 'arrived') { o.until = now + CONFIG.LOCKER_SEARCH_TIME; h.dir = { x: -l.face.x, y: -l.face.y }; events.push({ type: 'lockerCreak' }); }
+      else if (r === 'arrived' && now >= h.recoverUntil) { o.until = now + CONFIG.LOCKER_SEARCH_TIME; h.dir = { x: -l.face.x, y: -l.face.y }; events.push({ type: 'lockerCreak' }); }
     } else if (now >= o.until) {
       events.push({ type: 'lockerOpen', lockerId: o.lockerId }); h.opening = null;
       if (h.state !== 'search' && h.state !== 'chase') { h.lastSeen = f; h.lastSeenDir = null; startSearch(h, map, now); } // empty: he searches on from here
@@ -402,7 +402,7 @@ function update(h, world, now, dt, rng) {
     if (h.closing.until === null) {
       const r = dist(h, hz) <= 0.5 ? 'arrived' : advance(h, map, hz, now, dt, speed);
       if (r === 'nopath') h.closing = null;
-      else if (r === 'arrived') h.closing.until = now + CONFIG.HATCH_CLOSE_TIME;
+      else if (r === 'arrived' && now >= h.recoverUntil) h.closing.until = now + CONFIG.HATCH_CLOSE_TIME;
     } else if (now >= h.closing.until) { events.push({ type: 'hatchClose' }); h.closing = null; }
     return events;
   }
@@ -410,7 +410,8 @@ function update(h, world, now, dt, rng) {
   if (h.state === 'chase' && now - h.chaseSince >= (h.giveUpTime ?? CONFIG.CHASE_GIVE_UP)) { giveUp(h, world, now, rng); return events; }
   if (h.state === 'chase') {
     const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
-    const heard = !sees && d <= CONFIG.CHASE_HEAR_RADIUS && s.locker?.phase !== 'in'; // hears him behind his back: a turned-away light can still work a loop
+    const sp = h.sPrev ? dist(h.sPrev, s) / dt : 0; h.sPrev = { x: s.x, y: s.y }; // how fast he really moves: running, walking or still
+    const heard = !sees && d <= (s.running ? CONFIG.CHASE_HEAR_RADIUS : sp > 0.1 ? CONFIG.CHASE_HEAR_WALK : -1) && s.locker?.phase !== 'in'; // hears him behind his back: a turned-away light can still work a loop
     if (heard) {
       const m = h.lastSeen ? dist(h.lastSeen, s) : 0;
       if (m > 0.01) h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m }; // heard moving: the prediction follows the sound, not a stale sighting
@@ -467,7 +468,7 @@ function update(h, world, now, dt, rng) {
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had
       return update(h, world, now, dt, rng);
     } else if (kill) { // go to the pallet on his side and break it, even when a way round is shorter
-      if (dist(h, kill) <= 1.05) h.breaking = { x: kill.x, y: kill.y, until: now + CONFIG.PALLET_BREAK_TIME };
+      if (dist(h, kill) <= 1.05 && !slow) h.breaking = { x: kill.x, y: kill.y, until: now + CONFIG.PALLET_BREAK_TIME };
       else advance(h, map, { x: kill.x, y: kill.y, [kill.ax]: kill[kill.ax] + Math.sign(h[kill.ax] - kill[kill.ax] || 1) }, now, dt, speed);
     } else if (!cut && sees && canWalk(map, h, a, CONFIG.ENTITY_RADIUS) && !(p && crosses(h, a, p))) stepToward(h, map, a, speed, dt);
     else {
@@ -537,7 +538,7 @@ function update(h, world, now, dt, rng) {
   }
   const r = advance(h, map, h.target, now, dt, speed);
   if (r === 'nopath') pickPatrol(h, world, rng);
-  else if (r === 'arrived') {
+  else if (r === 'arrived' && now >= h.recoverUntil) {
     if (canBreak(h, g, world)) h.breakUntil = now + BREAK_TIME;
     else { h.lastGen = g?.id ?? h.target.gateId ?? null; pickPatrol(h, world, rng); }
   }

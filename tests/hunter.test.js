@@ -7,7 +7,7 @@ import { MAP_ROWS } from '../src/map-data.js';
 import { createGame } from '../src/game.js';
 
 const rng = () => 0.5;
-const surv = (x, y) => ({ x, y, hits: 0, hasteUntil: 0, vault: null, running: false });
+const surv = (x, y) => ({ x, y, hits: 0, hasteUntil: 0, vault: null, running: true }); // running: in a chase he hears him (CHASE_HEAR_RADIUS)
 const mk = (rows, hx, hy, sx = 99, sy = 99, extra = {}) => {
   const map = parseMap(rows);
   return { map, h: createHunter({ x: hx, y: hy }), world: { map, survivor: surv(sx, sy), gens: [], noises: [], powered: false, ...extra } };
@@ -645,6 +645,21 @@ test('hearing: in chase, a survivor behind a wall within CHASE_HEAR_RADIUS stays
   assert.equal(far.h.state, 'search');
 });
 
+test('hearing in chase: behind a wall 2 tiles off, a still or walking survivor is not heard, a running one is (author: ears were a wallhack)', () => {
+  const rows = ['#'.repeat(21), '#' + '.'.repeat(19) + '#', '#.' + '#'.repeat(17) + '.#', '#' + '.'.repeat(19) + '#', '#'.repeat(21)];
+  for (const [mode, want] of [['still', false], ['walk', false], ['run', true]]) {
+    const o = chasing(mk(rows, 5.5, 3.5, 5.5, 1.5)), s = o.world.survivor; s.running = mode === 'run';
+    let now = 0; for (let i = 0; i < 10; i++, now += 0.05) { if (mode !== 'still') s.x += CONFIG.SURVIVOR_WALK_SPEED * 0.05; o.h.x = s.x; o.h.y = 3.5; o.h.dir = { x: 0, y: 1 }; tick(o, now); }
+    assert.equal(o.h.lastSeenAt > 0, want, mode);
+  }
+});
+
+test('blind medium/hard can guess the wrong way: past BLIND_TOWARD_CHANCE the heading is random', () => {
+  const { h, world } = mk(blindRoom, 2.5, 3.5, 11.5, 3.5); h.blindSkill = 1;
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.99);
+  assert.ok(h.blindGoal.x < 11.5 - 3, `goal ${JSON.stringify(h.blindGoal)}`);
+});
+
 const tWall = ['#######', '#.....#', '#.....#', '#..#..#', '#..#..#', '#######'];
 
 test('hide: light turned away until the ambush', () => {
@@ -834,6 +849,14 @@ test('beside a dropped pallet with a window right next to it: breaks the pallet,
   assert.ok(!ev.some((e) => e.type === 'hunterVault') && ev.some((e) => e.type === 'palletBreak'), JSON.stringify(ev));
 });
 
+test('just after a hit (wiping the weapon) he does not break a pallet beside him: only once recovered', () => {
+  const { h, world } = mk(['#########', '#.......#', '#.......#', '##D######', '#.......#', '#.......#', '#.......#', '#########'], 2.5, 2.5, 2.5, 5.4);
+  chaseAt(h, world.survivor); h.recoverUntil = 1.5;
+  const { ev } = run(h, world, 0, 1.5 + CONFIG.PALLET_BREAK_TIME + 0.5);
+  const b = ev.find((e) => e.type === 'palletBreak');
+  assert.ok(b && b.at >= 1.5 + CONFIG.PALLET_BREAK_TIME - 0.06, JSON.stringify(ev));
+});
+
 test('two hops on a pallet do not pull him off a survivor he can walk straight to', () => {
   const { h, world } = mk(['#########', '#.......#', '#.......#', '##D#.####', '#.......#', '#.......#', '#########'], 4.5, 1.5, 4.5, 5.5);
   chaseAt(h, world.survivor); h.hops = { '2,3': 2 };
@@ -1019,9 +1042,9 @@ test('blind does not cancel a lunge already under way', () => {
   assert.ok(h.lunge);
 });
 
-test('blind medium: always toward the survivor at full speed, hears steps within 2 tiles, never swings', () => {
+test('blind medium: toward the survivor (when the roll says so) at full speed, hears steps within 2 tiles, never swings', () => {
   const { h, world } = mk(blindRoom, 2.5, 3.5, 11.5, 3.5); h.blindSkill = 1;
-  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.99); // easy would grope away
+  blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2); // under BLIND_TOWARD_CHANCE[1]
   run(h, world, 0, 2);
   assert.ok(h.x - 2.5 > CONFIG.HUNTER_SPEED * 0.9 * 2 && h.x - 2.5 < CONFIG.HUNTER_SPEED * CONFIG.BLIND_SPEED_MULT[1] * 2 + 0.01, `walked ${h.x - 2.5}`);
   const b = mk(blindRoom, 6.5, 3.5, 6.5, 5.3); b.h.blindSkill = 1; moving(b.world);

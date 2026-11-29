@@ -88,7 +88,8 @@ export const CONFIG = {
   EASY_CHASE_GIVE_UP: 60,
   CHASE_GIVE_UP_IGNORE: 20, // s after giving up he ignores a survivor he sees...
   CHASE_GIVE_UP_NEAR: 2, // ...unless this close (tiles)
-  CHASE_HEAR_RADIUS: 5, // in chase he hears the survivor this close, through walls and behind his back
+  CHASE_HEAR_RADIUS: 5, // in chase he hears a running survivor this close, through walls and behind his back
+  CHASE_HEAR_WALK: 1.5, // ...a walking one only this close; one standing still not at all (author: ears were a wallhack)
   LOOP_RADIUS: 8, // chase path length (tiles) to an unreachable-in-line survivor that counts as a loop
   TRICKS: { plain: 0.4, hide: 0.3, fake: 0.3 }, // loop trick weights, rolled once per loop
   GUESS_FOLLOW_CHANCE: 0.65, // round a loop he bets on the side the survivor runs to; else he double-thinks the other way
@@ -133,7 +134,7 @@ export const CONFIG = {
   MOAN_MIN: 3,
   MOAN_MAX: 5,
   MOAN_NOISE_RADIUS: 6,
-  MOAN_NOISE_ERROR: 1,
+  MOAN_NOISE_ERROR: 2, // tiles: a moan gives the way, not the spot (author: ears too exact)
   LOCKER_ENTER_SLOW: 1, LOCKER_ENTER_FAST: 0.5, LOCKER_EXIT: 0.5, LOCKER_EXIT_FAST: 0.3, // s; a run-in or Shift+E out is loud: the hunter hears the exact spot
   LOCKER_SEARCH_TIME: 1, // s the hunter takes to open a locker
   LOCKER_SEARCH_RADIUS: 10,
@@ -147,7 +148,7 @@ export const CONFIG = {
   ITEM_RARITY_ODDS: [0.6, 0.3, 0.1],
   TREASURE_RARITY_ODDS: [0.25, 0.4, 0.35],
   ITEM_CHARGES: { medkit: [1, 1, 1], flashlight: [8, 10, 12], toolbox: [3, 4, 5] }, // by rarity; flashlight: battery in seconds of light (DBD), spent while it is on
-  FLASH_RANGE: 4,
+  FLASH_RANGE: 5.2, // +30 % (author, playtest)
   FLASH_HALF_ANGLE_DEG: 30,
   FLASH_BLIND_AFTER: 1,
   FLASH_NARROW_HALF_ANGLE_DEG: 6, // the beam narrows to this while on his face, then flashes
@@ -155,18 +156,17 @@ export const CONFIG = {
   CHASE_MUSIC_KEEP: 8, // tiles: chase music fades only once the survivor is this far from a hunter who stopped chasing
   FLASH_DECAY: 0.5, // progress lost per s while the beam is off his face (it regresses, no reset)
   FLASH_FACE_HALF_ANGLE_DEG: 60, // the beam must catch his face: he looks this near toward the survivor
-  LOOK_AWAY_AFTER: 0.5, // s of beam in the face before he may turn away (DBD players do)
-  LOOK_AWAY_CHANCE: [0, 0.4, 0.7], // by h.blindSkill (easy, medium, hard)
+  LOOK_AWAY_REACTION: [Infinity, 0.5, 0.3], // s of beam in the face before he turns away, by h.blindSkill: easy never; medium/hard always, only reaction differs (author: any player does it)
   LOOK_AWAY_TIME: 0.8,
   FLASH_LUNGE_AT: 0.5, // ...but only once the blind is this far along (author: players swing when nearly blinded, a flick must not bait it)
   FLASH_LUNGE_EXTRA: 1, // tiles: a light in his face, medium/hard lunge from this much farther (a player swings at the flashlighter)
   FLASH_BLIND_TIME: [2.5, 2.5, 2.9],
   // blind, by h.blindSkill (easy, medium, hard): like a human who lost sight, not a statue
-  BLIND_TOWARD_CHANCE: [0.5, 1, 1], // gropes where the survivor ran, else a random way
+  BLIND_TOWARD_CHANCE: [0.5, 0.7, 0.8], // author: blind he must be able to guess wrong // gropes where the survivor ran, else a random way
   BLIND_SPEED_MULT: [0.5, 1, 1], // DBD: blindness does not slow him; only easy gropes slower
   BLIND_USES_EARS: [false, true, true], // the light does not dull hearing: easy (a weak player) just ignores it while blind
   BLIND_HEAR_STEPS: [0, 2, 3], // tiles: quiet steps of a moving survivor he hears
-  BLIND_HEAR_ERROR: 1, // tiles: blind, he hears steps only roughly (a guide, not anti-blind)
+  BLIND_HEAR_ERROR: 2, // tiles: blind, he hears steps only roughly (a guide, not anti-blind)
   BLIND_HEAR_EVERY: 0.5, // s between his reads of the steps, like a human listening
   BLIND_SWING: [false, false, true], // hard: lunges at a sound in LUNGE_RANGE
   VISION_RADIUS: 10,

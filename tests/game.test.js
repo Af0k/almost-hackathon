@@ -329,7 +329,7 @@ test('flashlight: 1 s in the face (<=4 tiles, in front, LOS) blinds the hunter f
 });
 
 test('flashlight: out of range, behind, off-axis, or through a wall never blinds', () => {
-  for (const [x, y] of [[15.5, 25.5], [7.5, 25.5], [13.5, 28.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
+  for (const [x, y] of [[16.5, 25.5], [7.5, 25.5], [13.5, 28.5]]) { const g = lamp(mk()); place(g, x, y); run2(g, F, 2); assert.equal(events(g, 'blind').length, 0, `${x},${y}`); }
   const w = lamp(mk()); w.survivor.x = 17.5; w.survivor.y = 21.5; w.survivor.dir = { x: 1, y: 0 }; w.hunter.x = 25.5; w.hunter.y = 21.5; w.hunter.stunUntil = Infinity;
   run2(w, F, 2); assert.equal(events(w, 'blind').length, 0, 'wall between');
   const n = mk(); place(n, 13.5, 25.5); run2(n, F, 2); assert.equal(events(n, 'blind').length, 0, 'no flashlight');
@@ -676,6 +676,17 @@ test('hard hunter may look away from the beam; easy never does', () => {
   run2(g, F, 1.5); assert.equal(events(g, 'blind').length, 0, 'looked away in time'); assert.ok(g.hunter.lookAwayUntil > 0);
   const e = lamp(mk({ rng: () => 0 })); e.hunter.blindSkill = 0; place(e, 13.5, 25.5);
   run2(e, F, 1.1); assert.equal(events(e, 'blind').length, 1);
+});
+
+test('medium and hard always turn from the light, no dice: only the reaction differs (hard sooner); easy never', () => {
+  const at = {};
+  for (const k of [1, 2]) {
+    const g = lamp(mk({ rng: () => 0.999 })); g.hunter.blindSkill = k; place(g, 13.5, 25.5); g.hunter.stunUntil = 0; g.hunter.speedMult = 0; g.hunter.recoverUntil = Infinity;
+    for (let i = 0; i < 30 && !(g.hunter.lookAwayUntil > 0); i++) step(g, F, 0.05);
+    at[k] = g.now; assert.ok(g.hunter.lookAwayUntil > 0, `skill ${k} turned`);
+    run2(g, F, 3); assert.equal(events(g, 'blind').length, 0, `skill ${k}: never blinded with a free head`);
+  }
+  assert.ok(at[2] < at[1], JSON.stringify(at));
 });
 
 test('with the flashlight on the survivor walks, not runs, and faces the beam', () => {

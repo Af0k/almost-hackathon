@@ -4,6 +4,7 @@ import { CONFIG } from './config.js';
 import { hunterPresent, flashHalf } from './game.js';
 import { hints } from './hints.js';
 import { visibilityPolygon, peekPolygons } from './vision.js';
+import { PERKS } from './ui.js';
 
 const PALETTE = {
   shadow: 'rgba(3,4,10,0.76)', light: 'rgba(255,50,40,', floor: '#1a1f29', grid: '#222836', wall: '#2f3646', wallTop: '#4a5368',
@@ -228,6 +229,11 @@ function drawPerks(ctx, s, W, H) {
     ctx.textAlign = 'center';
     ctx.fillStyle = cool ? '#777' : PALETTE.bone; ctx.font = `bold 13px ${FONT}`; ctx.fillText(PERK_ICON[p] ?? '?', cx, cool ? cy + 1 : cy + 5);
     if (cool) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 11px ${FONT}`; ctx.fillText(Math.ceil(left), cx, cy + 14); }
+    // full names beside the diamond, same order (author: the two-letter icons were hard to tell apart)
+    const ny = H - 14 - (s.perks.size - 1 - i) * 18, name = (PERKS.find((q) => q[0] === p)?.[1] ?? p) + (cool ? ` ${Math.ceil(left)} с` : ''), nx = ox - d - r - 14;
+    ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'right'; const w = ctx.measureText(name).width;
+    ctx.fillStyle = 'rgba(10,12,18,0.7)'; ctx.fillRect(nx - w - 6, ny - 13, w + 12, 17);
+    ctx.fillStyle = cool ? '#888' : PALETTE.bone; ctx.fillText(name, nx, ny);
   });
 }
 

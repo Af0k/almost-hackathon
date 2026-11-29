@@ -18,3 +18,13 @@ test('4 perks per match, drawn bottom-right as a diamond: top, left, right, bott
   assert.ok(top[1] < right[1] && right[1] < bottom[1] && Math.abs(left[1] - right[1]) <= 4);
   assert.ok(right[0] < 960 && bottom[1] < 640);
 });
+
+test('perk names are written out beside the icons; one on cooldown shows its seconds', () => {
+  const said = [];
+  const ctx = new Proxy({ canvas: { width: 960, height: 640 } }, { get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' || k === 'measureText' ? () => ({ addColorStop() {}, width: 10 }) : k === 'fillText' ? (t) => said.push(String(t)) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+  const g = createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 't', buggy: 'b', level: 1 }], perks: ['sprint', 'quietVault'], rng: () => 0.5 });
+  g.quietVaultAt = g.now;
+  render(ctx, g, {});
+  assert.ok(said.includes('Спринт'), said.join('|'));
+  assert.ok(said.includes(`Тихо й швидко ${Math.ceil(CONFIG.QUIET_VAULT_COOLDOWN)} с`), said.join('|'));
+});
