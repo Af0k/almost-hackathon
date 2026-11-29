@@ -739,7 +739,7 @@ test('a double-back on a loop (a bet against the run, a fake) holds off the next
 });
 
 test('fake: starts on the long side, turns on the vault', instant(() => {
-  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9; o.h.tricks = { plain: 0.4, hide: 0.3, fake: 0.3 }; // the fake is out of the default mix (author), kept in code s.vx = 0; s.vy = 0.6; // moving, not waiting at the window (a still one gets the window 50/50 hold)
+  const o = chasing(mk(loop, 2.5, 3.5, 5.5, 1.5)), s = o.world.survivor, fake = () => 0.9; o.h.tricks = { plain: 0.4, hide: 0.3, fake: 0.3 }; s.vx = 0; s.vy = 0.6; // the fake is out of the default mix (author), kept in code; moving, not waiting at the window (a still one gets the window 50/50 hold)
   const short = findPath(o.map, o.h, s), cut = new Set(short.slice(0, Math.ceil(short.length / 2)).map((p) => `${p.x},${p.y}`));
   const alt = findPath(o.map, o.h, s, (x, y) => cut.has(`${x + 0.5},${y + 0.5}`));
   const d = (p) => Math.hypot(o.h.x - p.x, o.h.y - p.y), a0 = d(alt[2]), s0 = d(short[2]);
@@ -1412,4 +1412,20 @@ test('the rush reads the vault the survivor can make (author): fast only with a 
   assert.ok(Math.abs(vaultSafe(at(2.5, { vx: 0, running: false }), w) - (CONFIG.VAULT_TIME_FAST + turn)) < 1e-9, 'standing far enough: a turn and a fast vault');
   assert.equal(vaultSafe(at(2.5, { vx: -V }), w), CONFIG.VAULT_TIME_FAST + turn, 'running away from far enough: turn round for a fast vault');
   assert.equal(vaultSafe(at(1, { vx: 0, running: false }), w), CONFIG.VAULT_TIME_MEDIUM, 'standing by the window: medium');
+});
+
+test('window 50/50 fake (author, drawing T): the light and a step or two show the rush round to the survivor; he vaults, the hunter turns at once and goes round to the landing', () => {
+  const rows = ['#########', '#.......#', '#.#####.#', '#...#...#', '#...W...#', '#...#...#', '#.......#', '#########'];
+  const { h, world, map } = mk(rows, 4.5, 1.5, 3.5, 4.5), s = world.survivor;
+  chaseAt(h, s); Object.assign(h, { face: { x: 0, y: 1 }, dir: { x: 0, y: 1 }, tricks: { plain: 1 }, blindSkill: 2 });
+  Object.assign(s, { vx: 0, vy: 0 });
+  const r = () => 0.9; let now = 0;
+  for (; now < 0.6; now += 1 / 60) updateHunter(h, world, now, 1 / 60, r);
+  assert.ok(h.wg?.fake, JSON.stringify(h.wg));
+  assert.ok(h.face.x < -0.5, `light along the way round to him: ${JSON.stringify(h.face)}`);
+  assert.ok(h.x < 4.5 && h.x > 4.5 - 1.6, `a step or two that way, no further: ${h.x.toFixed(2)}`);
+  s.vault = { from: { x: 3.5, y: 4.5 }, to: { x: 5.5, y: 4.5 }, start: now, until: now + CONFIG.VAULT_TIME_FAST, pallet: false, key: '4,4' };
+  const x0 = h.x, t0 = now;
+  for (; now < t0 + 1.2; now += 1 / 60) { if (s.vault && now >= s.vault.until) { Object.assign(s, s.vault.to); s.vault = null; } updateHunter(h, world, now, 1 / 60, r); }
+  assert.ok(h.x > x0 + 1.5, `round to the landing: ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
 });

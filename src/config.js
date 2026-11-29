@@ -100,6 +100,8 @@ export const CONFIG = {
   WG_NEAR: 1.6, // tiles: a survivor this close to a window, a wall between them, makes the window 50/50 (medium/hard)
   HUNTER_VAULT_AVOID: 6, // tiles a window vault costs him extra in a chase: he goes round unless that is far longer
   WG_SPOT: 1.5, // tiles off the landing (on his side) where an intercepting hunter waits for the vault: inside lunge range
+  WG_INTERCEPT_CHANCE: 0.4, WG_FAKE_CHANCE: 0.3, // a 50/50 with the survivor holding: intercept, fake, else rush (my numbers; author: the fake shows the rush with the light)
+  WG_FAKE_STEP: 0.75, WG_FAKE_TIME: 1.5, // tiles he walks the rush way in a fake, s it lasts before it turns into the rush
   WG_COMMIT: 3, // s a 50/50 pick holds at most (the play ends sooner if the survivor gets away from that window)
   PRESS_LOOK: 4, PRESS_DIST: 1.5, // tiles: by a window he reads the survivor's free way out this far and closes in from that side, this far off him
   PRESS_DETOUR: 6, // tiles: the way round to the open side may be this much longer than the straight one, else he comes the short way

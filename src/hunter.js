@@ -82,10 +82,15 @@ function cutOff(h, s, a, map, d) {
 // the window 50/50 (author, medium/hard): the survivor by a window, a wall between them. Two ways for him: rush round to the survivor,
 // or intercept at the landing on the far side. Neither clearly shorter: it is milliseconds, no time to read (author): he commits at once,
 // to what the survivor is doing (as seen HUNTER_REACTION ago) or, if he stands, a 50/50 guess, and keeps it till the survivor vaults or leaves. Returns a goal or null
-function windowGame(h, s, map, now, rng, locked = () => false) {
+function windowGame(h, s, map, now, rng, locked = () => false, real = s) {
   const c = h.wg, cw = c && map.windows.find((q) => q.key === c.key);
   if (c && (now - c.at > CONFIG.WG_COMMIT || dist(cw, s) > CONFIG.WG_NEAR + 1.5)) h.wg = null; // the play is over: he is off it, or long enough
-  else if (c) { // committed: one way, no second thoughts
+  else if (c?.fake) { // the fake: a step or two round to him, the light along it; he vaults: at once (planned, no reaction) round to the landing; he holds: a real rush
+    const v = real.vault ?? s.vault; // he waits for the vault he baited: no reaction to it
+    if (v) { h.flick = { a: ang(h.face ?? h.dir), t: now, dur: CONFIG.FLICK_TIME * 1.5 }; c.fake = null; c.to = v.to ?? null; return c.to; }
+    if (now >= c.fake.until) { c.fake = null; return null; }
+    return c.fake.goal;
+  } else if (c) { // committed: one way, no second thoughts
     const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), coming = v > 0.5 && ((cw.x - s.x) * (s.vx ?? 0) + (cw.y - s.y) * (s.vy ?? 0)) / (v * (dist(cw, s) || 1)) > Math.SQRT1_2;
     if (s.vault || (c.to && dist(h, c.to) < 0.6 && !coming)) c.to = null; // he vaulted after all, or nobody is coming to the landing: just go for him
     return c.to;
@@ -101,7 +106,13 @@ function windowGame(h, s, map, now, rng, locked = () => false) {
   if (catches(h, s, w, map, vaultSafe(s, w), WINDOW_HIT(), rng)) { h.wg = { key: w.key, at: now, to: null }; return null; } // he gets him before the vault is over: rush
   let P = { ...L, [k]: w[k] - side * (1 + CONFIG.WG_SPOT) }; // the movement is pre-fired, not the blow (author): a spot lunge range off the landing; the swing comes when he sees him land
   if (!canWalk(map, L, P, CONFIG.ENTITY_RADIUS)) P = L;
-  h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && rng() < 0.5) ? P : null };
+  const r = rng();
+  if (!toW && v <= 0.5 && r >= 1 - CONFIG.WG_FAKE_CHANCE) { // a fake (author, drawing T): show the rush, meet the vault
+    const q = pS[0], m = dist(h, q), g = m > CONFIG.WG_FAKE_STEP ? { x: h.x + (q.x - h.x) * CONFIG.WG_FAKE_STEP / m, y: h.y + (q.y - h.y) * CONFIG.WG_FAKE_STEP / m } : q; // a step that way, no more
+    h.wg = { key: w.key, at: now, to: null, fake: { goal: g, look: pS[Math.min(2, pS.length - 1)], until: now + CONFIG.WG_FAKE_TIME } };
+    return g;
+  }
+  h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && r < CONFIG.WG_INTERCEPT_CHANCE) ? P : null };
   return h.wg.to;
 }
 
@@ -418,7 +429,8 @@ function look(h, s, map, now = 0, dt = 0) {
   const eyes = h.state === 'chase' && (h.trick?.kind !== 'fake' || (h.blindSkill ?? 2) >= 1) && m > 1e-9 && m <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, s); // in a chase his camera stays on the survivor he can see (author: he looked where he walked and lost him); a fake shows the light the long way
   const L = h.lastSeen, l = L && dist(h, L); // medium/hard, out of sight by a window: the camera on the window where he was, to read the vault (author: not along the wall he walks)
   const atWin = !eyes && h.state === 'chase' && (h.blindSkill ?? 2) >= 1 && l > 1e-9 && l <= CONFIG.LOOP_RADIUS && (map.windows.some((w) => dist(w, L) <= CONFIG.WG_NEAR + 0.5) || now - (h.lastSeenAt ?? -Infinity) <= (h.reaction ?? CONFIG.HUNTER_REACTION) + 1e-9); // ... or on the survivor he hears right now, through the wall, like a human holding his aim on the corner (author: he came round it turned away)
-  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !seenBody(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : atWin ? { x: (L.x - h.x) / l, y: (L.y - h.y) / l } : h.dir;
+  const fk = h.state === 'chase' && h.wg?.fake?.look, fl = fk && dist(h, fk); // a window fake: the light along the way round to him, so he sees it
+  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !seenBody(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : fl > 1e-9 ? { x: (fk.x - h.x) / fl, y: (fk.y - h.y) / fl } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : atWin ? { x: (L.x - h.x) / l, y: (L.y - h.y) / l } : h.dir;
   turnFace(h, want, now, dt, away);
 }
 
@@ -635,7 +647,7 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; D && t <= far; t += 0.25) { const q = { x: s.x + D.x * t, y: s.y + D.y * t }; if (!canWalk(map, s, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (h.trick?.kind === 'fake' && (s.vault || now - h.trick.since >= CONFIG.FAKE_TIME)) { h.trick.kind = 'plain'; h.doubleBackUntil = now + CONFIG.DOUBLE_BACK_COOLDOWN; } // vault: cut to the landing spot; the turn is a double-back
-    const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
+    const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked, world.survivorNow ?? s) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
     const ps = sees ? s : h.lastSeen; // out of sight he goes by where he saw him last; only a survivor holding at a window (a runner is the loop tricks' work)
     const pr = (h.blindSkill ?? 2) >= 1 && !h.wg && !walk && !gv && ps && !s.vault && Math.hypot(s.vx ?? 0, s.vy ?? 0) <= 0.5 && dist(h, ps) > CONFIG.LUNGE_RANGE ? press(h, ps, map, world.windowLocked) : (h.press = null);

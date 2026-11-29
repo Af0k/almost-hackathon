@@ -452,7 +452,7 @@ export function render(ctx, s, view = {}) {
   if (view.debug) { // his plan: the way he walks, his trick, whether he sees (👁) or hears (👂) you, a double-back cooldown (⏳)
     const hh = s.hunter, p = hh.path ?? [];
     if (p.length) { ctx.strokeStyle = 'rgba(255,255,0,0.7)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(hh.x * T, hh.y * T); for (const q of p) ctx.lineTo(q.x * T, q.y * T); ctx.stroke(); }
-    const tag = [hh.state, hh.trick && `${hh.trick.kind}${hh.trick.follow === false ? '↺' : ''}`, hh.wg && (hh.wg.to ? '50/50:перехоп' : '50/50:раш'), hh.press && !hh.press.done && 'тисне', s.now - (hh.lastSeenAt ?? -9) < 0.1 && '👁/👂', s.now < (hh.doubleBackUntil ?? -1) && '⏳'].filter(Boolean).join(' ');
+    const tag = [hh.state, hh.trick && `${hh.trick.kind}${hh.trick.follow === false ? '↺' : ''}`, hh.wg && (hh.wg.fake ? '50/50:фейк' : hh.wg.to ? '50/50:перехоп' : '50/50:раш'), hh.press && !hh.press.done && 'тисне', s.now - (hh.lastSeenAt ?? -9) < 0.1 && '👁/👂', s.now < (hh.doubleBackUntil ?? -1) && '⏳'].filter(Boolean).join(' ');
     ctx.fillStyle = '#fff'; ctx.font = `12px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(tag, hh.x * T, (hh.y - 0.5) * T);
   }
   }
