@@ -137,7 +137,7 @@ function injury(s) {
 }
 
 // F held with a flashlight: the hunter in the beam (range, cone, line of sight) for FLASH_BLIND_AFTER s gets blinded.
-// Battery drains only while the beam is on the hunter.
+// The battery (seconds) drains while the light is on.
 // the cone narrows from FLASH_HALF_ANGLE_DEG to FLASH_NARROW_HALF_ANGLE_DEG as the beam stays on him
 export const flashHalf = (s) => { // ease-out, as in DBD: fast at first, slowing to the end
   const p = Math.min(1, (s.flashT ?? 0) / CONFIG.FLASH_BLIND_AFTER);
@@ -148,6 +148,7 @@ function flashlight(s, input, dt) {
   const on = !!input.flash && it?.kind === 'flashlight' && !(sv.locker || sv.vault || sv.drop || sv.action || sv.lever || sv.jump); // DBD: hands busy (locker, vault, pallet, chest, heal, lever, hatch) = no light
   if (on !== !!sv.flashOn) s.events.push({ type: 'flash', on });
   sv.flashOn = on;
+  if (on) { it.charges -= dt; if (it.charges <= 1e-6) sv.item = null; } // DBD: the battery is seconds of light, spent while it is on
   const am = Math.hypot(input.aim?.x, input.aim?.y);
   const dir = sv.aim = am > 1e-6 ? { x: input.aim.x / am, y: input.aim.y / am } : sv.dir; // cursor aim, else facing
   const d = Math.hypot(h.x - sv.x, h.y - sv.y);
@@ -158,11 +159,10 @@ function flashlight(s, input, dt) {
   s.flashLit = lit;
   if (!lit) { s.flashT = Math.max(0, s.flashT - CONFIG.FLASH_DECAY * dt); return; } // slipped off: progress fades slowly
   if (s.flashT < CONFIG.LOOK_AWAY_AFTER && s.flashT + dt >= CONFIG.LOOK_AWAY_AFTER && !(h.vault || h.breaking || h.breakUntil !== null || s.now < h.stunUntil) && s.rng() < CONFIG.LOOK_AWAY_CHANCE[h.blindSkill ?? 2]) h.lookAwayUntil = s.now + CONFIG.LOOK_AWAY_TIME; // he turns his face from the light, unless his head is locked: vault, pallet stun, breaking (DBD: that is when you blind)
-  s.flashT += dt; it.charges -= dt;
+  s.flashT += dt;
   if (s.flashT >= CONFIG.FLASH_BLIND_AFTER - 1e-6) {
     s.flashT = 0; sv.flashBurstUntil = s.now + CONFIG.FLASH_BURST_TIME; blindHunter(h, s.map, sv, s.now, s.now + CONFIG.FLASH_BLIND_TIME[it.rarity ?? 0], s.rng); s.events.push({ type: 'blind' });
   }
-  if (it.charges <= 1e-6) sv.item = null;
 }
 
 // first line where task.buggy differs from task.solution (1-based), null if identical

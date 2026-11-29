@@ -19,7 +19,7 @@ const RARITY = { medkit: ['звичайна', 'рідкісна', 'дуже рі
 const rar = (i) => RARITY[i.kind][i.rarity ?? 0];
 const ITEM_HUD = {
   medkit: (i) => `аптечка (${rar(i)}) — тримай ПКМ або H, щоб лікуватися`,
-  flashlight: (i) => `ліхтар (${rar(i)}) — тримай ПКМ або F, цілься мишкою в мисливця (заряд ${Math.ceil(i.charges / CONFIG.FLASH_BLIND_AFTER - 1e-6)})`,
+  flashlight: (i) => `ліхтар (${rar(i)}) — тримай ПКМ або F, цілься мишкою в мисливця (батарея ${Math.ceil(i.charges - 1e-6)} с)`,
   toolbox: (i) => `інструменти (${rar(i)}) (${i.charges}) — кнопка в редакторі`,
 };
 

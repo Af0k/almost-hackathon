@@ -336,11 +336,12 @@ test('flashlight: out of range, behind, off-axis, or through a wall never blinds
   const r = lamp(mk()); place(r, 13.5, 25.5); run2(r, idle, 2); assert.equal(events(r, 'blind').length, 0, 'F not held');
 });
 
-test('flashlight battery gives two blinds and is then gone', () => {
-  const g = lamp(mk()); place(g, 13.5, 25.5);
-  run2(g, F, 1.1); assert.equal(g.survivor.item.charges > 0, true);
-  g.hunter.blindUntil = 0; // blind over
-  run2(g, F, 1.2); assert.equal(events(g, 'blind').length, 2); assert.equal(g.survivor.item, null);
+test('flashlight battery is seconds of light (8 s common): it drains while on, on him or not, then it is gone', () => {
+  assert.deepEqual(CONFIG.ITEM_CHARGES.flashlight, [8, 10, 12]);
+  const g = lamp(mk()); place(g, 30.5, 25.5); // nobody in the beam
+  run2(g, F, 1); assert.ok(Math.abs(g.survivor.item.charges - 7) < 0.06, `${g.survivor.item.charges}`);
+  run2(g, idle, 1); assert.ok(Math.abs(g.survivor.item.charges - 7) < 0.06, 'off: no drain');
+  run2(g, F, 7.1); assert.equal(g.survivor.item, null);
 });
 
 test('buggyLine: first differing line (1-based); toolbox: 3 uses then gone', () => {
@@ -573,9 +574,9 @@ test('easy: hunter absent for 45 s, then acts', () => {
 test('easy: no flashlight blind and no remembered noise before he appears', () => {
   const g = mk({ difficulty: 'easy' });
   const h = g.hunter, sv = g.survivor;
-  h.x = sv.x + 2; h.y = sv.y; sv.dir = { x: 1, y: 0 }; sv.item = { kind: 'flashlight', charges: 2 };
+  h.x = sv.x + 2; h.y = sv.y; sv.dir = { x: 1, y: 0 }; sv.item = { kind: 'flashlight', charges: 8 };
   for (let i = 0; i < 40; i++) step(g, { ...idle, flash: true }, 0.05);
-  assert.equal(h.blindUntil, -Infinity); assert.equal(sv.item.charges, 2);
+  assert.equal(h.blindUntil, -Infinity);
   emitNoise(g, sv, 0, Infinity);
   step(g, idle, 0.05);
   assert.equal(g.noises.length, 0);
