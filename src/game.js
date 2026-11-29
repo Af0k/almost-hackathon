@@ -73,6 +73,7 @@ export function applyRunResult(s, genId, r) {
     if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
     else {
       g.fixed = true;
+      emitNoise(s, g, 0, Infinity, 'lastGenDoneAt'); // DBD: a finished generator lights up, the hunter sees it across the map
       const n = s.gens.filter((x) => x.fixed).length;
       if (s.hatch && !s.hatch.open && !s.hatch.closed && n >= CONFIG.HATCH_GENS) { s.hatch.open = true; s.hatch.openedAt = s.now; s.events.push({ type: 'hatchOpen' }); }
       if (!s.powered && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {

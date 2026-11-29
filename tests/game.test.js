@@ -19,10 +19,10 @@ test('start: every gen at stage 0 with a level-1 task', () => {
   assert.ok(g.gens.every((x) => x.stage === 0 && x.task.level === 1 && !x.regressing && x.code === x.task.buggy));
 });
 
-test('success fixes silently; third powers the gates', () => {
+test('success is silent, only a finished generator is seen by the hunter; third powers the gates', () => {
   const g = mk();
   for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) applyRunResult(g, g.gens[i].id, ok);
-  assert.equal(g.noises.length, 0);
+  assert.ok(g.noises.length >= 1 && g.noises.every((n) => n.radius === Infinity && g.gens.some((x) => x.fixed && x.x === n.x && x.y === n.y)));
   assert.equal(g.powered, true);
   assert.ok(g.events.some((e) => e.type === 'powered'));
 });
@@ -61,7 +61,7 @@ test('three successes: stage 1 → 2 → 3, levels 2 and 3, fixed only at 3', ()
   assert.equal(gen.code, gen.task.buggy);
   applyRunResult(g, 'g0', ok); assert.equal(gen.task.level, 3);
   applyRunResult(g, 'g0', ok); assert.equal(gen.stage, 3); assert.equal(gen.fixed, true);
-  assert.equal(g.noises.length, 0);
+  assert.equal(g.noises.length, 1); // only the finished generator (seen across the map)
 });
 test('break: only stage 1–2, starts regress, loses a stage every 20 s down to 0', () => {
   const g = mk(); noHunter(g); const gen = g.gens[0];

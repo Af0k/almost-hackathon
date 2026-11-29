@@ -82,7 +82,7 @@ test('hunter: sees the open hatch, walks over and shuts it in 1 s: gates powered
 });
 
 test('hunter: with the gates powered he patrols from one lever to the other', () => {
-  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); g.hatch = null;
+  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); g.hatch = null; g.noises.length = 0; // not the finished-gen clues
   Object.assign(g.hunter, { target: null, state: 'patrol' });
   at(g, { x: 24.5, y: 1.5 });
   const seen = new Set();
@@ -144,7 +144,7 @@ test('render: lever box lights 0..3 red lamps at 1/3, 2/3, full; leaves part whi
 });
 
 test('gate: a hunter who sees newly lit lever lamps goes to check that lever; the same lamps again do not pull him', () => {
-  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); const gt = g.gates[0];
+  const g = mk(); g.hunter.stunUntil = 0; fix(g, CONFIG.GENS_REQUIRED); const gt = g.gates[0]; g.noises.length = 0; // not the finished-gen clues
   at(g, { x: 46.5, y: 1.5 }); // far away, unseen
   Object.assign(g.hunter, { x: gt.lever.x + 4, y: gt.lever.y, state: 'patrol', target: null });
   gt.progress = CONFIG.GATE_OPEN_TIME / 3 + 0.1; // one lamp lit
@@ -153,4 +153,14 @@ test('gate: a hunter who sees newly lit lever lamps goes to check that lever; th
   assert.ok(Math.hypot(g.hunter.target.x - gt.lever.x, g.hunter.target.y - gt.lever.y) < 0.01);
   Object.assign(g.hunter, { state: 'patrol', target: null }); step(g, idle, 0.05);
   assert.notEqual(g.hunter.state, 'investigate', 'already seen');
+});
+
+test('a correct stage is silent; a fully fixed generator is seen by the hunter across the map (DBD), exactly where it is', () => {
+  const g = mk(), gen = g.gens[0];
+  const ok1 = () => applyRunResult(g, gen.id, ok);
+  ok1(); assert.equal(g.noises.length, 0, 'stage 1 done: no clue');
+  ok1(); assert.equal(g.noises.length, 0, 'stage 2 done: no clue');
+  ok1(); assert.equal(gen.fixed, true);
+  const n = g.noises.at(-1);
+  assert.deepEqual([n.x, n.y, n.radius], [gen.x, gen.y, Infinity]);
 });
