@@ -199,9 +199,11 @@ export function createEditor({ onRun, onClose, onTool }) {
 }
 
 export function showQuiz(q) {
+  const order = q.options.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } // shown shuffled; data-i keeps the real index
   const el = overlay(
     `<h2>Вікторина: <span class="t" role="timer"></span> с</h2><pre>${esc(q.code)}</pre><p>${esc(q.prompt)}</p>
-     <div class="perks">${q.options.map((o, i) => `<button data-i="${i}">${esc(o)}</button>`).join("")}</div>`,
+     <div class="perks">${order.map((i) => `<button data-i="${i}">${esc(q.options[i])}</button>`).join("")}</div>`,
     "right"
   );
   let finish;
