@@ -1058,11 +1058,24 @@ test('blind medium: toward the survivor (when the roll says so) at full speed, h
   assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'no blow');
 });
 
-test('blind hard: hears a moving survivor in lunge range and swings at the sound', () => {
+test('blind hard: hears a moving survivor in lunge range and, taking the risk, swings at the sound', () => {
+  const { h, world } = mk(blindRoom, 5.5, 2.5, 7.5, 4.5); h.blindSkill = 2; moving(world);
+  const r = () => 0.25; // under BLIND_RISK; the ear is off by (-1, -1): on his line to the survivor
+  blindHunter(h, world.map, world.survivor, 0, 2.5, r);
+  const ev = []; for (let now = 0; now < 1; now += 0.05) ev.push(...updateHunter(h, world, now, 0.05, r));
+  assert.ok(ev.some((e) => e.type === 'hit'), 'blind blow lands');
+});
+
+test('blind hard: on a sound alone he swings only after two reads agree, and only if he takes the risk; otherwise he follows by ear', () => {
   const { h, world } = mk(blindRoom, 6.5, 3.5, 7.8, 3.5); h.blindSkill = 2; moving(world);
   blindHunter(h, world.map, world.survivor, 0, 2.5, () => 0.2);
-  const { ev } = run(h, world, 0, 1);
-  assert.ok(ev.some((e) => e.type === 'hit'), 'blind blow lands');
+  const first = updateHunter(h, world, 0, 0.05, () => 0.2);
+  assert.ok(!h.lunge && !first.some((e) => e.type === 'hit'), 'one sound is not enough');
+  const w = mk(blindRoom, 6.5, 3.5, 7.8, 3.5); w.h.blindSkill = 2; moving(w.world);
+  blindHunter(w.h, w.world.map, w.world.survivor, 0, 2.5, () => 0.99);
+  const ev = []; for (let now = 0; now < 0.8; now += 0.05) ev.push(...updateHunter(w.h, w.world, now, 0.05, () => 0.99)); // early: the white screen still hides him (no dim picture yet)
+  assert.ok(!ev.some((e) => e.type === 'hit' || e.type === 'miss'), 'no risk taken: no blind swing');
+  assert.ok(w.h.blindCue && w.h.blindGoal.x === w.h.blindCue.x && w.h.blindGoal.y === w.h.blindCue.y, 'but he heard him and follows the sound');
 });
 
 test('blind hard: a still survivor point-blank is not heard (only loud noise)', () => {
@@ -1111,7 +1124,7 @@ test('blind: the white screen fades, so late in the blindness medium/hard see a 
     assert.ok(early.h.y < 3.4, `skill ${skill}: early, no sight: y ${early.h.y}`);
     const late = mk(blindRoom, 3.5, 3.5, 7.5, 3.5); late.h.blindSkill = skill; late.h.dir = late.h.face = { x: 1, y: 0 }; late.h.recoverUntil = Infinity;
     blindHunter(late.h, late.world.map, { x: 3.5, y: 1.5 }, 0, 2.5, () => 0.2); late.h.blindGoal = { x: 3.5, y: 1.5 };
-    run(late.h, late.world, 2.0, 0.3);
+    run(late.h, late.world, 2.15, 0.3); // the screen clears only in the last quarter (BLIND_CLEAR_FROM)
     assert.deepEqual(late.h.blindGoal, { x: 7.5, y: 3.5 }, `skill ${skill}: late, sees him`);
   }
 });

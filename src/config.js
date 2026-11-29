@@ -171,7 +171,10 @@ export const CONFIG = {
   BLIND_HEAR_STEPS: [0, 2, 3], // tiles: quiet steps of a moving survivor he hears
   BLIND_HEAR_ERROR: 2, // tiles: blind, he hears steps only roughly (a guide, not anti-blind)
   BLIND_HEAR_EVERY: 0.5, // s between his reads of the steps, like a human listening
-  BLIND_SWING: [false, false, true], // hard: lunges at a sound in LUNGE_RANGE
+  BLIND_SURE_GAP: 0.6, BLIND_SURE_DIST: 1.5, // s, tiles: he swings blind only after two sounds this close in time and place (author: unsure, he does not always swing)
+  BLIND_SWING: [false, false, true],
+  BLIND_CLEAR_FROM: 0.75, // the white screen starts to clear only after this share of the blindness (author: he hit too soon, seeing through it)
+  BLIND_RISK: 0.3, // hard: chance he takes the risk and swings at a sound he is sure of (one decision per blindness); a dim picture he always swings at // hard: lunges at a sound in LUNGE_RANGE
   VISION_RADIUS: 10,
   VISION_RAYS: 360,
   VISION_PEEK: 0.7, // eye points around the body for corner peeking

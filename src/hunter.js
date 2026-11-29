@@ -255,7 +255,7 @@ const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAG
 
 // Flashlight hit: until `until` he gropes blind (DBD), toward where the survivor runs or a random way, then searches where they were.
 export function blindHunter(h, map, from, now, until, rng = Math.random) {
-  h.blindUntil = until; h.trick = null; h.blindSwung = false; h.blindEarAt = -Infinity; h.blindFrom = now; // only blinds: a break or a lunge under way goes on
+  h.blindUntil = until; h.trick = null; h.blindSwung = false; h.blindRisked = false; h.blindCue = null; h.blindEarAt = -Infinity; h.blindFrom = now; // only blinds: a break or a lunge under way goes on
   const c = CONFIG.BLIND_TOWARD_CHANCE[h.blindSkill ?? 2], r = rng(), a = (r - c) / (1 - c) * 2 * Math.PI; // one roll: the rest of it is the random heading
   h.blindGoal = r < c ? aimPoint(h, from, map) : { x: h.x + 3 * Math.cos(a), y: h.y + 3 * Math.sin(a) };
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; } // the chase goes on: it ends only the usual way (CHASE_LOSE_TIME unseen)
@@ -347,18 +347,22 @@ function update(h, world, now, dt, rng) {
     const heard = CONFIG.BLIND_USES_EARS[k] && fresh.filter((n) => dist(h, n) <= n.radius).sort((a, b) => b.t - a.t)[0];
     if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; if (h.state !== 'chase') startSearch(h, map, h.blindUntil); }
     const steps = now >= (h.blindEarAt ?? -Infinity) && !real.locker && Math.hypot(real.vx ?? 0, real.vy ?? 0) > 0.1 && dist(h, real) <= CONFIG.BLIND_HEAR_STEPS[k]; // quiet steps nearby, read now and then
-    let ear = null;
+    let ear = null, dim = false;
     if (steps) { const e = CONFIG.BLIND_HEAR_ERROR; ear = { x: real.x + (rng() - 0.5) * 2 * e, y: real.y + (rng() - 0.5) * 2 * e }; h.blindEarAt = now + CONFIG.BLIND_HEAR_EVERY; } // only roughly where
     const fade = Math.min(1, (now - (h.blindFrom ?? now)) / Math.max(1e-9, h.blindUntil - (h.blindFrom ?? now))); // the white screen clears toward the end
-    if (CONFIG.BLIND_USES_EARS[k] && canSee(h, real, map) && dist(h, real) <= CONFIG.VIEW_RANGE * fade ** 3) ear = { x: real.x, y: real.y }; // a dim picture already: medium/hard make use of it
+    if (CONFIG.BLIND_USES_EARS[k] && canSee(h, real, map) && dist(h, real) <= CONFIG.VIEW_RANGE * Math.max(0, (fade - CONFIG.BLIND_CLEAR_FROM) / (1 - CONFIG.BLIND_CLEAR_FROM)) ** 2) { ear = { x: real.x, y: real.y }; dim = true; } // a dim picture already: medium/hard make use of it
     if (ear) {
       h.blindGoal = ear;
       if (!h.lastSeen || dist(h.lastSeen, ear) > 1) { h.lastSeen = { ...ear }; h.lastSeenDir = null; if (h.state !== 'chase') startSearch(h, map, h.blindUntil); }
     }
     const at = ear ?? heard, d = at && dist(h, at);
-    if (CONFIG.BLIND_SWING[k] && !h.blindSwung && at && d <= CONFIG.LUNGE_RANGE && now >= h.recoverUntil) { // hard: one swing at the sound per blindness
+    const sure = at && h.blindCue && now - h.blindCue.t <= CONFIG.BLIND_SURE_GAP + 1e-9 && dist(h.blindCue, at) <= CONFIG.BLIND_SURE_DIST; // a human swings blind only once two sounds agree
+    if (at) h.blindCue = { x: at.x, y: at.y, t: now };
+    const risk = !dim && sure && !h.blindRisked && d <= CONFIG.LUNGE_RANGE && now >= h.recoverUntil && (h.blindRisked = true); // one decision per blindness: swing at a sound or wait for the eyes
+    if (CONFIG.BLIND_SWING[k] && !h.blindSwung && (dim ? d <= CONFIG.LUNGE_RANGE : risk && rng() < CONFIG.BLIND_RISK) && now >= h.recoverUntil) { // hard: one swing per blindness; at a mere sound only sometimes (author: a risk, usually he follows by ear and hits once he sees)
       h.blindSwung = true;
-      h.lunge = { at: { x: at.x, y: at.y }, until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (at.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (at.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME };
+      const f = d > 0.3 ? { x: (at.x - h.x) / d, y: (at.y - h.y) / d } : h.face ?? h.dir, L = CONFIG.LUNGE_SPEED * CONFIG.LUNGE_TIME; // the swing goes its full length that way (a sound right under him: where he faces)
+      h.lunge = { at: { x: h.x + f.x * L, y: h.y + f.y * L }, until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * f.x - h.pvx, CONFIG.LUNGE_SPEED * f.y - h.pvy) / CONFIG.LUNGE_RAMP_TIME };
       h.vx = h.pvx; h.vy = h.pvy;
       return update(h, world, now, dt, rng);
     }
