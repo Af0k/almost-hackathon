@@ -368,8 +368,10 @@ function look(h, s, map, now = 0, dt = 0) {
   const b = h.breaking, bm = b && dist(h, b);
   if (bm > 1e-9) { h.face = h.dir = { x: (b.x - h.x) / bm, y: (b.y - h.y) / bm }; h.flick = null; return; } // chops facing the pallet
   const m = dist(h, s), away = now < (h.lookAwayUntil ?? -1) && m > 1e-9; // turned from the flashlight
-  const eyes = h.state === 'chase' && h.trick?.kind !== 'fake' && m > 1e-9 && m <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, s); // in a chase his camera stays on the survivor he can see (author: he looked where he walked and lost him); a fake shows the light the long way
-  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : h.dir;
+  const eyes = h.state === 'chase' && (h.trick?.kind !== 'fake' || (h.blindSkill ?? 2) >= 1) && m > 1e-9 && m <= CONFIG.VIEW_RANGE && hasLineOfSight(map, h, s); // in a chase his camera stays on the survivor he can see (author: he looked where he walked and lost him); a fake shows the light the long way
+  const L = h.lastSeen, l = L && dist(h, L); // medium/hard, out of sight by a window: the camera on the window where he was, to read the vault (author: not along the wall he walks)
+  const atWin = !eyes && h.state === 'chase' && (h.blindSkill ?? 2) >= 1 && l > 1e-9 && l <= CONFIG.LOOP_RADIUS && map.windows.some((w) => dist(w, L) <= CONFIG.WG_NEAR + 0.5);
+  const want = away || (h.trick?.kind === 'hide' && m > 1e-9 && !hasLineOfSight(map, s, h)) ? { x: (h.x - s.x) / m, y: (h.y - s.y) / m } : eyes ? { x: (s.x - h.x) / m, y: (s.y - h.y) / m } : atWin ? { x: (L.x - h.x) / l, y: (L.y - h.y) / l } : h.dir;
   turnFace(h, want, now, dt, away);
 }
 

@@ -1301,3 +1301,15 @@ test('view cone is 120 degrees (author): 55 degrees off his face he sees you, 65
   assert.equal(canSee(h, at(-55), map), true);
   assert.equal(canSee(h, at(65), map), false);
 });
+
+test('medium/hard: a fake is off once he sees the survivor (eyes on him); out of sight by a window he looks at the window, not along his way (author)', instant(() => {
+  const o = chasing(mk(hall, 2.5, 1.5, 6.5, 1.5)); o.h.dir = o.h.face = { x: -1, y: 0 }; o.h.trick = { kind: 'fake', since: 0, follow: true };
+  for (let now = 0; now < 0.6; now += 0.05) { o.h.trick = { kind: 'fake', since: now, follow: true }; tick(o, now); }
+  assert.ok(o.h.face.x > 0.9, `fake, he sees him: eyes on him ${JSON.stringify(o.h.face)}`);
+  const rows = ['#########', '#.......#', '#.......#', '####W####', '#.......#', '#########'];
+  const w = chasing(mk(rows, 1.5, 1.5, 4.5, 4.5)); w.h.lastSeen = { x: 4.5, y: 2.5 }; w.h.lastSeenAt = 0; w.world.survivor.x = 99; w.world.survivor.y = 99; // he saw him at the window, now gone
+  w.h.dir = w.h.face = { x: -1, y: 0 };
+  for (let now = 0; now < 0.5; now += 0.05) tick(w, now);
+  const a = Math.atan2(2.5 - w.h.y, 4.5 - w.h.x), f = Math.atan2(w.h.face.y, w.h.face.x);
+  assert.ok(Math.abs(Math.atan2(Math.sin(a - f), Math.cos(a - f))) < 0.3, `looks at the window: face ${JSON.stringify(w.h.face)}, pos ${w.h.x},${w.h.y}`);
+}));
