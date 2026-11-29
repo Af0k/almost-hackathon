@@ -24,7 +24,7 @@ export const CONFIG = {
   VAULT_TIME_MEDIUM: 0.9,
   VAULT_TIME_SLOW: 1.5,
   VAULT_FAST_ANGLE_DEG: 60, // the game straightens the approach, so a run roughly at the window counts
-  VAULT_FAST_RUNUP: 2.0, // tiles: run-up already run toward the window + the auto-approach to the sill (author: 1.0 was unfair to him)
+  VAULT_FAST_RUNUP: 1.8, // tiles: run-up already run toward the window + the auto-approach to the sill (author: 1.0 was unfair to him)
   VAULT_NOISE_RADIUS: 12,
   VAULT_NOISE_ERROR: 1,
   VAULT_TIME_HUNTER: 1.7,
@@ -95,7 +95,7 @@ export const CONFIG = {
   CHASE_HEAR_WALK: 1.5, // ...a walking one only this close; one standing still not at all (author: ears were a wallhack)
   LOOP_RADIUS: 8, // chase path length (tiles) to an unreachable-in-line survivor that counts as a loop
   TRICKS: { plain: 0.4, hide: 0.3, fake: 0.3 }, // loop trick weights, rolled once per loop
-  DOUBLE_BACK_COOLDOWN: 3, // s after a double-back on a loop (a fake turned, a bet against the run) before the next may come (author: he mindgamed himself, no commitment)
+  DOUBLE_BACK_COOLDOWN: 4, // s after a double-back on a loop (a fake turned, a bet against the run) before the next may come (author: he mindgamed himself, no commitment)
   GUESS_FOLLOW_CHANCE: 0.65, // round a loop he bets on the side the survivor runs to; else he double-thinks the other way
   WG_NEAR: 1.6, // tiles: a survivor this close to a window, a wall between them, makes the window 50/50 (medium/hard)
   HUNTER_VAULT_AVOID: 6, // tiles a window vault costs him extra in a chase: he goes round unless that is far longer
