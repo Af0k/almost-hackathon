@@ -705,3 +705,10 @@ test('backing off while lighting his face: medium/hard lunge in time and the blo
     assert.equal(first, want, `${difficulty} seed ${seed}`);
   }
 });
+
+test('flashlight progress decays slowly when the beam slips off, not reset', () => {
+  const g = lamp(mk()); place(g, 13.5, 25.5);
+  run2(g, F, 0.6); const t = g.flashT;
+  run2(g, idle, 0.2); assert.ok(g.flashT > 0.3 && g.flashT < t, `decayed to ${g.flashT}`);
+  run2(g, F, 0.75); assert.equal(events(g, 'blind').length, 1, 'kept progress: blind sooner than a fresh 1 s');
+});

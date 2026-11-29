@@ -1075,3 +1075,16 @@ test('blind he still vaults a window and breaks a pallet on his way (not a statu
     assert.ok(ev.some((e) => e.type === 'palletBreak'), `skill ${skill}: breaks the pallet`);
   }
 });
+
+test('blind: the white screen fades, so late in the blindness medium/hard see a still survivor again; early not', () => {
+  for (const skill of [1, 2]) {
+    const early = mk(blindRoom, 3.5, 3.5, 7.5, 3.5); early.h.blindSkill = skill; early.h.dir = early.h.face = { x: 1, y: 0 }; early.h.recoverUntil = Infinity;
+    blindHunter(early.h, early.world.map, { x: 3.5, y: 1.5 }, 0, 2.5, () => 0.2); early.h.blindGoal = { x: 3.5, y: 1.5 };
+    run(early.h, early.world, 0, 0.3);
+    assert.ok(early.h.y < 3.4, `skill ${skill}: early, no sight: y ${early.h.y}`);
+    const late = mk(blindRoom, 3.5, 3.5, 7.5, 3.5); late.h.blindSkill = skill; late.h.dir = late.h.face = { x: 1, y: 0 }; late.h.recoverUntil = Infinity;
+    blindHunter(late.h, late.world.map, { x: 3.5, y: 1.5 }, 0, 2.5, () => 0.2); late.h.blindGoal = { x: 3.5, y: 1.5 };
+    run(late.h, late.world, 2.0, 0.3);
+    assert.deepEqual(late.h.blindGoal, { x: 7.5, y: 3.5 }, `skill ${skill}: late, sees him`);
+  }
+});

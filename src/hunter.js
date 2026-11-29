@@ -255,7 +255,7 @@ const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAG
 
 // Flashlight hit: until `until` he gropes blind (DBD), toward where the survivor runs or a random way, then searches where they were.
 export function blindHunter(h, map, from, now, until, rng = Math.random) {
-  h.blindUntil = until; h.trick = null; h.blindSwung = false; h.blindEarAt = -Infinity; // only blinds: a break or a lunge under way goes on
+  h.blindUntil = until; h.trick = null; h.blindSwung = false; h.blindEarAt = -Infinity; h.blindFrom = now; // only blinds: a break or a lunge under way goes on
   const c = CONFIG.BLIND_TOWARD_CHANCE[h.blindSkill ?? 2], r = rng(), a = (r - c) / (1 - c) * 2 * Math.PI; // one roll: the rest of it is the random heading
   h.blindGoal = r < c ? aimPoint(h, from, map) : { x: h.x + 3 * Math.cos(a), y: h.y + 3 * Math.sin(a) };
   if (h.state === 'chase') { h.lastSeen = { x: from.x, y: from.y }; h.lastSeenDir = null; startSearch(h, map, until); }
@@ -327,9 +327,11 @@ function update(h, world, now, dt, rng) {
     if (heard) { h.blindGoal = { x: heard.x, y: heard.y }; h.lastSeen = { x: heard.x, y: heard.y }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
     const steps = now >= (h.blindEarAt ?? -Infinity) && !real.locker && Math.hypot(real.vx ?? 0, real.vy ?? 0) > 0.1 && dist(h, real) <= CONFIG.BLIND_HEAR_STEPS[k]; // quiet steps nearby, read now and then
     let ear = null;
-    if (steps) {
-      const e = CONFIG.BLIND_HEAR_ERROR; ear = { x: real.x + (rng() - 0.5) * 2 * e, y: real.y + (rng() - 0.5) * 2 * e }; // only roughly where
-      h.blindEarAt = now + CONFIG.BLIND_HEAR_EVERY; h.blindGoal = ear;
+    if (steps) { const e = CONFIG.BLIND_HEAR_ERROR; ear = { x: real.x + (rng() - 0.5) * 2 * e, y: real.y + (rng() - 0.5) * 2 * e }; h.blindEarAt = now + CONFIG.BLIND_HEAR_EVERY; } // only roughly where
+    const fade = Math.min(1, (now - (h.blindFrom ?? now)) / Math.max(1e-9, h.blindUntil - (h.blindFrom ?? now))); // the white screen clears toward the end
+    if (CONFIG.BLIND_USES_EARS[k] && canSee(h, real, map) && dist(h, real) <= CONFIG.VIEW_RANGE * fade * fade) ear = { x: real.x, y: real.y }; // a dim picture already: medium/hard make use of it
+    if (ear) {
+      h.blindGoal = ear;
       if (!h.lastSeen || dist(h.lastSeen, ear) > 1) { h.lastSeen = { ...ear }; h.lastSeenDir = null; startSearch(h, map, h.blindUntil); }
     }
     const at = ear ?? heard, d = at && dist(h, at);

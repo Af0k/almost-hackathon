@@ -155,7 +155,8 @@ function flashlight(s, input, dt) {
   const lit = on && hunterPresent(s) && d <= CONFIG.FLASH_RANGE && // chain: also while he is blind
     (d < 1e-9 || (((h.x - sv.x) * dir.x + (h.y - sv.y) * dir.y) / d >= Math.cos(flashHalf(s) * Math.PI / 180) &&
       ((sv.x - h.x) * f.x + (sv.y - h.y) * f.y) / d >= Math.cos(CONFIG.FLASH_FACE_HALF_ANGLE_DEG * Math.PI / 180))) && hasLineOfSight(s.map, sv, h); // in the beam and looking at you: his face
-  if (!lit) { s.flashT = 0; return; }
+  s.flashLit = lit;
+  if (!lit) { s.flashT = Math.max(0, s.flashT - CONFIG.FLASH_DECAY * dt); return; } // slipped off: progress fades slowly
   if (s.flashT < CONFIG.LOOK_AWAY_AFTER && s.flashT + dt >= CONFIG.LOOK_AWAY_AFTER && !(h.vault || h.breaking || h.breakUntil !== null || s.now < h.stunUntil) && s.rng() < CONFIG.LOOK_AWAY_CHANCE[h.blindSkill ?? 2]) h.lookAwayUntil = s.now + CONFIG.LOOK_AWAY_TIME; // he turns his face from the light, unless his head is locked: vault, pallet stun, breaking (DBD: that is when you blind)
   s.flashT += dt; it.charges -= dt;
   if (s.flashT >= CONFIG.FLASH_BLIND_AFTER - 1e-6) {
@@ -275,7 +276,7 @@ function levers(s, input, dt) {
 const grab = (s) => { if (s.tutorial) return; s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
-  const world = { lit: s.flashT > 0, map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
+  const world = { lit: !!s.flashLit, map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
