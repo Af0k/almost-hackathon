@@ -1355,3 +1355,24 @@ test('medium/hard judge whether the survivor makes the pallet: a blow (lunge tip
   assert.equal(go(1.5), 'respect');
   assert.equal(go(7.1, 0), "respect", "easy does not judge");
 }));
+
+test('window lunge at a survivor vaulting toward him: timed with the reach the blow really has (over the sill only while the window is between them), no miss (author)', instant(() => {
+  const rows = ['#######', '#..#..#', '#..#..#', '#..#..#', '#..W..#', '#..#..#', '#.....#', '#######'];
+  const res = [];
+  for (const [hx, hy] of [[1.5, 1.5], [2.5, 1.5], [1.5, 2.2], [2.2, 1.2]]) {
+    const { h, world } = mk(rows, hx, hy, 4.5, 4.5), s = world.survivor; chaseAt(h, s); h.tricks = { plain: 1 };
+    Object.assign(h, { vx: 0, vy: CONFIG.HUNTER_SPEED, dir: { x: 0, y: 1 }, face: { x: 0, y: 1 } });
+    s.vault = { from: { x: 4.5, y: 4.5 }, sill: { x: 3.5, y: 4.5 }, to: { x: 2.5, y: 4.5 }, start: 0, sillAt: 1 / CONFIG.SURVIVOR_SPEED, until: 1 / CONFIG.SURVIVOR_SPEED + CONFIG.VAULT_TIME_FAST, key: '3,4', kind: 'fast' };
+    let out = 'none';
+    for (let now = 0; now < 1.6 && out === 'none'; now += 0.05) {
+      const v = s.vault;
+      if (v && now >= v.until) { Object.assign(s, v.to); s.vault = null; }
+      else if (v) { const [a, b, u] = now < v.sillAt ? [v.from, v.sill, (now - v.start) / (v.sillAt - v.start)] : [v.sill, v.to, (now - v.sillAt) / (v.until - v.sillAt)]; s.x = a.x + (b.x - a.x) * u; s.y = a.y + (b.y - a.y) * u; }
+      if (!s.vault) { s.y = Math.min(6.5, s.y + CONFIG.SURVIVOR_SPEED * 0.05); s.vx = 0; s.vy = CONFIG.SURVIVOR_SPEED; } // landed: runs down
+      const e = updateHunter(h, world, now, 0.05, () => 0.99).find((e) => e.type === 'hit' || e.type === 'miss');
+      if (e) out = e.type;
+    }
+    res.push(out);
+  }
+  assert.ok(!res.includes("miss"), JSON.stringify(res));
+}));
