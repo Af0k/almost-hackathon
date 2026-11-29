@@ -10,7 +10,7 @@ const NOISE_KEEP = 10;
 
 export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'hard' }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
-    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
+    hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, powered: false, collapseUntil: null, gates: map.gates.map((x) => ({ ...x, progress: 0, open: false })),
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity, lastLockerNoiseAt: -Infinity,
     exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
   s.hunterAt = 0;
@@ -71,8 +71,8 @@ export function applyRunResult(s, genId, r) {
     if (g.stage < CONFIG.GEN_STAGES) setTask(s, g, pickTask(s, g.stage + 1, g.task.id));
     else {
       g.fixed = true;
-      if (!s.exitOpen && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
-        s.exitOpen = true;
+      if (!s.powered && s.gens.filter((x) => x.fixed).length >= CONFIG.GENS_REQUIRED) {
+        power(s);
         if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); }
       }
     }
@@ -88,12 +88,14 @@ export function answerQuiz(s, correct) {
   if (correct) s.events.push({ type: 'quizOk' }); else failNoise(s);
 }
 
+const power = (s) => { s.powered = true; s.events.push({ type: 'powered' }); };
+
 const setTask = (s, g, task) => { g.task = task; g.code = task.buggy; };
 
 // a hit only starts the regression; the first stage is lost at the first countdown
 export function breakGenerator(s, genId) {
   const g = s.gens.find((g) => g.id === genId);
-  if (s.exitOpen || g.stage < 1 || g.stage >= CONFIG.GEN_STAGES || g.regressing || g.breaks >= CONFIG.MAX_BREAKS) return;
+  if (s.powered || g.stage < 1 || g.stage >= CONFIG.GEN_STAGES || g.regressing || g.breaks >= CONFIG.MAX_BREAKS) return;
   g.regressing = true; g.breaks++; g.regressAt = s.now + CONFIG.REGRESS_INTERVAL;
 }
 
@@ -182,6 +184,7 @@ export function step(s, input, dt) {
   if (L?.fast && L.start === s.now) L.quiet = hush(s);
   if (L?.fast && L.start === s.now && !L.quiet && emitNoise(s, s.survivor, 0, Infinity, 'lastLockerNoiseAt') && L.phase === 'enter') s.noises.at(-1).lockerId = L.id; // loud: the exact spot, like a fast vault; out: no locker to open
   if (input.vault && !L && !s.survivor.vault && !s.survivor.drop && dropPallet(s)) input = { ...input, vault: false }; // a standing pallet wins over a window
+  levers(s, input, dt);
   updateSurvivor(s.survivor, input, s.map, s.windows, s.now, dt);
   updateScratches(s, dt);
   if (!s.survivor.running) s.exhaustLeft = Math.max(0, s.exhaustLeft - dt); // frozen while running
@@ -212,13 +215,27 @@ export function step(s, input, dt) {
 
   const sv = s.survivor;
   if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase !== 'in' && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in or out
-  if (s.status === 'playing' && s.exitOpen && s.map.gates.some((g) => Math.floor(sv.x) === Math.floor(g.lever.x) && Math.floor(sv.y) === Math.floor(g.lever.y))) s.status = 'won'; // shortcut: the lever tile wins until the gates work
+  if (s.status === 'playing' && s.gates.some((g) => g.open && Math.floor(sv.x) === Math.floor(g.x) && Math.floor(sv.y) === Math.floor(g.y))) s.status = 'won';
+  if (s.status === 'playing' && s.collapseUntil !== null && s.now >= s.collapseUntil - 1e-9) s.status = 'lost';
+}
+
+// E held still at a powered gate's lever opens it; the first open gate starts the End Game Collapse
+function levers(s, input, dt) {
+  const sv = s.survivor;
+  const g = s.powered && input.interact && !input.dx && !input.dy && !sv.vault && !sv.drop && !sv.locker && !sv.action &&
+    s.gates.find((q) => !q.open && q.lever && Math.hypot(q.lever.x - sv.x, q.lever.y - sv.y) <= CONFIG.CHEST_REACH);
+  sv.lever = g ? g.id : null;
+  if (!g || (g.progress += dt) < CONFIG.GATE_OPEN_TIME - 1e-6) return;
+  g.open = true; s.map.tiles[Math.floor(g.y)][Math.floor(g.x)] = '.'; sv.lever = null;
+  s.events.push({ type: 'gateOpen' });
+  emitNoise(s, g.lever, 0, Infinity, 'lastGateNoiseAt'); // a loud siren: the hunter hears the exact spot
+  s.collapseUntil ??= s.now + CONFIG.ENDGAME_TIME;
 }
 
 const grab = (s) => { s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
-  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, exitOpen: s.exitOpen, blood: s.blood, scratches: s.scratches };
+  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
@@ -244,7 +261,7 @@ function teammates(s, input, dt) {
   s.teamChase += dt;
   if (s.teamChase < CONFIG.TEAM_STAGE_TIME) return;
   s.teamChase -= CONFIG.TEAM_STAGE_TIME;
-  const c = s.exitOpen ? [] : s.gens.filter((g) => g.stage < CONFIG.GEN_STAGES - 1 && g.id !== input.editorGenId);
+  const c = s.powered ? [] : s.gens.filter((g) => g.stage < CONFIG.GEN_STAGES - 1 && g.id !== input.editorGenId);
   if (!c.length) return;
   const g = c[Math.floor(s.rng() * c.length)];
   g.stage++; g.regressing = false; setTask(s, g, pickTask(s, g.stage + 1, g.task.id));

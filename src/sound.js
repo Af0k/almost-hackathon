@@ -2,7 +2,7 @@ import { CONFIG } from './config.js';
 import { hunterPresent } from './game.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const MAP = { failBang: 'failBang', quizOk: 'quizOk', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', miss: 'miss', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak', palletKick: 'palletKick', lockerCreak: 'creak', grab: 'hit' };
+const MAP = { failBang: 'failBang', quizOk: 'quizOk', moan: 'moan', hit: 'hit', hitWindow: 'hitWindow', swing: 'swing', miss: 'miss', hunterVault: 'hunterVault', stage: 'stage', teamStage: 'stage', chest: 'chest', heal: 'heal', pickup: 'pickup', blind: 'blind', palletDrop: 'palletDrop', palletStun: 'palletStun', palletBreak: 'palletBreak', palletKick: 'palletKick', lockerCreak: 'creak', grab: 'hit', powered: 'powered', gateOpen: 'siren' };
 
 const CHASE_PULSE = 0.45; // s between chase-music pulses
 

@@ -61,6 +61,8 @@ export const CONFIG = {
   WINDOW_VAULT_WINDOW: 60,
   WINDOW_LOCK_TIME: 30,
   GENS_REQUIRED: 3,
+  GATE_OPEN_TIME: 10, // s of E held at a gate's lever; progress is kept when let go
+  ENDGAME_TIME: 120, // End Game Collapse: from the first opened gate, then lost
   MAX_HITS: 2,
   RUN_LOCK: 3,
   RUN_LOCK_TECH: 4.5,

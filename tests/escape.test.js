@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { parseMap } from '../src/map.js';
+import { MAP_ROWS } from '../src/map-data.js';
+import { CONFIG } from '../src/config.js';
+import { createGame, step, applyRunResult } from '../src/game.js';
+
+const ok = { passed: 1, total: 1, error: null, timeout: false };
+const idle = { dx: 0, dy: 0, run: false, vault: false, interact: false, editorGenId: null };
+const E = { ...idle, interact: true };
+const mk = (o = {}) => { const g = createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5, ...o }); g.hunter.stunUntil = Infinity; return g; }; // present (he keeps noises) but frozen
+const run = (g, t, input = idle) => { for (let i = 0; i < Math.round(t / 0.05); i++) step(g, input, 0.05); };
+const fix = (g, n) => g.gens.slice(0, n).forEach((x) => { for (let k = 0; k < CONFIG.GEN_STAGES; k++) applyRunResult(g, x.id, ok); });
+const at = (g, p) => Object.assign(g.survivor, { x: p.x, y: p.y });
+
+test('gate: the lever does nothing unpowered; held 10 s (progress kept) it opens loudly and starts the collapse', () => {
+  const g = mk(), x = g.gates[0];
+  at(g, x.lever);
+  run(g, 1, E); assert.equal(x.progress, 0);
+  fix(g, CONFIG.GENS_REQUIRED); assert.equal(g.powered, true);
+  run(g, 4, E); run(g, 1); assert.ok(Math.abs(x.progress - 4) < 1e-6, 'kept after letting go');
+  run(g, CONFIG.GATE_OPEN_TIME - 4 - 0.1, E); assert.equal(x.open, false);
+  run(g, 0.15, E);
+  assert.equal(x.open, true);
+  assert.equal(g.map.tiles[Math.floor(x.y)][Math.floor(x.x)], '.');
+  assert.ok(g.events.some((e) => e.type === 'gateOpen'));
+  assert.ok(g.noises.some((n) => n.radius === Infinity && n.x === x.lever.x && n.y === x.lever.y), 'exact spot');
+  assert.ok(Math.abs(g.collapseUntil - (g.now + CONFIG.ENDGAME_TIME)) < 0.06);
+  at(g, x); step(g, idle, 0.05);
+  assert.equal(g.status, 'won');
+});
+
+test('gate: when the collapse runs out the survivor loses', () => {
+  const g = mk(); fix(g, CONFIG.GENS_REQUIRED); at(g, g.gates[1].lever);
+  run(g, CONFIG.GATE_OPEN_TIME + 0.1, E);
+  assert.equal(g.gates[1].open, true);
+  run(g, CONFIG.ENDGAME_TIME - 1); assert.equal(g.status, 'playing');
+  run(g, 1.1); assert.equal(g.status, 'lost');
+});
+
+test('gate: walking or a closed gate does not count', () => {
+  const g = mk(); fix(g, CONFIG.GENS_REQUIRED); at(g, g.gates[0].lever);
+  run(g, 2, { ...E, dx: 0.0001 }); assert.equal(g.gates[0].progress, 0);
+  at(g, g.gates[0]); step(g, idle, 0.05); assert.equal(g.status, 'playing');
+});

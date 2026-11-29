@@ -10,7 +10,7 @@ const rng = () => 0.5;
 const surv = (x, y) => ({ x, y, hits: 0, hasteUntil: 0, vault: null, running: false });
 const mk = (rows, hx, hy, sx = 99, sy = 99, extra = {}) => {
   const map = parseMap(rows);
-  return { map, h: createHunter({ x: hx, y: hy }), world: { map, survivor: surv(sx, sy), gens: [], noises: [], exitOpen: false, ...extra } };
+  return { map, h: createHunter({ x: hx, y: hy }), world: { map, survivor: surv(sx, sy), gens: [], noises: [], powered: false, ...extra } };
 };
 // steps dt until secs elapsed; collects events with their time
 function run(h, world, t0, secs, dt = 0.05, each) {
@@ -185,12 +185,12 @@ const gmap = ['#######', '#.....#', '#..G..#', '#.....#', '#######'];
 test('breaking: stage 1–2 known gen -> break event after 1.8 s; blocked at stage 0/3, regressing, max breaks, exit open', () => {
   const cases = [[1, 0, false, false, true], [2, 0, false, false, true], [0, 0, false, false, false], [3, 0, false, false, false],
     [2, 0, true, false, false], [2, 2, false, false, false], [2, 0, false, true, false]];
-  for (const [stage, breaks, regressing, exitOpen, expected] of cases) {
-    const { h, world } = mk(gmap, 1.5, 1.5, 99, 99, { exitOpen });
+  for (const [stage, breaks, regressing, powered, expected] of cases) {
+    const { h, world } = mk(gmap, 1.5, 1.5, 99, 99, { powered });
     world.gens = [{ id: 'g0', x: 3.5, y: 2.5, stage, fixed: stage === 3, breaks, regressing }];
     const { ev } = run(h, world, 0, 6);
     const b = ev.filter((e) => e.type === 'break');
-    assert.equal(b.length > 0, expected, JSON.stringify([stage, breaks, regressing, exitOpen]));
+    assert.equal(b.length > 0, expected, JSON.stringify([stage, breaks, regressing, powered]));
     if (expected) { assert.equal(b[0].genId, 'g0'); assert.ok(h.knownGens.has('g0')); }
   }
 });

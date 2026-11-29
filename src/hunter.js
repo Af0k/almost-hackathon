@@ -246,7 +246,7 @@ function startSearch(h, map, now, fromHere = false) { // fromHere: he already ra
   h.search = { points, until: now + CONFIG.SEARCH_TIME, lookUntil: null, opened: new Set() };
 }
 
-const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAGES && !g.regressing && g.breaks < CONFIG.MAX_BREAKS && !world.exitOpen && h.knownGens.has(g.id);
+const canBreak = (h, g, world) => g && g.stage >= 1 && g.stage < CONFIG.GEN_STAGES && !g.regressing && g.breaks < CONFIG.MAX_BREAKS && !world.powered && h.knownGens.has(g.id);
 
 // Flashlight hit: stand still until `until`, forget the survivor and search where they were.
 export function blindHunter(h, map, from, now, until) {

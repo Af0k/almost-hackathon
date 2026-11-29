@@ -26,6 +26,8 @@ const SOUNDS = {
   lockerSlow: [['sawtooth', 260, 380, 0, 0.5, 0.06], ['sawtooth', 380, 250, 0.45, 0.45, 0.05], ['square', 140, 90, 0.9, 0.08, 0.1]], // a slow, quiet creak, then a soft click
   lockerLoud: [['sawtooth', 420, 300, 0, 0.12, 0.25], ['square', 160, 70, 0.1, 0.2, 0.6], ['noise', 1200, 300, 0.1, 0.25, 0.9], ['sine', 90, 40, 0.1, 0.3, 0.8]], // a short creak and a slam
   creak: [['sawtooth', 320, 520, 0, 0.5, 0.25], ['sawtooth', 480, 300, 0.4, 0.5, 0.2]], // the hunter pulls a locker door
+  powered: [['square', 110, 110, 0, 0.6, 0.3], ['sine', 220, 220, 0, 0.6, 0.4]], // the gates get power: a low hum switches on
+  siren: [['sawtooth', 500, 900, 0, 0.6, 0.35], ['sawtooth', 900, 500, 0.6, 0.6, 0.35], ['sawtooth', 500, 900, 1.2, 0.6, 0.35]], // a gate opens: the whole map hears it
   blind: [['sawtooth', 1200, 300, 0, 0.35, 0.3]],
   failBang: [['noise', 2500, 150, 0, 0.5, 1], ['sine', 75, 30, 0, 0.6, 1], ['square', 400, 80, 0, 0.12, 0.5], ['noise', 4000, 2000, 0.08, 0.15, 0.4]],
 };

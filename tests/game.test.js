@@ -19,14 +19,12 @@ test('start: every gen at stage 0 with a level-1 task', () => {
   assert.ok(g.gens.every((x) => x.stage === 0 && x.task.level === 1 && !x.regressing && x.code === x.task.buggy));
 });
 
-test('success fixes silently; third opens exit; standing on E wins', () => {
+test('success fixes silently; third powers the gates', () => {
   const g = mk();
   for (let i = 0; i < 3; i++) for (let k = 0; k < 3; k++) applyRunResult(g, g.gens[i].id, ok);
   assert.equal(g.noises.length, 0);
-  assert.equal(g.exitOpen, true);
-  g.survivor.x = map.gates[0].lever.x; g.survivor.y = map.gates[0].lever.y;
-  step(g, idle, 0.05);
-  assert.equal(g.status, 'won');
+  assert.equal(g.powered, true);
+  assert.ok(g.events.some((e) => e.type === 'powered'));
 });
 
 test('fail: noise, lock 3 s, dedup 1 s', () => {
@@ -91,7 +89,7 @@ test('fixed gen, open exit and a 3rd hit are never broken', () => {
   const g = mk();
   for (let k = 0; k < 3; k++) applyRunResult(g, 'g0', ok);
   breakGenerator(g, 'g0'); assert.equal(g.gens[0].breaks, 0); assert.equal(g.gens[0].fixed, true);
-  const h = mk(); applyRunResult(h, 'g0', ok); h.exitOpen = true;
+  const h = mk(); applyRunResult(h, 'g0', ok); h.powered = true;
   breakGenerator(h, 'g0'); assert.equal(h.gens[0].breaks, 0);
   const m = mk(); applyRunResult(m, 'g0', ok); const gen = m.gens[0];
   for (let i = 0; i < 3; i++) { breakGenerator(m, 'g0'); gen.regressing = false; }
@@ -439,7 +437,7 @@ test('Мороз по шкірі: facing within 30 deg and 24 tiles, through wal
 
 test('Адреналін: exit opening heals and hastes even while exhausted, no new exhaustion', () => {
   const g = mk({ perks: ['adrenaline'] }); g.survivor.hits = 1; g.exhaustLeft = 999;
-  fixAll(g); assert.equal(g.exitOpen, true); assert.equal(g.survivor.hits, 0);
+  fixAll(g); assert.equal(g.powered, true); assert.equal(g.survivor.hits, 0);
   assert.equal(g.survivor.hasteUntil, g.now + CONFIG.PERK_HASTE_TIME); assert.equal(g.exhaustLeft, 999);
   const n = mk({ perks: [] }); n.survivor.hits = 1; fixAll(n); assert.equal(n.survivor.hits, 1);
 });
@@ -464,7 +462,7 @@ test("Рев'ю коду: quiz lasts 4 s longer", () => {
 test('Адреналін fires once, when the exit opens, not again for extra generators', () => {
   const g = mk({ perks: ['adrenaline'] });
   const fix = (x) => { for (let k = 0; k < 3; k++) applyRunResult(g, x.id, ok); };
-  g.gens.slice(0, CONFIG.GENS_REQUIRED).forEach(fix); assert.equal(g.exitOpen, true);
+  g.gens.slice(0, CONFIG.GENS_REQUIRED).forEach(fix); assert.equal(g.powered, true);
   g.survivor.hits = 1; fix(g.gens[CONFIG.GENS_REQUIRED]);
   assert.equal(g.survivor.hits, 1, 'no second heal');
 });
