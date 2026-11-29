@@ -580,6 +580,17 @@ test('impatience: each side switch at the pallet re-rolls, pressure likelier per
   assert.equal(go(CONFIG.PALLET_PRESSURE_CHANCE + CONFIG.PALLET_IMPATIENCE + 0.01), 'respect');
 }));
 
+test('pressureBonus (easy) makes pressure likelier at a standing pallet', () => {
+  const go = (bonus) => {
+    const { h, world } = mk(['####################', '#.........P........#', '####################'], 6.5, 1.5, 11.5, 1.5);
+    chaseAt(h, world.survivor); h.pressureBonus = bonus;
+    updateHunter(h, world, 0, 0.05, () => CONFIG.PALLET_PRESSURE_CHANCE + 0.1);
+    return h.palletRoll.kind;
+  };
+  assert.equal(go(0), 'respect');
+  assert.equal(go(0.15), 'pressure');
+});
+
 test('hit over a dropped pallet: in lunge range he swings across it instead of walking around', () => {
   const { h, world } = mk(['#########', '#.......#', '#...D...#', '#.......#', '#########'], 4.5, 1.5, 4.5, 3.1);
   h.dir = h.face = { x: 0, y: 1 };
