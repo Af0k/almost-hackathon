@@ -239,9 +239,9 @@ test('fast vault pulls a far hunter to the exact spot', () => {
 test('hunter lunging at a mid-vault survivor hits', () => {
   const g = mk({ map: vaultMap, rng: () => 0.5 });
   g.survivor.x = 3.5; g.survivor.y = 1.7;
-  g.hunter.x = 3.5; g.hunter.y = 3.4; g.hunter.dir = g.hunter.face = { x: 0, y: -1 }; g.hunter.stunUntil = 1.15; // idle (recovering) until the survivor is going through the window (past VAULT_HOLD at the sill)
+  g.hunter.x = 3.5; g.hunter.y = 3.4; g.hunter.dir = g.hunter.face = { x: 0, y: -1 }; g.hunter.stunUntil = 0.8; // idle (recovering) until the survivor is mid-window
   step(g, { ...idle, vault: true }, 0.05); // slow vault, 1.5 s
-  while (g.now < 1.1 - 1e-9) step(g, idle, 0.05);
+  while (g.now < 0.75) step(g, idle, 0.05);
   assert.equal(g.survivor.hits, 0);
   assert.equal(Math.floor(g.survivor.y), 2); // on the window tile
   for (let i = 0; i < 10 && !g.survivor.hits; i++) step(g, idle, 0.05);

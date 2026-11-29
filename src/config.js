@@ -20,7 +20,6 @@ export const CONFIG = {
   HIT_RECOVERY: 2.7,
   MISS_RECOVERY: 1.5,
   RECOVERY_SPEED_MULT: 0.25,
-  VAULT_HOLD: 0.5, // share of a vault (window or pallet) the body stays at the near sill before it goes through: the time it can be hit from behind (author: DBD hitbox)
   VAULT_TIME_FAST: 0.5,
   VAULT_TIME_MEDIUM: 0.9,
   VAULT_TIME_SLOW: 1.5,
