@@ -588,3 +588,8 @@ test('medium: hard speed and spawn, plain tricks only, never bait; reaction by d
   assert.equal(hd.hunter.tricks, undefined); assert.equal(m.hunter.guessChance, 0); assert.equal(e.hunter.guessChance, 0); assert.equal(hd.hunter.guessChance ?? CONFIG.GUESS_VAULT_CHANCE, CONFIG.GUESS_VAULT_CHANCE); assert.equal(hd.hunter.baitChance ?? CONFIG.PALLET_BAIT_CHANCE, CONFIG.PALLET_BAIT_CHANCE);
   assert.equal(e.hunter.reaction, CONFIG.EASY_HUNTER_REACTION); assert.equal(m.hunter.reaction, CONFIG.MEDIUM_HUNTER_REACTION); assert.equal(hd.hunter.reaction ?? CONFIG.HUNTER_REACTION, CONFIG.HUNTER_REACTION);
 });
+
+test('every real task names its bug kind', async () => {
+  const { TASKS } = await import('../data/tasks.js');
+  for (const t of TASKS) assert.ok(t.bugKind?.length > 3, t.id);
+});
