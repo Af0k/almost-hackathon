@@ -254,11 +254,23 @@ const over = (map, a, b, ch) => { // the centre of a ch tile between a and b, or
   return null;
 };
 
-function stepToward(h, map, t, speed, dt, accel = CONFIG.HUNTER_SPEED / CONFIG.HUNTER_ACCEL_TIME) {
+// on foot (no accel given) he moves like the survivor, only quicker to speed up (author: he was on ice; at least as nimble as the survivor):
+// the heading follows the goal at once, a sharp turn cuts the speed by (1 + cos) / 2, then back up in HUNTER_ACCEL_TIME.
+// A lunge (accel given) steers its velocity by that acceleration: a committed blow
+function stepToward(h, map, t, speed, dt, accel) {
   const d = dist(h, t), from = { x: h.x, y: h.y };
-  const ex = (d ? ((t.x - h.x) / d) * speed : 0) - h.pvx, ey = (d ? ((t.y - h.y) / d) * speed : 0) - h.pvy, el = Math.hypot(ex, ey);
-  const k = el ? Math.min(1, accel * dt / el) : 0;
-  const vx = h.pvx + ex * k, vy = h.pvy + ey * k;
+  let vx, vy;
+  if (accel === undefined) {
+    const ux = d ? (t.x - h.x) / d : 0, uy = d ? (t.y - h.y) / d : 0, pv = Math.hypot(h.pvx, h.pvy);
+    const ps = pv < 1e-6 ? 0 : h.spd ?? pv, pd = h.mdir ?? (pv > 1e-6 ? { x: h.pvx / pv, y: h.pvy / pv } : { x: ux, y: uy }); // the speed he means, as the survivor's: a wall he slides along does not cut it
+    const base = ps * (1 + pd.x * ux + pd.y * uy) / 2;
+    const v = base < speed ? Math.min(speed, base + CONFIG.HUNTER_SPEED / CONFIG.HUNTER_ACCEL_TIME * dt) : Math.max(speed, base - CONFIG.HUNTER_SPEED / CONFIG.SURVIVOR_STOP_TIME * dt);
+    vx = ux * v; vy = uy * v; h.spd = v; if (d) h.mdir = { x: ux, y: uy };
+  } else {
+    const ex = (d ? ((t.x - h.x) / d) * speed : 0) - h.pvx, ey = (d ? ((t.y - h.y) / d) * speed : 0) - h.pvy, el = Math.hypot(ex, ey);
+    const k = el ? Math.min(1, accel * dt / el) : 0;
+    vx = h.pvx + ex * k; vy = h.pvy + ey * k; h.spd = Math.hypot(vx, vy); h.mdir = h.spd > 1e-9 ? { x: vx / h.spd, y: vy / h.spd } : h.mdir;
+  }
   const snap = d <= Math.hypot(vx, vy) * dt;
   if (snap) { h.x = t.x; h.y = t.y; }
   else Object.assign(h, moveWithCollision(map, h, vx * dt, vy * dt, CONFIG.ENTITY_RADIUS));
@@ -594,7 +606,7 @@ function update(h, world, now, dt, rng) {
     const pr = (h.blindSkill ?? 2) >= 1 && !wg && !gv && ps && !s.vault && Math.hypot(s.vx ?? 0, s.vy ?? 0) <= 0.5 && dist(h, ps) > CONFIG.LUNGE_RANGE ? press(h, ps, map, world.windowLocked) : (h.press = null);
     if (pr) { goal = pr; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
-    const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride }; // stride too: no footsteps while he holds
+    const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride, spd: h.spd, mdir: h.mdir }; // stride too: no footsteps while he holds; spd, mdir: a step undone leaves no momentum
     const way = p && findPath(map, h, goal, blocked, hunterCost(map)), detour = !!way && way.length <= CONFIG.PALLET_DETOUR_MAX; // a long way round: he waits at the edge instead, no back-and-forth as the survivor switches sides
     const zone = pr && h.press?.zone, avoid = (x, y) => (detour && blocked(x, y)) || (cut && cut.has(`${x},${y}`)) || (zone && zone.has(`${x},${y}`)); // a live pallet, the faked short side, the survivor's closed side
     const k = p && (isHoriz(map, Math.floor(p.x), Math.floor(p.y)) ? 'x' : 'y');

@@ -97,13 +97,13 @@ test('noise -> investigate to the noise point, then patrol after 4 s; radius res
 
 test('lunge: moves during the attack and hits a standing survivor', () => {
   const { h, world } = mk(hall, 1.5, 1.5, 3.7, 1.5); // 2.2 < 2.5
-  const { ev } = run(h, world, 0, 1.5); // 1.5 s: the recovery creep at 25% speed has ended by then
+  const { ev } = run(h, world, 0, 2); // 2 s: the recovery creep at 25% speed has ended by then (no slide: he drops to it at once)
   const hit = ev.find((e) => e.type === 'hit');
   assert.ok(hit && hit.at <= CONFIG.LUNGE_TIME + 0.05, JSON.stringify(ev));
   assert.ok(h.x > 2.5); // did not stand still
   assert.ok(h.recoverUntil - hit.at > 2.6 && h.recoverUntil - hit.at < 2.8);
   const hx = h.x;
-  const r = run(h, world, 1.5, 1, 0.05);
+  const r = run(h, world, 2, 1, 0.05);
   assert.equal(h.x, hx); assert.equal(r.ev.length, 0);
 });
 
@@ -1323,3 +1323,11 @@ test('just after a double-back he keeps the side he goes round, even if the othe
   assert.ok(go(true) < 0, 'keeps going up round the top');
   assert.ok(go(false) > 0, 'cooldown over: the much shorter way along the bottom');
 }));
+
+test('on foot he turns like the survivor, no sliding on ice: a reversal at full speed heads back at once, speed regained in HUNTER_ACCEL_TIME (author)', () => {
+  const rows = ['#'.repeat(14), '#' + '.'.repeat(12) + '#', '#'.repeat(14)];
+  const o = chasing(mk(rows, 7.5, 1.5, 3.5, 1.5)); Object.assign(o.h, { vx: CONFIG.HUNTER_SPEED, vy: 0, dir: { x: 1, y: 0 }, face: { x: -1, y: 0 }, tricks: { plain: 1 } }); // running east, the survivor behind him
+  const h = o.h, x0 = h.x; tick(o, 0);
+  assert.ok(h.x <= x0, `no slide on past the turn: ${x0} -> ${h.x}`);
+  assert.ok(CONFIG.HUNTER_ACCEL_TIME <= CONFIG.SURVIVOR_ACCEL_TIME);
+});
