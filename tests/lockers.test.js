@@ -182,3 +182,15 @@ test('Тихо й швидко: a fast locker entry is silent, a fast exit withi
   assert.deepEqual(loudCount(['quietVault']), [0, 1]);
   assert.deepEqual(loudCount([]), [1, 1]);
 });
+
+test('render: perk icons with each perk, on cooldown and while exhausted draw without errors', () => {
+  const ctx = new Proxy({ canvas: { width: 960, height: 640 } }, { get: (o, k) => k in o ? o[k] : k === 'createRadialGradient' || k === 'measureText' ? () => ({ addColorStop() {}, width: 10 }) : () => {}, set: (o, k, v) => { o[k] = v; return true; } });
+  const all = ['debugger', 'ironWill', 'technician', 'sprint', 'lightStep', 'quietVault', 'selfHeal', 'spineChill', 'adrenaline', 'treasure', 'codeReview', 'lightFoot', 'pathfinder'];
+  for (const perks of [[], ...all.map((p) => [p]), ['quietVault', 'sprint', 'treasure']]) {
+    const g = createGame({ map: parseMap(MAP_ROWS), tasks: [{ id: 't', buggy: 'b', level: 1 }], rng: () => 0.5, perks });
+    g.now = 5;
+    assert.doesNotThrow(() => render(ctx, g, {}));
+    g.quietVaultAt = 1; g.exhaustLeft = 12;
+    assert.doesNotThrow(() => render(ctx, g, {}));
+  }
+});

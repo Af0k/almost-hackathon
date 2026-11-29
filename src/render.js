@@ -209,6 +209,22 @@ export function drawHunter(ctx, s, reduced, T) {
   });
 }
 
+const PERK_ICON = { debugger: 'Нл', ironWill: 'ЗВ', technician: 'Тх', sprint: 'Сп', lightStep: 'ЛК', quietVault: 'ТШ', selfHeal: 'См', spineChill: 'МШ', adrenaline: 'Ад', treasure: 'ШС', codeReview: 'РК', lightFoot: 'ЛХ', pathfinder: 'Сл' };
+// DBD-style perk icons, bottom-right: on cooldown dimmed with a sector of the time left and its seconds, ready = bright
+function drawPerks(ctx, s, W, H) {
+  [...s.perks].forEach((p, i) => {
+    const cx = W - 30 - i * 50, cy = H - 30, r = 20;
+    const [left, full] = p === 'quietVault' ? [CONFIG.QUIET_VAULT_COOLDOWN - (s.now - s.quietVaultAt), CONFIG.QUIET_VAULT_COOLDOWN]
+      : p === 'sprint' || p === 'lightStep' ? [s.exhaustLeft, CONFIG.EXHAUSTION_TIME] : [0, 1];
+    const cool = left > 0;
+    ctx.fillStyle = cool ? 'rgba(10,12,18,0.85)' : 'rgba(40,34,20,0.9)'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fill();
+    if (cool) { ctx.fillStyle = 'rgba(200,200,200,0.25)'; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * left / full); ctx.closePath(); ctx.fill(); }
+    ctx.lineWidth = 2; ctx.strokeStyle = cool ? '#555' : PALETTE.amber; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
+    ctx.fillStyle = cool ? '#777' : PALETTE.bone; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(PERK_ICON[p] ?? '?', cx, cy + 5);
+    if (cool) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 12px ${FONT}`; ctx.fillText(Math.ceil(left), cx, cy - r - 4); }
+  });
+}
+
 // DBD-style exhaustion badge: ring = time left (amber frozen while running, bone recovering), heart filled red in its lower third
 function drawExhaustion(ctx, s, W) {
   if (s.exhaustLeft <= 0) return;
@@ -439,5 +455,6 @@ export function render(ctx, s, view = {}) {
   ctx.fillText(`Генератори: ${s.gens.filter((g) => g.fixed).length}/${CONFIG.GENS_REQUIRED}`, 12, 24);
   }
   drawExhaustion(ctx, s, canvas.width);
+  if (!view.bare) drawPerks(ctx, s, canvas.width, canvas.height);
   if (s.now - s.teamAt < CONFIG.TEAM_SHOW_TIME) { ctx.fillStyle = PALETTE.bone; ctx.font = `bold 18px ${FONT}`; ctx.textAlign = "center"; ctx.fillText("Хтось полагодив етап генератора", canvas.width / 2, 120); }
 }
