@@ -56,7 +56,7 @@ export function updateSurvivor(s, input, map, ws, now, dt, busy = null) {
       if (!s.vault.pallet) recordSurvivorVault(ws, s.vault.key, now);
       s.vault = null;
     } else {
-      const v = s.vault, [a, b, u] = now < v.sillAt ? [v.from, v.sill, (now - v.start) / (v.sillAt - v.start)] : [v.sill, v.to, (now - v.sillAt) / (v.until - v.sillAt)];
+      const v = s.vault, k = CONFIG.VAULT_HOLD, [a, b, u] = now < v.sillAt ? [v.from, v.sill, (now - v.start) / (v.sillAt - v.start)] : [v.sill, v.to, Math.max(0, ((now - v.sillAt) / (v.until - v.sillAt) - k) / (1 - k))]; // DBD: the body waits at the sill for VAULT_HOLD of the vault, then goes through (same time, a hittable spot)
       s.x = a.x + (b.x - a.x) * u; s.y = a.y + (b.y - a.y) * u;
     }
     return;

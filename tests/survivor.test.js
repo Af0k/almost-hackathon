@@ -145,7 +145,9 @@ test('vault kinds: fast / medium / slow from real speed and angle', () => {
 
 test('mid-vault the survivor is on the window tile', () => {
   const s = createSurvivor({ x: 2.5, y: 1.7 });
-  const now = run(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.75);
+  const early = createSurvivor({ x: 2.5, y: 1.7 }); run(early, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 0.75);
+  assert.ok(early.vault && early.y < 2, `first VAULT_HOLD of it at the sill: y ${early.y}`);
+  const now = run(s, { dx: 0, dy: 0, vault: true }, vmap, createWindowState(), 0, 1.1);
   assert.ok(s.vault);
   assert.equal(Math.floor(s.y), 2);
   assert.equal(Math.floor(s.x), 2);
@@ -288,7 +290,7 @@ test('fast vault from the zone edge: approach at running speed, then exactly VAU
   let now = 0, px = s.x, py = s.y, worst = 0;
   updateSurvivor(s, { dx: 0, dy: 0, vault: true }, vmap, ws, now, 0.02);
   for (now = 0.02; s.vault; now += 0.02) { updateSurvivor(s, { dx: 0, dy: 0 }, vmap, ws, now, 0.02); worst = Math.max(worst, Math.hypot(s.x - px, s.y - py) / 0.02); px = s.x; py = s.y; }
-  assert.ok(worst <= CONFIG.SURVIVOR_SPEED * 1.05, `peak ${worst}`);
+  assert.ok(worst <= 1.55 / (CONFIG.VAULT_TIME_FAST * (1 - CONFIG.VAULT_HOLD)) * 1.05, `peak ${worst}`); // no jump: at most the through-the-window pace after VAULT_HOLD at the sill
 });
 
 test('fast vault pressed at the sill keeps VAULT_TIME_FAST', () => {
