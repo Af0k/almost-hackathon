@@ -1402,3 +1402,14 @@ test('the way round flickers no more: an equal way a row over keeps his side, a 
     assert.ok(Math.hypot(h.x - s.x, h.y - s.y) < 2, `from ${hx},${hy}: stuck at ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
   }
 });
+
+test('the rush reads the vault the survivor can make (author): fast only with a straight run-up at the window, else medium, or a turn and run-up from far enough', async () => {
+  const { vaultSafe } = await import('../src/hunter.js');
+  const w = { x: 5.5, y: 4.5 }, V = CONFIG.SURVIVOR_SPEED, turn = CONFIG.SURVIVOR_STOP_TIME + CONFIG.SURVIVOR_ACCEL_TIME / 2;
+  const at = (d, extra) => ({ x: 5.5 - d, y: 4.5, vx: V, vy: 0, running: true, ...extra });
+  assert.equal(vaultSafe(at(1, { runup: 1 }), w), CONFIG.VAULT_TIME_FAST, 'run-up made: fast');
+  assert.equal(vaultSafe(at(1, { runup: 0 }), w), CONFIG.VAULT_TIME_MEDIUM, 'a dash from 1 tile: medium (a step back costs more)');
+  assert.ok(Math.abs(vaultSafe(at(2.5, { vx: 0, running: false }), w) - (CONFIG.VAULT_TIME_FAST + turn)) < 1e-9, 'standing far enough: a turn and a fast vault');
+  assert.equal(vaultSafe(at(2.5, { vx: -V }), w), CONFIG.VAULT_TIME_FAST + turn, 'running away from far enough: turn round for a fast vault');
+  assert.equal(vaultSafe(at(1, { vx: 0, running: false }), w), CONFIG.VAULT_TIME_MEDIUM, 'standing by the window: medium');
+});

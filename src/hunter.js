@@ -98,7 +98,7 @@ function windowGame(h, s, map, now, rng, locked = () => false) {
   const pS = findPath(map, h, s, blk, hunterCost(map)), pL = findPath(map, h, L, blk, hunterCost(map));
   if (!pS || !pL || Math.abs(pS.length - pL.length) > CONFIG.WG_MARGIN) return null; // one way is clearly shorter: no 50/50 here
   const v = Math.hypot(s.vx ?? 0, s.vy ?? 0), toW = v > 0.5 && ((w.x - s.x) * (s.vx ?? 0) + (w.y - s.y) * (s.vy ?? 0)) / (v * (dist(w, s) || 1)) > Math.SQRT1_2;
-  if (catches(h, s, w, map, vaultSafe(s), WINDOW_HIT(), rng)) { h.wg = { key: w.key, at: now, to: null }; return null; } // he gets him before the vault is over: rush
+  if (catches(h, s, w, map, vaultSafe(s, w), WINDOW_HIT(), rng)) { h.wg = { key: w.key, at: now, to: null }; return null; } // he gets him before the vault is over: rush
   let P = { ...L, [k]: w[k] - side * (1 + CONFIG.WG_SPOT) }; // the movement is pre-fired, not the blow (author): a spot lunge range off the landing; the swing comes when he sees him land
   if (!canWalk(map, L, P, CONFIG.ENTITY_RADIUS)) P = L;
   h.wg = { key: w.key, at: now, to: toW || (v <= 0.5 && rng() < 0.5) ? P : null };
@@ -146,7 +146,7 @@ function guessVault(h, s, map, now, rng) {
   if (!w) return (h.guessKey = null);
   if (h.guessKey === w.key) return null;
   h.guessKey = w.key;
-  if (catches(h, s, w, map, vaultSafe(s), WINDOW_HIT(), rng)) return null; // he won't make the window in time: no guessing, run him down
+  if (catches(h, s, w, map, vaultSafe(s, w), WINDOW_HIT(), rng)) return null; // he won't make the window in time: no guessing, run him down
   if (rng() >= (h.guessChance ?? CONFIG.GUESS_VAULT_CHANCE)) return null;
   const k = isHoriz(map, w.x | 0, w.y | 0) ? 'x' : 'y';
   h.guess = { w, to: { x: w.x, y: w.y, [k]: w[k] - Math.sign(s[k] - w[k]) }, wrongAt: null };
@@ -242,7 +242,15 @@ function catches(h, s, q, map, safeAfter, reach, rng) {
   return tHit * (1 + (rng() * 2 - 1) * CONFIG.CATCH_ERR) < dist(s, q) / CONFIG.SURVIVOR_SPEED + safeAfter;
 }
 const WINDOW_HIT = () => CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH; // a blow over the sill while he vaults
-const vaultSafe = (s) => s.running ? CONFIG.VAULT_TIME_FAST : CONFIG.VAULT_TIME_MEDIUM;
+// the survivor's best vault as a human reads it (author: fast or medium; he can step back for a run-up): fast needs VAULT_FAST_RUNUP run straight at the window
+export function vaultSafe(s, w) {
+  const d = dist(s, w), v = Math.hypot(s.vx ?? 0, s.vy ?? 0), R = CONFIG.VAULT_FAST_RUNUP, V = CONFIG.SURVIVOR_SPEED, turn = CONFIG.SURVIVOR_STOP_TIME + CONFIG.SURVIVOR_ACCEL_TIME / 2;
+  const at = v > 0.1 && ((w.x - s.x) * s.vx + (w.y - s.y) * s.vy) / (v * (d || 1)) >= Math.cos(CONFIG.VAULT_FAST_ANGLE_DEG * Math.PI / 180);
+  if (s.running && at && (s.runup ?? 0) + d >= R) return CONFIG.VAULT_TIME_FAST;
+  const back = Math.max(0, R - d), away = v > 0.1 && !at; // short of a run-up: out and back again; running off already is the way out
+  const later = 2 * back / V + (away ? turn : turn + (back > 0 && at ? turn : 0)) + CONFIG.VAULT_TIME_FAST; // a heading-in survivor turns twice to step back
+  return Math.min(CONFIG.VAULT_TIME_MEDIUM, later);
+}
 
 function livePallet(h, map, s, now, rng) {
   const p = map.pallets.filter((q) => map.tiles[Math.floor(q.y)][Math.floor(q.x)] === 'P' && dist(q, s) <= CONFIG.PALLET_THREAT_RADIUS).sort((a, b) => dist(a, s) - dist(b, s))[0];
