@@ -54,7 +54,7 @@ function pick(html) {
   });
 }
 
-export const showMenu = () => pick(`<h2>Dead By Python</h2><div class="perks"><button data-v="play"><strong>Грати</strong>Матч проти мисливця</button><button data-v="training"><strong>Тренування</strong>Задачі без мисливця й таймерів</button><button data-v="howto"><strong>Як грати</strong>Правила й керування</button></div>`);
+export const showMenu = () => pick(`<h2>Dead By Python</h2><div class="perks"><button data-v="play"><strong>Грати</strong>Матч проти мисливця</button><button data-v="tutorial"><strong>Навчання</strong>Усі механіки крок за кроком на карті, програти не можна</button><button data-v="training"><strong>Тренування</strong>Задачі без мисливця й таймерів</button><button data-v="howto"><strong>Як грати</strong>Правила й керування</button></div>`);
 
 export const chooseDifficulty = () => pick(`<h2>Складність</h2><div class="perks"><button data-v="easy"><strong>Легко</strong>Мисливець повільніший на 8 %, на лупах без хитрощів і з'являється лише за 45 с.</button><button data-v="medium"><strong>Середньо</strong>Звичайна швидкість, з'являється одразу, але передбачуваний: на лупах і біля палет без хитрощів і фінтів.</button><button data-v="hard"><strong>Важко</strong>Розумний мисливець: усі хитрощі й фінти.</button></div><p><button data-v="">Назад</button></p>`);
 
@@ -212,6 +212,29 @@ export function showQuiz(q) {
   });
   el.querySelector("button").focus();
   return { done, setLeft: (sec) => { el.querySelector(".t").textContent = sec; }, cancel: () => el.remove() };
+}
+
+// tutorial panel at the top: step N of M, what to do, skip / exit
+export function showTutor(onSkip, onExit) {
+  const el = document.createElement("div");
+  el.className = "tutor";
+  el.innerHTML = `<p class="tn"></p><p class="tt" role="status"></p><div class="row"><button type="button">Пропустити крок</button><button type="button">Вийти в меню</button></div>`;
+  overlays().append(el);
+  const [skip, exit] = el.querySelectorAll("button");
+  skip.onclick = () => { skip.blur(); onSkip(); };
+  exit.onclick = () => onExit();
+  let last = "";
+  return {
+    set(n, total, text) { const k = n + text; if (k === last) return; last = k; el.querySelector(".tn").textContent = `Крок ${n} з ${total}`; el.querySelector(".tt").textContent = text; },
+    remove: () => el.remove(),
+  };
+}
+
+export function showTutorDone(onMenu) {
+  const el = overlay(`<h2>Навчання пройдено</h2><p>Тепер спробуй справжній матч.</p><div class="row"><button type="button">Меню</button></div>`);
+  const b = el.querySelector("button");
+  b.onclick = () => { el.remove(); onMenu(); };
+  b.focus();
 }
 
 export function showEnd(status, onRestart, onMenu) {

@@ -440,6 +440,7 @@ export function render(ctx, s, view = {}) {
   }
 
   ctx.restore();
+  if (s.mark) { ctx.strokeStyle = PALETTE.amber; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(s.mark.x * T, s.mark.y * T, 0.7 * T, 0, 7); ctx.stroke(); ctx.lineWidth = 1; } // tutorial: the object of the step, through the shadow
   if (s.perks.has('treasure')) for (const c of s.chests) if (!c.opened) { ctx.fillStyle = PALETTE.amber; ctx.beginPath(); ctx.arc(c.x * T, c.y * T, 0.3 * T, 0, 7); ctx.fill(); } // seen through the shadow
   if (s.now < sv.hasteUntil) { ctx.globalAlpha = 0.4; dot('#ffd27a', sv.x - 0.4, sv.y, 0.3); dot('#ffd27a', sv.x - 0.8, sv.y, 0.25); ctx.globalAlpha = 1; }
   const an = !reduced && lockerAnim(s);

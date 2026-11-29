@@ -4,7 +4,8 @@ import { TASKS } from '../data/tasks.js';
 import { QUESTIONS } from '../data/questions.js';
 import { step, createGame, canRun, applyRunResult, answerQuiz, visibleResult, useToolbox, toolText } from './game.js';
 import { createRunner } from './runner.js';
-import { showLoading, showMenu, chooseDifficulty, showTaskList, showHowTo, choosePerks, createEditor, showQuiz, showEnd } from './ui.js';
+import { showLoading, showMenu, chooseDifficulty, showTaskList, showHowTo, choosePerks, createEditor, showQuiz, showEnd, showTutor, showTutorDone } from './ui.js';
+import { createTutorial } from './tutorial.js';
 import { HOWTO } from '../data/howto.js';
 import { fillScene } from './howto-scenes.js';
 import { CONFIG } from './config.js';
@@ -18,6 +19,7 @@ const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
 let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'medium';
+let tutor = null, panel = null; // tutorial: its steps and the top panel
 let training = null, trainSeq = 0, trainEnd; // training: the task open in the editor; trainSeq voids runs started for an earlier opening
 let solved; // training tasks passed, kept across reloads
 try { solved = new Set(JSON.parse(localStorage.getItem('solved') ?? '[]')); } catch { solved = new Set(); }
@@ -84,6 +86,7 @@ async function menu() {
   state = undefined; ctx.clearRect(0, 0, 960, 640); // frame() stops without a match
   for (;;) {
     const c = await showMenu();
+    if (c === 'tutorial') { start('easy', true); return; }
     if (c === 'play') { const d = await chooseDifficulty(); if (d) { start(d); return; } }
     else if (c === 'training') for (let t; (t = await showTaskList(TASKS, solved));) await trainTask(t);
     else await showHowTo(HOWTO, fillScene);
@@ -154,6 +157,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t;
   if (state.status === 'playing') {
     step(state, readInput(), dt);
+    tutorTick();
     sound.tick(state);
     const g = openGen;
     if (g) {
@@ -161,7 +165,8 @@ function frame(t) {
       editor.setRunEnabled(!g.fixed && canRun(state, g.id) && !runner.busy());
       if (g.task !== shownTask) { shownTask = g.task; editor.open(g); } // regressed: new task
     }
-  } else if (!ended) {
+  } else if (tutor) tutorTick();
+  else if (!ended) {
     ended = true; editor.close(); sound.tick(state); // the killing hit still sounds
     showEnd(state.status, () => start(difficulty), menu);
   }
@@ -170,10 +175,22 @@ function frame(t) {
   requestAnimationFrame(frame);
 }
 
-async function start(d) {
-  difficulty = d;
-  perks = await choosePerks(); // every match starts with a fresh pick
-  state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random, difficulty });
+function tutorTick() {
+  const r = tutor.tick(state.events);
+  if (!r.finished) { panel.set(r.n, r.total, r.text); return; }
+  ended = true; leaveTutor(); showTutorDone(menu);
+}
+
+function leaveTutor() {
+  tutor = null; panel?.remove(); panel = null; editor.close();
+  if (shownQuiz) { shownQuiz.h.cancel(); shownQuiz = null; }
+}
+
+async function start(d, tut = false) {
+  if (!tut) difficulty = d;
+  perks = tut ? [] : await choosePerks(); // every match starts with a fresh pick
+  state = createGame({ map: parseMap(MAP_ROWS), tasks: TASKS, questions: QUESTIONS, perks, rng: Math.random, difficulty: d, tutorial: tut });
+  if (tut) { tutor = createTutorial(state); panel = showTutor(() => tutor?.skip(), () => { ended = true; leaveTutor(); menu(); }); }
   openGen = null; ended = false; vaultPressed = false; keys.clear();
   last = performance.now();
   if (!looping) { looping = true; requestAnimationFrame(frame); }

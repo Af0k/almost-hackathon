@@ -8,7 +8,7 @@ import { updateScratches } from './scratches.js';
 
 const NOISE_KEEP = 10;
 
-export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'hard' }) {
+export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'hard', tutorial = false }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, powered: false, collapseUntil: null, gates: map.gates.map((x) => ({ ...x, progress: 0, open: false })),
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity, lastLockerNoiseAt: -Infinity,
@@ -16,6 +16,7 @@ export function createGame({ map, tasks, questions = [], perks = [], rng = Math.
   s.hunterAt = 0;
   if (difficulty === 'easy') { s.hunterAt = CONFIG.EASY_HUNTER_DELAY; s.hunter.speedMult = CONFIG.EASY_SPEED_MULT; s.hunter.tricks = { plain: 1 }; s.hunter.pressureBonus = CONFIG.EASY_PALLET_PRESSURE_BONUS; s.hunter.readBonus = CONFIG.EASY_READ_BONUS; s.hunter.giveUpTime = CONFIG.EASY_CHASE_GIVE_UP; s.hunter.reaction = CONFIG.EASY_HUNTER_REACTION; s.hunter.guessChance = 0; s.hunter.baitChance = 0; } // predictable: no pallet feints either
   if (difficulty === 'medium') { s.hunter.tricks = { plain: 1 }; s.hunter.baitChance = 0; s.hunter.reaction = CONFIG.MEDIUM_HUNTER_REACTION; s.hunter.guessChance = 0; } // predictable, but no debuffs
+  if (tutorial) { s.tutorial = true; s.hunterAt = 0; } // tutorial.js wakes and sleeps him itself
   if (s.perks.has('pathfinder')) s.survivor.walkSpeed *= CONFIG.PATHFINDER_WALK_MULT;
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);
@@ -92,7 +93,7 @@ export function answerQuiz(s, correct) {
   if (correct) s.events.push({ type: 'quizOk' }); else failNoise(s);
 }
 
-const power = (s) => { s.powered = true; s.events.push({ type: 'powered' }); if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); } }; // gens done or the hatch shut: Adrenaline either way
+export const power = (s) => { s.powered = true; s.events.push({ type: 'powered' }); if (s.perks.has('adrenaline')) { s.survivor.hits = 0; haste(s, false); } }; // gens done or the hatch shut: Adrenaline either way
 
 const setTask = (s, g, task) => { g.task = task; g.code = task.buggy; };
 
@@ -218,7 +219,7 @@ export function step(s, input, dt) {
     else if (v.kind === 'medium') emitNoise(s, s.survivor, CONFIG.VAULT_NOISE_ERROR, CONFIG.VAULT_NOISE_RADIUS, 'lastVaultNoiseAt');
   }
 
-  if (input.editorGenId != null && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {
+  if (input.editorGenId != null && !s.tutorial && !s.quiz && s.questions.length && s.rng() < CONFIG.QUIZ_CHANCE_PER_SEC * dt) {
     s.quiz = { question: s.questions[Math.floor(s.rng() * s.questions.length)], until: s.now + CONFIG.QUIZ_TIME + (s.perks.has('codeReview') ? CONFIG.QUIZ_EXTRA_TIME : 0) };
   }
   if (s.quiz && s.now >= s.quiz.until) answerQuiz(s, false);
@@ -236,7 +237,7 @@ export function step(s, input, dt) {
   if (s.status === 'playing' && hunterPresent(s) && sv.locker && sv.locker.phase === 'enter' && !s.hunter.opening?.until && Math.hypot(sv.x - s.hunter.x, sv.y - s.hunter.y) <= CONFIG.ATTACK_HIT_RANGE) grab(s); // caught climbing in; climbing out he can only hit; busy opening a locker he does nothing (DBD)
   if (s.status === 'playing' && sv.jump && s.now >= sv.jump.until - 1e-9) s.status = 'won';
   if (s.status === 'playing' && s.map.tiles[Math.floor(sv.y)]?.[Math.floor(sv.x)] === '=') s.status = 'won';
-  if (s.status === 'playing' && s.collapseUntil !== null && s.now >= s.collapseUntil - 1e-9) s.status = 'lost';
+  if (s.status === 'playing' && !s.tutorial && s.collapseUntil !== null && s.now >= s.collapseUntil - 1e-9) s.status = 'lost';
 }
 
 // E held still at a powered gate's lever opens it; the first open gate starts the End Game Collapse
@@ -255,10 +256,10 @@ function levers(s, input, dt) {
   g.slideStart = s.now; sv.lever = null;
   s.events.push({ type: 'gateOpen' }, { type: 'gateSlide' });
   emitNoise(s, g.lever, 0, Infinity, 'lastGateNoiseAt'); // a loud siren: the hunter hears the exact spot
-  s.collapseUntil ??= s.now + CONFIG.ENDGAME_TIME;
+  if (!s.tutorial) s.collapseUntil ??= s.now + CONFIG.ENDGAME_TIME;
 }
 
-const grab = (s) => { s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
+const grab = (s) => { if (s.tutorial) return; s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
   const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
@@ -267,7 +268,7 @@ function hunterTurn(s, dt) {
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
   for (const e of s.hunter.stunUntil > s.now ? hev.filter((e) => e.type !== 'hit' && e.type !== 'miss') : hev) {
     if (e.type === 'miss') s.events.push({ type: 'miss' });
-    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; s.survivor.leverStop = true; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) s.status = 'lost'; } // a hit lets go of the lever // the jump has begun: he gets away anyway
+    if (e.type === 'hit') { s.events.push({ type: e.viaWindow ? 'hitWindow' : 'hit' }); s.hitFx = { x: s.survivor.x, y: s.survivor.y, t: s.now, viaWindow: !!e.viaWindow }; s.survivor.leverStop = true; if (hitSurvivor(s.survivor, s.now) === 'down' && !s.survivor.jump) { if (s.tutorial) s.survivor.hits = 1; else s.status = 'lost'; } } // a hit lets go of the lever // the jump has begun: he gets away anyway
     else if (e.type === 'break') breakGenerator(s, e.genId);
     else if (e.type === 'lockerCreak') s.events.push(e);
     else if (e.type === 'hatchClose' && s.hatch?.open) { // DBD: a shut hatch powers the gates and starts the collapse at once
