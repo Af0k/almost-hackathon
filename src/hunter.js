@@ -114,7 +114,7 @@ function livePallet(h, map, s, now, rng) {
   if (r0?.key === p.key && side) r0.side = side;
   if (h.palletRoll?.key !== p.key) { // pressure | respect (wait for the drop) | bait (feint at the edge to waste the drop)
     const r = rng();
-    h.palletRoll = { key: p.key, p, side, kind: r < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) ? 'pressure' : r < 1 - CONFIG.PALLET_BAIT_CHANCE ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
+    h.palletRoll = { key: p.key, p, side, kind: r < CONFIG.PALLET_PRESSURE_CHANCE + (h.pressureBonus ?? 0) ? 'pressure' : r < 1 - (h.baitChance ?? CONFIG.PALLET_BAIT_CHANCE) ? 'respect' : 'bait' }; h.respectSince = null; h.baitBack = null;
   }
   if (h.palletRoll.kind === 'pressure' || (h.respectSince !== null && now - h.respectSince >= CONFIG.PALLET_RESPECT_TIME)) return null;
   return p;
@@ -241,8 +241,8 @@ function look(h, s, map) {
 // he acts on the survivor as seen HUNTER_REACTION ago (a human's reaction); world.survivorNow is the real one, for judging hits
 export function updateHunter(h, world, now, dt, rng) {
   (h.seen ??= []).push({ t: now, s: { ...world.survivor } });
-  while (h.seen.length > 1 && h.seen[1].t <= now - CONFIG.HUNTER_REACTION + 1e-9) h.seen.shift();
-  const p = h.seen[0].s, R = CONFIG.HUNTER_REACTION, q = { x: p.x + (p.vx ?? 0) * R, y: p.y + (p.vy ?? 0) * R }; // he reads the run on: right on a straight line, wrong after a juke
+  while (h.seen.length > 1 && h.seen[1].t <= now - (h.reaction ?? CONFIG.HUNTER_REACTION) + 1e-9) h.seen.shift();
+  const p = h.seen[0].s, R = h.reaction ?? CONFIG.HUNTER_REACTION, q = { x: p.x + (p.vx ?? 0) * R, y: p.y + (p.vy ?? 0) * R }; // he reads the run on: right on a straight line, wrong after a juke
   const seen = !p.vault && !p.drop && canWalk(world.map, p, q, CONFIG.ENTITY_RADIUS) ? { ...p, ...q } : p;
   world = { ...world, survivor: seen, survivorNow: world.survivor };
   look(h, world.survivor, world.map);
@@ -351,7 +351,7 @@ function update(h, world, now, dt, rng) {
       for (let t = 0.25; t <= far; t += 0.25) { const q = { x: L.x + D.x * t, y: L.y + D.y * t }; if (!canWalk(map, L, q, CONFIG.ENTITY_RADIUS)) break; goal = q; }
     }
     if (known) h.goal = goal;
-    else if (h.goal && now - h.lastSeenAt < CONFIG.HUNTER_REACTION) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
+    else if (h.goal && now - h.lastSeenAt < (h.reaction ?? CONFIG.HUNTER_REACTION)) goal = h.goal; // flickering at the edge of hearing/sight: keep heading, don't dither
     if (!h.trick && known && !walk && d <= CONFIG.CHASE_HEAR_RADIUS) trick(h, map, goal, now, rng); // a loop is close work, not a run between structures
     if (h.trick?.kind === 'plain' && known && !walk) { // round a loop he meets the survivor from the side he bets on
       const m = Math.hypot(s.vx ?? 0, s.vy ?? 0), f = h.trick.follow ? 1 : -1;

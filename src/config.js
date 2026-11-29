@@ -40,6 +40,8 @@ export const CONFIG = {
   HUNTER_READ_DELAY: 0.4, // s: a side switch at a pallet takes reading, 0.4–0.6 s (simple moves keep HUNTER_REACTION)
   HUNTER_READ_SPREAD: 0.2,
   EASY_READ_BONUS: 0.15, // easy: he reads a switch this much slower
+  EASY_HUNTER_REACTION: 0.3,
+  MEDIUM_HUNTER_REACTION: 0.25,
   HUNTER_REACTION: 0.2, // s: he acts on the survivor as seen this long ago, like a human; hits use the real position
   PALLET_HOPS_TO_BREAK: 2, // the survivor hops the same dropped pallet this many times in a chase: he goes and breaks it (no infinite loop)
   PALLET_LOOP_REACH: 4, // the survivor this near a dropped pallet (far side) keeps the loop live: he breaks it; farther, he just chases

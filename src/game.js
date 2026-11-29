@@ -8,13 +8,14 @@ import { updateScratches } from './scratches.js';
 
 const NOISE_KEEP = 10;
 
-export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'normal' }) {
+export function createGame({ map, tasks, questions = [], perks = [], rng = Math.random, difficulty = 'hard' }) {
   const s = { status: 'playing', now: 0, map, tasks, questions, perks: new Set(perks), rng, survivor: createSurvivor(map.survivorSpawn),
     hunter: createHunter(map.hunterSpawn), windows: createWindowState(), gens: [], noises: [], events: [], chests: map.chests.map((c) => ({ ...c, opened: false })), ground: [], flashT: 0, blood: [], scratches: [], scratchAcc: 0, lastBloodAt: -Infinity, nextMoanAt: null, lastMoanNoiseAt: -Infinity, exitOpen: false,
     quiz: null, usedTaskIds: new Set(), hintedTasks: new Set(), lastNoiseAt: -Infinity, lastRunNoiseAt: -Infinity, lastVaultNoiseAt: -Infinity, lastLockerNoiseAt: -Infinity,
     exhaustLeft: 0, quietVaultAt: -Infinity, lastFastVaultAt: -Infinity, revealAt: -Infinity, spineChill: false, teamChase: 0, teamAt: -Infinity };
   s.hunterAt = 0;
-  if (difficulty === 'easy') { s.hunterAt = CONFIG.EASY_HUNTER_DELAY; s.hunter.speedMult = CONFIG.EASY_SPEED_MULT; s.hunter.tricks = { plain: 1 }; s.hunter.pressureBonus = CONFIG.EASY_PALLET_PRESSURE_BONUS; s.hunter.readBonus = CONFIG.EASY_READ_BONUS; s.hunter.giveUpTime = CONFIG.EASY_CHASE_GIVE_UP; }
+  if (difficulty === 'easy') { s.hunterAt = CONFIG.EASY_HUNTER_DELAY; s.hunter.speedMult = CONFIG.EASY_SPEED_MULT; s.hunter.tricks = { plain: 1 }; s.hunter.pressureBonus = CONFIG.EASY_PALLET_PRESSURE_BONUS; s.hunter.readBonus = CONFIG.EASY_READ_BONUS; s.hunter.giveUpTime = CONFIG.EASY_CHASE_GIVE_UP; s.hunter.reaction = CONFIG.EASY_HUNTER_REACTION; }
+  if (difficulty === 'medium') { s.hunter.tricks = { plain: 1 }; s.hunter.baitChance = 0; s.hunter.reaction = CONFIG.MEDIUM_HUNTER_REACTION; } // predictable, but no debuffs
   if (s.perks.has('pathfinder')) s.survivor.walkSpeed *= CONFIG.PATHFINDER_WALK_MULT;
   map.gens.forEach((g) => {
     const task = pickTask(s, 1);

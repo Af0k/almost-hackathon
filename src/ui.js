@@ -55,7 +55,7 @@ function pick(html) {
 
 export const showMenu = () => pick(`<h2>Dead By Python</h2><div class="perks"><button data-v="play"><strong>Грати</strong>Матч проти мисливця</button><button data-v="training"><strong>Тренування</strong>Задачі без мисливця й таймерів</button><button data-v="howto"><strong>Як грати</strong>Правила й керування</button></div>`);
 
-export const chooseDifficulty = () => pick(`<h2>Складність</h2><div class="perks"><button data-v="easy"><strong>Легко</strong>Мисливець повільніший на 8 %, на лупах без хитрощів і з'являється лише за 45 с.</button><button data-v="normal"><strong>Нормально</strong>Звичайна гра.</button></div><p><button data-v="">Назад</button></p>`);
+export const chooseDifficulty = () => pick(`<h2>Складність</h2><div class="perks"><button data-v="easy"><strong>Легко</strong>Мисливець повільніший на 8 %, на лупах без хитрощів і з'являється лише за 45 с.</button><button data-v="medium"><strong>Середньо</strong>Звичайна швидкість, з'являється одразу, але передбачуваний: на лупах і біля палет без хитрощів і фінтів.</button><button data-v="hard"><strong>Важко</strong>Розумний мисливець: усі хитрощі й фінти.</button></div><p><button data-v="">Назад</button></p>`);
 
 export async function showTaskList(tasks, solvedIds) {
   const i = await pick(`<h2>Тренування</h2><div class="perks">${tasks.map((t, i) => `<button data-v="${i + 1}"><strong>${esc(t.title)}</strong>Рівень ${t.level}${solvedIds.has(t.id) ? " · пройдено" : ""}</button>`).join("")}</div><p><button data-v="">Меню</button></p>`);

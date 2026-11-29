@@ -17,7 +17,7 @@ const ctx = document.getElementById('game').getContext('2d');
 const debug = new URLSearchParams(location.search).has('debug');
 const runner = createRunner({ makeWorker: () => new Worker('src/python-worker.js', { type: 'module' }) });
 
-let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'normal';
+let state, perks, openGen = null, shownTask = null, shownQuiz = null, last = 0, ended = false, looping = false, vaultPressed = false, difficulty = 'medium';
 let training = null, trainSeq = 0, trainEnd; // training: the task open in the editor; trainSeq voids runs started for an earlier opening
 const solved = new Set(); // training tasks passed since the page loaded
 const keys = new Set();
