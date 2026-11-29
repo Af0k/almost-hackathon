@@ -603,7 +603,7 @@ function update(h, world, now, dt, rng) {
     const wg = (h.blindSkill ?? 2) >= 1 && !gv && known && !walk && d > CONFIG.LUNGE_RANGE ? windowGame(h, s, map, now, rng, world.windowLocked) : (h.wg = null);
     if (wg) { goal = wg; h.trick = null; }
     const ps = sees ? s : h.lastSeen; // out of sight he goes by where he saw him last; only a survivor holding at a window (a runner is the loop tricks' work)
-    const pr = (h.blindSkill ?? 2) >= 1 && !wg && !gv && ps && !s.vault && Math.hypot(s.vx ?? 0, s.vy ?? 0) <= 0.5 && dist(h, ps) > CONFIG.LUNGE_RANGE ? press(h, ps, map, world.windowLocked) : (h.press = null);
+    const pr = (h.blindSkill ?? 2) >= 1 && !h.wg && !walk && !gv && ps && !s.vault && Math.hypot(s.vx ?? 0, s.vy ?? 0) <= 0.5 && dist(h, ps) > CONFIG.LUNGE_RANGE ? press(h, ps, map, world.windowLocked) : (h.press = null);
     if (pr) { goal = pr; h.trick = null; }
     const cut = h.trick?.kind === 'fake' && h.trick.cut;
     const blocked = p && ((x, y) => p.key === `${x},${y}`), from = { x: h.x, y: h.y, stride: h.stride, spd: h.spd, mdir: h.mdir }; // stride too: no footsteps while he holds; spd, mdir: a step undone leaves no momentum

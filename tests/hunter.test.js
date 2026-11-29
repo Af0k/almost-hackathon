@@ -1331,3 +1331,14 @@ test('on foot he turns like the survivor, no sliding on ice: a reversal at full 
   assert.ok(h.x <= x0, `no slide on past the turn: ${x0} -> ${h.x}`);
   assert.ok(CONFIG.HUNTER_ACCEL_TIME <= CONFIG.SURVIVOR_ACCEL_TIME);
 });
+
+test('a rush he chose in the window 50/50 is not overridden by closing in from the open side; with a straight way to him he just rushes (author: he did not finish the rush, doubled back)', instant(() => {
+  const rows = ['###########', '#.........#', '#..#####..#', '#....W....#', '#....#....#', '#....#....#', '#.........#', '#.........#', '###########'];
+  const o = chasing(mk(rows, 2.5, 1.5, 6.5, 3.5)); o.h.tricks = { plain: 1 }; o.h.wg = { key: '5,3', at: 0, to: null }; // committed: rush
+  for (let now = 0; now < 0.5; now += 0.05) tick(o, now, () => 0.9);
+  assert.ok(o.h.x > 3.5 && o.h.y < 2.2, `rush over the top, the short way: ${o.h.x},${o.h.y}`);
+  const w = chasing(mk(rows, 6.5, 6.5, 6.5, 3.5)); w.h.tricks = { plain: 1 }; w.h.face = w.h.dir = { x: 0, y: -1 };
+  tick(w, 0, () => 0.9);
+  const a = Math.atan2(w.h.y - 6.5, w.h.x - 6.5) * 180 / Math.PI;
+  assert.ok(Math.abs(a + 90) < 15, `straight at him: ${a}`);
+}));
