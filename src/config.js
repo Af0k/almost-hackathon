@@ -113,6 +113,7 @@ export const CONFIG = {
   SEARCH_TIME: 12,
   TILE_PX: 40, // canvas 960x640 shows 24x16 tiles
   ENTITY_RADIUS: 0.3,
+  DOORWAY_EXTRA: 0.2, // a 'd' doorway is this much wider than a pallet gap (1 tile)
   WALL_THICKNESS: 0.4, // walls, window and dropped-pallet bands are this thick (tile = 1)
   BLOOD_INTERVAL: 1,
   BLOOD_FADE: 20,

@@ -202,8 +202,18 @@ test('lockers: solid for body, BFS and sight; door faces away from the walls', (
 });
 test('real map: shack with 1-tile top entry and three lockers, corner one diagonal', () => {
   const m = parseMap(MAP_ROWS);
-  assert.equal(MAP_ROWS[13].slice(20, 29), '###.#####');
+  assert.equal(MAP_ROWS[13].slice(20, 29), '###d#####');
   assert.deepEqual(m.lockers.map((l) => [l.x, l.y, l.face.x.toFixed(2), l.face.y.toFixed(2)]),
     [[25.5, 14.5, '0.00', '1.00'], [26.5, 14.5, '0.00', '1.00'], [27.5, 14.5, '-0.71', '0.71']]);
   for (const l of m.lockers) assert.ok(findPath(m, m.survivorSpawn, { x: l.x + l.face.x, y: l.y + l.face.y }), l.id);
+});
+
+test('shack top doorway: clear width = pallet gap + DOORWAY_EXTRA, walkable and on the BFS (spec: playtest p.5)', async () => {
+  const { MAP_ROWS } = await import('../src/map-data.js');
+  const m = parseMap(MAP_ROWS), r = CONFIG.ENTITY_RADIUS, at = (x) => canWalk(m, { x, y: 13.5 }, { x, y: 13.5 }, r);
+  const w = 1 + CONFIG.DOORWAY_EXTRA;
+  assert.ok(at(23.5 - w / 2 + r + 0.02) && at(23.5 + w / 2 - r - 0.02));
+  assert.ok(!at(23.5 - w / 2 + r - 0.03) && !at(23.5 + w / 2 - r + 0.03));
+  assert.ok(canWalk(m, { x: 23.5, y: 12.5 }, { x: 23.5, y: 15.5 }, r));
+  assert.equal(findPath(m, { x: 23.5, y: 12.5 }, { x: 23.5, y: 14.5 }).length, 2);
 });

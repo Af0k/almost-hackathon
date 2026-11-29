@@ -31,7 +31,7 @@ export const isSolid = (map, tx, ty) => {
   return c === undefined || solidCh(c);
 };
 
-// Solid rects [x0, y0, x1, y1] (world coords) of one tile. '#': centre square + arms to '#','W','P','D' neighbours;
+// Solid rects [x0, y0, x1, y1] (world coords) of one tile. '#': centre square + arms to '#','W','P','D' neighbours (short ones to a 'd' doorway);
 // 'W'/'D' (body only, `sight` = false): a band across the tile along the wall line; 'G' (body only): whole tile; out of map: whole tile.
 export function solidRects(map, tx, ty, sight = false) {
   const c = tileAt(map, tx, ty), h = CONFIG.WALL_THICKNESS / 2, cx = tx + 0.5, cy = ty + 0.5;
@@ -46,8 +46,10 @@ export function solidRects(map, tx, ty, sight = false) {
   if (c === '#') {
     const r = [[cx - h, cy - h, cx + h, cy + h]];
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]])
-      if ('#WPD'.includes(tileAt(map, tx + dx, ty + dy) ?? '.'))
-        r.push(dx ? [dx > 0 ? cx : tx, cy - h, dx > 0 ? tx + 1 : cx, cy + h] : [cx - h, dy > 0 ? cy : ty, cx + h, dy > 0 ? ty + 1 : cy]);
+      if ('#WPDd'.includes(tileAt(map, tx + dx, ty + dy) ?? '.')) { // 'd' doorway (floor): the jambs leave 1 + DOORWAY_EXTRA clear, as thin walls alone leave 1.6
+        const a = tileAt(map, tx + dx, ty + dy) === 'd' ? 0.5 - CONFIG.DOORWAY_EXTRA / 2 : 0.5;
+        r.push(dx ? [dx > 0 ? cx : cx - a, cy - h, dx > 0 ? cx + a : cx, cy + h] : [cx - h, dy > 0 ? cy : cy - a, cx + h, dy > 0 ? cy + a : cy]);
+      }
     return r;
   }
   if (sight || !'WD'.includes(c)) return [];
