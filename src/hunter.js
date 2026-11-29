@@ -459,7 +459,7 @@ function update(h, world, now, dt, rng) {
       (v?.key === q.key || Math.sign(h[q.ax] - q[q.ax]) * Math.sign(s[q.ax] - q[q.ax]) < 0));
     const walkIn = h.palletRoll?.kind === 'pressure' && map.tiles[Math.floor(h.palletRoll.p.y)][Math.floor(h.palletRoll.p.x)] === 'P' && crosses(h, s, h.palletRoll.p); // pressing a standing pallet he walks into its zone, no lunge past the drop (DBD: he can be stunned)
     if (!sees && now - h.lastSeenAt >= CONFIG.CHASE_LOSE_TIME) startSearch(h, map, now);
-    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE || swing) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
+    else if (!slow && sees && (d <= CONFIG.LUNGE_RANGE + (world.lit && (h.blindSkill ?? 2) >= 1 ? CONFIG.FLASH_LUNGE_EXTRA : 0) || swing) && !walkIn && !(overD && dist(overD, s) > CONFIG.ATTACK_HIT_RANGE + CONFIG.WINDOW_REACH - 0.5 - CONFIG.ENTITY_RADIUS)) { // in range he swings, over a pallet too (DBD), if the blow can reach past it; respect only governs the approach
       h.trick = null;
       h.lunge = { until: now + CONFIG.LUNGE_TIME, accel: Math.hypot(CONFIG.LUNGE_SPEED * (s.x - h.x) / (d || 1) - h.pvx, CONFIG.LUNGE_SPEED * (s.y - h.y) / (d || 1) - h.pvy) / CONFIG.LUNGE_RAMP_TIME }; // full speed toward him in LUNGE_RAMP_TIME from any start or heading
       h.vx = h.pvx; h.vy = h.pvy; // the re-entry below must start the ramp from the speed he had

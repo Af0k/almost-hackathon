@@ -690,3 +690,18 @@ test('a stunned or breaking hunter cannot turn from the light: hard gets blinded
   const g = lamp(mk({ rng: () => 0 })); g.hunter.blindSkill = 2; place(g, 13.5, 25.5); // place(): stunned
   run2(g, F, 1.1); assert.equal(events(g, 'blind').length, 1);
 });
+
+test('backing off while lighting his face: medium/hard lunge in time and the blow lands; easy just gets blinded', () => {
+  for (const [difficulty, want] of [['easy', 'blind'], ['medium', 'hit'], ['hard', 'hit']]) for (const seed of [1, 2, 3]) {
+    const g = mk({ difficulty, rng: mulberry32(seed) }); g.hunterAt = 0; const sv = g.survivor, h = g.hunter;
+    sv.x = 24.5; sv.y = 26.5; h.x = 29.5; h.y = 26.5; h.dir = { x: -1, y: 0 };
+    sv.item = { kind: 'flashlight', rarity: 0, charges: 99 };
+    let first = null;
+    for (let i = 0; i < 120 && !first; i++) {
+      g.events.length = 0; step(g, { ...idle, dx: -1, flash: true, aim: { x: h.x - sv.x, y: h.y - sv.y } }, 0.05);
+      const e = g.events.map((x) => x.type);
+      if (e.includes('hit')) first = 'hit'; else if (e.includes('blind') && !h.lunge) first = 'blind'; // blinded mid-lunge: the blow still lands
+    }
+    assert.equal(first, want, `${difficulty} seed ${seed}`);
+  }
+});

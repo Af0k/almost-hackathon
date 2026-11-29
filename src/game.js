@@ -275,7 +275,7 @@ function levers(s, input, dt) {
 const grab = (s) => { if (s.tutorial) return; s.events.push({ type: 'grab' }); s.status = 'lost'; }; // DBD grab: lost whatever the health
 
 function hunterTurn(s, dt) {
-  const world = { map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
+  const world = { lit: s.flashT > 0, map: s.map, survivor: s.survivor, gens: s.gens, noises: s.noises, powered: s.powered, gates: s.gates, hatch: s.hatch, blood: s.blood, scratches: s.scratches };
   const hadLunge = !!s.hunter.lunge;
   const hev = updateHunter(s.hunter, world, s.now, dt, s.rng);
   if (checkLinger(s)) s.hunter.bloody = false; // his lunge carried him into a pallet landing this tick: the stun comes first, no blow
