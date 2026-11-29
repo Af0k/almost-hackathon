@@ -615,3 +615,12 @@ test('no flashlight inside a locker (DBD)', () => {
   step(g, F, 0.05);
   assert.equal(g.survivor.flashOn, false);
 });
+
+test('no flashlight while opening a chest or healing (DBD)', () => {
+  const g = lamp(park(mk())); const c = g.chests[0]; g.survivor.x = c.x; g.survivor.y = c.y;
+  run2(g, { ...F, interact: true }, 1);
+  assert.ok(g.survivor.action, 'opening the chest'); assert.equal(g.survivor.flashOn, false);
+  const h = lamp(park(mk())); h.survivor.hits = 1; h.perks.add('selfHeal');
+  run2(h, { ...F, heal: true }, 1);
+  assert.ok(h.survivor.action, 'healing'); assert.equal(h.survivor.flashOn, false);
+});
