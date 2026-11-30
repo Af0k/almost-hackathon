@@ -35,6 +35,8 @@
 
 Грати онлайн: https://af0k.github.io/almost-hackathon/
 
+Відео-демо: https://www.youtube.com/watch?v=Bfx7kj0SY-E
+
 Локально потрібен будь-який статичний сервер (ES-модулі не працюють з `file://`) та інтернет для завантаження Pyodide з CDN.
 
 ```
