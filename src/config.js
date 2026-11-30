@@ -89,6 +89,7 @@ export const CONFIG = {
   CHASE_LOSE_TIME: 8,
   CHASE_GIVE_UP: 80, // s of chase without a hit: he leaves to check generators, so one good looper can't stall the match
   EASY_CHASE_GIVE_UP: 60,
+  CHASE_RESUME_WINDOW: 10, // s: a chase picked up again this soon after it ended keeps its give-up clock (author: else a 0.1 s break resets it)
   CHASE_GIVE_UP_IGNORE: 20, // s after giving up he ignores a survivor he sees...
   CHASE_GIVE_UP_NEAR: 2, // ...unless this close (tiles)
   CHASE_HEAR_RADIUS: 5, // in chase he hears a running survivor this close, through walls and behind his back

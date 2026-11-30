@@ -1429,3 +1429,21 @@ test('window 50/50 fake (author, drawing T): the light and a step or two show th
   for (; now < t0 + 1.2; now += 1 / 60) { if (s.vault && now >= s.vault.until) { Object.assign(s, s.vault.to); s.vault = null; } updateHunter(h, world, now, 1 / 60, r); }
   assert.ok(h.x > x0 + 1.5, `round to the landing: ${h.x.toFixed(2)},${h.y.toFixed(2)}`);
 });
+
+test('a chase that picks up again within CHASE_RESUME_WINDOW s goes on with the same give-up clock; later, or after giving up, it starts afresh (author)', () => {
+  for (const [gap, since] of [[5, 0], [15, 55]]) {
+    const o = giveUpAt();
+    updateHunter(o.h, o.world, 40, 0.05, rng); // still in the chase at 40
+    Object.assign(o.h, { state: 'patrol', target: null }); // lost him
+    updateHunter(o.h, o.world, 40 + gap, 0.05, rng);
+    assert.equal(o.h.state, 'chase');
+    assert.equal(o.h.chaseSince, since, `gap ${gap}`);
+  }
+  const o = giveUpAt();
+  updateHunter(o.h, o.world, CONFIG.CHASE_GIVE_UP, 0.05, rng);
+  assert.equal(o.h.state, 'patrol');
+  o.h.ignoreUntil = -Infinity;
+  updateHunter(o.h, o.world, CONFIG.CHASE_GIVE_UP + 1, 0.05, rng);
+  assert.equal(o.h.state, 'chase');
+  assert.equal(o.h.chaseSince, CONFIG.CHASE_GIVE_UP + 1, 'after giving up: a fresh clock');
+});

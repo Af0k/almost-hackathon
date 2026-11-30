@@ -560,7 +560,8 @@ function update(h, world, now, dt, rng) {
       const m = dist(h.lastSeen, s);
       h.lastSeenDir = { x: (s.x - h.lastSeen.x) / m, y: (s.y - h.lastSeen.y) / m };
     }
-    if (h.state !== 'chase') { h.state = 'chase'; h.chaseSince = now; h.breakUntil = null; h.stateUntil = null; h.lastSeenDir = null; }
+    if (h.state !== 'chase') { h.state = 'chase'; if (!(now - (h.chaseLastAt ?? -Infinity) <= CONFIG.CHASE_RESUME_WINDOW)) h.chaseSince = now; // picked up again soon: the same give-up clock (author)
+      h.breakUntil = null; h.stateUntil = null; h.lastSeenDir = null; }
     const land = s.vault?.to && !s.vault.pallet && s.vault.to; // seen in a window: the side he lands on, not the sill (on the sill the way snaps to the near side)
     h.lastSeen = land ? { x: land.x, y: land.y } : { x: s.x, y: s.y }; h.lastSeenAt = now;
   }
@@ -605,7 +606,8 @@ function update(h, world, now, dt, rng) {
     return events;
   }
 
-  if (h.state === 'chase' && now - h.chaseSince >= (h.giveUpTime ?? CONFIG.CHASE_GIVE_UP)) { giveUp(h, world, now, rng); return events; }
+  if (h.state === 'chase' && now - h.chaseSince >= (h.giveUpTime ?? CONFIG.CHASE_GIVE_UP)) { giveUp(h, world, now, rng); h.chaseLastAt = -Infinity; return events; } // a chase after giving up starts afresh
+  if (h.state === 'chase') h.chaseLastAt = now;
   if (h.state === 'chase') {
     const d = dist(h, s), v = s.vault, walk = canWalk(map, h, s, CONFIG.ENTITY_RADIUS);
     const sp = h.sPrev ? dist(h.sPrev, s) / dt : 0; h.sPrev = { x: s.x, y: s.y }; // how fast he really moves: running, walking or still
