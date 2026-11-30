@@ -37,6 +37,14 @@ const setMute = (m) => {
 };
 try { setMute(localStorage.getItem('muted') === '1'); } catch { setMute(false); }
 muteBtn.addEventListener('click', () => { setMute(!sound.muted()); muteBtn.blur(); });
+const quitBtn = document.getElementById('quit');
+quitBtn.addEventListener('click', () => { quitBtn.blur(); quitToMenu(); });
+// out of the match to the menu (author: there was no way back but F5); confirm() pauses the game meanwhile
+function quitToMenu() {
+  keys.clear();
+  if (state?.status === 'playing' && !ended && confirm('Вийти в меню? Матч не збережеться.')) { ended = true; leaveTutor(); leaveGen(); explain?.cancel(); explain = null; menu(); }
+  last = performance.now();
+}
 
 const editor = createEditor({
   onRun: async (code) => {
@@ -86,7 +94,7 @@ async function runTraining(code) {
 const trainTask = (task) => new Promise((res) => { training = task; trainEnd = res; trainSeq++; editor.openTraining(task); });
 
 async function menu() {
-  state = undefined; ctx.clearRect(0, 0, 960, 640); // frame() stops without a match
+  state = undefined; ctx.clearRect(0, 0, 960, 640); quitBtn.hidden = true; // frame() stops without a match
   for (;;) {
     const c = await showMenu();
     if (c === 'tutorial') { start('easy', true); return; }
@@ -105,6 +113,7 @@ addEventListener('keydown', (e) => {
     if (/^(Key[WASD]|Arrow)/.test(e.code)) leaveGen(); // then falls through: the key counts as held now
   }
   if (e.code === 'KeyM') { setMute(!sound.muted()); return; }
+  if (e.code === 'Escape' && !openGen) { quitToMenu(); return; }
   if (e.code === 'Space') { if (e.target.tagName === 'BUTTON') return; e.preventDefault(); if (!e.repeat) vaultPressed = true; return; }
   if (e.code === 'KeyE') {
     if (e.repeat || openGen || state?.status !== 'playing') return;
@@ -186,7 +195,7 @@ function frame(t) {
     }
   } else if (tutor) tutorTick();
   else if (!ended) {
-    ended = true; editor.close(); sound.tick(state); // the killing hit still sounds
+    ended = true; editor.close(); sound.tick(state); quitBtn.hidden = true; // the killing hit still sounds; the end screen has its own menu button
     showEnd(state.status, () => start(difficulty), menu, { time: state.now, gens: state.gens.filter((g) => g.fixed).length, need: CONFIG.GENS_REQUIRED, hits: state.hitsTaken });
   }
   syncQuiz();
@@ -213,7 +222,7 @@ async function start(d, tut = false) {
   if (noBlock && !tut) { state.windows.noBlock = true; state.tutorial = true; } // ?noblock: no window blocks, can't lose
   if (flashSandbox && !tut) { state.tutorial = true; state.survivor.item = { kind: 'flashlight', rarity: 0, charges: 1e6 }; } // ?flash: endless flashlight, can't lose
   if (tut) { tutor = createTutorial(state); panel = showTutor(() => tutor?.skip(), () => { ended = true; leaveTutor(); menu(); }); }
-  openGen = null; ended = false; vaultPressed = false; keys.clear();
+  openGen = null; ended = false; vaultPressed = false; keys.clear(); quitBtn.hidden = false;
   last = performance.now();
   if (!looping) { looping = true; requestAnimationFrame(frame); }
 }

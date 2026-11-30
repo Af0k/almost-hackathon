@@ -28,6 +28,8 @@
   #result { white-space:pre-wrap; font-family:var(--mono); font-size:14px; min-height:1.4em; padding:6px 10px; background:var(--panel2); border-left:3px solid var(--line); }
   #ed-hint { color:var(--accent); }
   #mute { position:fixed; top:8px; right:8px; padding:4px 10px; font-size:13px; background:rgba(10,12,18,.8); }
+  #quit { position:fixed; top:8px; right:130px; padding:4px 10px; font-size:13px; background:rgba(10,12,18,.8); }
+  #quit[hidden] { display:none; }
   #mute[aria-pressed="true"] { color:var(--muted); border-style:dashed; }
   #overlays { position:fixed; inset:0; pointer-events:none; }
   .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(4,5,9,.82); pointer-events:auto; }
@@ -77,6 +79,7 @@
   <canvas id="game" width="960" height="640"></canvas>
   <aside id="editor" hidden aria-label="Редактор коду"></aside>
 </div>
+<button id="quit" type="button" hidden>Вийти в меню</button>
 <button id="mute" type="button" aria-pressed="false">Звук: увімк.</button>
 <div id="overlays"></div>
 <script type="module" src="src/main.js"></script>
